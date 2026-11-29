@@ -45,8 +45,14 @@ public final class ArcanaSystem {
         return data;
     }
 
+    /** Формула маны зеркалит старую 6-стихийную систему ({@code MagicSystem#maxMana}) — по заявке Лёши. */
     public int maxMana(int level) {
-        return 30 + level * 6;
+        return 20 + level * 10;
+    }
+
+    /** Реген маны/сек — та же константа, что и у старой магии (настраивается в конфиге). */
+    public double manaPerTick() {
+        return plugin.getConfig().getDouble("arcana.mana-per-tick", 5);
     }
 
     /** Список изученных стихий игрока, в фиксированном порядке enum-а. */
@@ -165,18 +171,22 @@ public final class ArcanaSystem {
             Msg.send(player, "arcana-spell-locked", "%spell%", spell.name(), "%level%", String.valueOf(spell.requiredLevel()));
             return;
         }
+        // Причуда АдминПро: без кулдаунов и без затрат маны — зеркалит старую 6-стихийную систему.
+        boolean freeCast = plugin.magic().cooldownsOff(player.getUniqueId());
         long cdMs = (long) (spell.cooldownSeconds() * 1000);
-        long remaining = ScanUtil.remaining(player.getUniqueId(), "arcana:" + spell.id(), cdMs);
-        if (remaining > 0) {
-            Msg.send(player, "arcana-cooldown", "%time%", String.valueOf((remaining + 999) / 1000));
-            return;
+        if (!freeCast) {
+            long remaining = ScanUtil.remaining(player.getUniqueId(), "arcana:" + spell.id(), cdMs);
+            if (remaining > 0) {
+                Msg.send(player, "arcana-cooldown", "%time%", String.valueOf((remaining + 999) / 1000));
+                return;
+            }
+            if (data.arcanaMana() < spell.mana()) {
+                Msg.send(player, "arcana-no-mana", "%need%", String.valueOf((int) spell.mana()));
+                return;
+            }
+            if (!ScanUtil.tryUse(player.getUniqueId(), "arcana:" + spell.id(), cdMs)) return;
+            data.arcanaMana(data.arcanaMana() - spell.mana());
         }
-        if (data.arcanaMana() < spell.mana()) {
-            Msg.send(player, "arcana-no-mana", "%need%", String.valueOf((int) spell.mana()));
-            return;
-        }
-        if (!ScanUtil.tryUse(player.getUniqueId(), "arcana:" + spell.id(), cdMs)) return;
-        data.arcanaMana(data.arcanaMana() - spell.mana());
         plugin.storage().save();
         spell.effect().cast(this, player, element, level);
         showBar(player, element, data, idx);
@@ -239,7 +249,7 @@ public final class ArcanaSystem {
         int level = data.arcanaLevelOf(element.id());
         int max = maxMana(level);
         if (data.arcanaMana() < max) {
-            data.arcanaMana(Math.min(max, data.arcanaMana() + 2 + level * 0.15));
+            data.arcanaMana(Math.min(max, data.arcanaMana() + manaPerTick()));
         }
     }
 }

@@ -30,8 +30,9 @@ import org.bukkit.persistence.PersistentDataType;
  * переназывания таски их уважают.
  * <p>
  * Обычный (без Shift) ПКМ по зайцекролу БОЛЬШЕ его не открывает — чтобы не
- * перехватывать обычное взаимодействие с мобом (кормление и т.д.). Единственный
- * вход сюда — кнопка «Управлять» в Shift+ПКМ меню команд, см.
+ * перехватывать обычное взаимодействие с мобом (кормление и т.д.), а Shift+ПКМ
+ * теперь вселяет админа в зайцекрола ({@link me.darkz70.quirks.listener.XyzPossessionListener}).
+ * Единственный вход сюда — кнопка «Управлять» в меню команд (Shift+ЛКМ/удар), см.
  * {@link ZayceCommandMenu}.
  */
 public final class ZayceMobMenu implements Listener {

@@ -17,21 +17,26 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SkullMeta;
 
 /**
- * Shift+ПКМ по ЛЮБОМУ зайцекролу (OP/quirks.admin) — меню КОМАНД: назначить
- * конкретного игрока (или нескольких) целью атаки — ОТДЕЛЬНО для революционеров
- * и отдельно для царских войск (охрана + элита). Команда действует на ВСЮ
- * фракцию сразу (не только на моба, по которому кликнули), в том числе на
- * ещё не заспавненных бойцов, и остаётся в силе, пока её не сбросят.
+ * Shift+ЛКМ (удар) по ЛЮБОМУ зайцекролу (OP/quirks.admin) — меню КОМАНД:
+ * назначить конкретного игрока (или нескольких) целью атаки — ОТДЕЛЬНО для
+ * революционеров и отдельно для царских войск (охрана + элита). Команда
+ * действует на ВСЮ фракцию сразу (не только на моба, по которому ударили), в
+ * том числе на ещё не заспавненных бойцов, и остаётся в силе, пока её не
+ * сбросят. Удар гасится (моб не получает урон) — это просто способ прицелиться.
+ * <p>
+ * Раньше это меню открывалось Shift+ПКМ, но этот слот теперь занят механикой
+ * вселения ({@link me.darkz70.quirks.listener.XyzPossessionListener}) — по
+ * заявке Лёши Shift+ПКМ на зайцекроле должен вселять админа в моба, как и у
+ * остальных поддерживаемых видов, а не открывать меню приказов.
  * <p>
  * Кнопка «Управлять» в этом же меню открывает {@link ZayceMobMenu} — имя и
- * партию одного конкретного моба (обычный ПКМ её больше не открывает).
+ * партию одного конкретного моба.
  */
 public final class ZayceCommandMenu implements Listener {
 
@@ -50,11 +55,12 @@ public final class ZayceCommandMenu implements Listener {
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = false)
-    public void onInteract(PlayerInteractEntityEvent event) {
-        if (!(event.getRightClicked() instanceof Rabbit rabbit)) return;
+    /** Приоритет LOW — чтобы погасить урон ДО {@code ZayceKrolListener#onTsarHit} (ignoreCancelled=true). */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = false)
+    public void onAttack(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Rabbit rabbit)) return;
         if (!ZayceKrol.isZayce(rabbit)) return;
-        Player admin = event.getPlayer();
+        if (!(event.getDamager() instanceof Player admin)) return;
         if (!Perms.isAdmin(admin)) return;
         if (!admin.isSneaking()) return;
         event.setCancelled(true);
@@ -62,8 +68,7 @@ public final class ZayceCommandMenu implements Listener {
     }
 
     /** #6: добавлена кнопка «Управлять» — открывает меню имени/партии (ZayceMobMenu)
-     *  того конкретного зайцекрола, по которому кликнули, не завязываясь на то,
-     *  что в руке у админа (в отличие от обычного ПКМ пустой рукой). */
+     *  того конкретного зайцекрола, по которому ударили. */
     private void openRoot(Player admin, UUID mobId) {
         Inventory inv = Bukkit.createInventory(new Holder("root", mobId), 27,
                 Msg.color("&eКоманды зайцекролов"));
@@ -71,8 +76,7 @@ public final class ZayceCommandMenu implements Listener {
                 "&7Назначить цель(и) атаки для революционеров",
                 targetsLine(plugin.zayceTask().revolutionerTargets())));
         inv.setItem(13, btn(Material.WRITABLE_BOOK, "&aУправлять",
-                "&7Поменять имя/партию ЭТОГО зайцекрола",
-                "&7(то же меню, что и обычный ПКМ пустой рукой)."));
+                "&7Поменять имя/партию ЭТОГО зайцекрола"));
         inv.setItem(15, btn(Material.GOLDEN_HELMET, "&bЦарские войска",
                 "&7Назначить цель(и) атаки для охраны и элиты",
                 targetsLine(plugin.zayceTask().loyalistTargets())));

@@ -126,11 +126,14 @@ public final class ArcanaListener implements Listener {
         }
     }
 
-    // ---------- меню заклинаний (27 слотов) ----------
+    // ---------- меню заклинаний (36 слотов, до 30 заклинаний) ----------
+
+    /** 30 заклинаний на стихию (см. ArcanaSpells) — 36 слотов (4 ряда) с запасом. */
+    private static final int MENU_SIZE = 36;
 
     public void openMenu(Player player, Arcana element) {
         SpellMenu menu = new SpellMenu(element);
-        Inventory inv = Bukkit.createInventory(menu, 27,
+        Inventory inv = Bukkit.createInventory(menu, MENU_SIZE,
                 Msg.comp("arcana-menu-title", "%element%", element.display(), "%emoji%", element.emoji()));
         menu.inv = inv;
         fill(menu);
@@ -144,10 +147,10 @@ public final class ArcanaListener implements Listener {
         PlayerData data = arcana().data(player);
         ArcanaSpell[] spells = spellsOf(menu.element);
         int level = data == null ? 0 : data.arcanaLevelOf(menu.element.id());
-        for (int i = 0; i < spells.length; i++) {
+        for (int i = 0; i < spells.length && i < MENU_SIZE; i++) {
             ArcanaSpell spell = spells[i];
             final int fi = i;
-            int slot = 9 + i;
+            int slot = i;
             ItemStack item = new ItemStack(menu.element.icon());
             item.editMeta(meta -> {
                 boolean unlocked = level >= spell.requiredLevel();
@@ -174,7 +177,7 @@ public final class ArcanaListener implements Listener {
         if (!(event.getWhoClicked() instanceof Player player)) return;
         int slot = event.getRawSlot();
         ArcanaSpell[] spells = spellsOf(menu.element);
-        int idx = slot - 9;
+        int idx = slot;
         if (idx < 0 || idx >= spells.length) return;
         PlayerData data = arcana().data(player);
         if (data == null) return;

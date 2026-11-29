@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.UUID;
 import me.darkz70.quirks.Keys;
 import me.darkz70.quirks.VoidQuirksPlugin;
-import me.darkz70.quirks.mob.ZayceKrol;
 import me.darkz70.quirks.util.Msg;
 import me.darkz70.quirks.util.ScanUtil;
 import net.kyori.adventure.text.Component;
@@ -213,7 +212,9 @@ public final class XyzPossessionListener implements Listener {
         if (!admin.isSneaking()) return;
         if (!admin.isOp() && !admin.hasPermission("quirks.admin")) return;
         LivingEntity mob = (LivingEntity) event.getRightClicked();
-        if (kind == Kind.RABBIT && ZayceKrol.isZayce((Rabbit) mob)) return; // у зайцекролов своё меню
+        // Зайцекролы раньше были исключены (своё меню на Shift+ПКМ) — по заявке Лёши
+        // теперь Shift+ПКМ на них тоже вселяет (как в любого другого кролика); меню
+        // команд/управления переехало на Shift+ЛКМ (удар), см. ZayceCommandMenu.
         if (mob.getPersistentDataContainer().has(Keys.noLoot, PersistentDataType.BYTE)) {
             return; // временный призванный моб (наш голем, саммоны магии и т.п.) — не для вселения
         }

@@ -148,7 +148,7 @@ final class ArcanaBlockFx {
         revertLater(plugin, blocks, originals, 160L);
     }
 
-    private static void wall(VoidQuirksPlugin plugin, Player caster, Arcana element, int radius) {
+    static void wall(VoidQuirksPlugin plugin, Player caster, Arcana element, int radius) {
         List<Block> blocks = new ArrayList<>();
         List<BlockData> originals = new ArrayList<>();
         Material mat = element == Arcana.STONE ? Material.COBBLESTONE : Material.DIRT;
@@ -165,7 +165,7 @@ final class ArcanaBlockFx {
         revertLater(plugin, blocks, originals, 100L);
     }
 
-    private static void spikes(VoidQuirksPlugin plugin, Player caster, Arcana element, int radius) {
+    static void spikes(VoidQuirksPlugin plugin, Player caster, Arcana element, int radius) {
         List<Block> blocks = new ArrayList<>();
         List<BlockData> originals = new ArrayList<>();
         Material mat = element == Arcana.ICE ? Material.PACKED_ICE : Material.COBBLED_DEEPSLATE;
@@ -232,7 +232,7 @@ final class ArcanaBlockFx {
         }
     }
 
-    private static void pushBack(Player caster, double radius, double power) {
+    static void pushBack(Player caster, double radius, double power) {
         for (Entity e : caster.getNearbyEntities(radius, radius, radius)) {
             if (e == caster) continue;
             org.bukkit.util.Vector dir = e.getLocation().toVector().subtract(caster.getLocation().toVector())
@@ -297,7 +297,7 @@ final class ArcanaBlockFx {
         }
     }
 
-    private static void healAura(Player caster, double radius) {
+    static void healAura(Player caster, double radius) {
         for (Entity e : caster.getNearbyEntities(radius, radius, radius)) {
             if (e instanceof Player ally) {
                 ally.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 100, 1, false, true));
@@ -333,7 +333,7 @@ final class ArcanaBlockFx {
         }
     }
 
-    private static void radiantPulse(Player caster, double radius, boolean healAllies) {
+    static void radiantPulse(Player caster, double radius, boolean healAllies) {
         for (Entity e : caster.getNearbyEntities(radius, radius, radius)) {
             if (e == caster) continue;
             if (e instanceof Player ally && healAllies) {
