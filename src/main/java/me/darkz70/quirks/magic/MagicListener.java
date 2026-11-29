@@ -127,12 +127,11 @@ public final class MagicListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent event) {
-        // Shift+Q для OP — админское меню причуд/магий (M сервер ловить не умеет)
-        if (event.getPlayer().isSneaking() && event.getPlayer().isOp()) {
-            event.setCancelled(true);
-            me.darkz70.quirks.command.AdminMenu.openHub(plugin, event.getPlayer());
-            return;
-        }
+        // Убрано по заявке: Shift+Q больше НЕ открывает админ-меню — это глобально
+        // перехватывало ЛЮБОЙ сброс предмета любым ОП-игроком (не только с
+        // фокус-предметом старой магии), включая смену активной стихии Арканы по
+        // тому же Shift+Q. Доступ к админ-панели остался через
+        // /gaid → раздел админа → «Админ-панель».
         // из открытого инвентаря Q — обычный выброс (не цикл заклинания)
         if (event.getPlayer().getOpenInventory() != null
                 && event.getPlayer().getOpenInventory().getType()

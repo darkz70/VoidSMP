@@ -19,20 +19,20 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import io.papermc.paper.event.player.AsyncChatEvent;
-import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 
 /**
- * Админ (OP) обычный (БЕЗ shift) ПКМ по зайцекролу → меню управления: поменять
- * нужное имя и партию (у депутата партия отображается в имени). Изменения
- * помечаются PDC-метками, ежесекундные переназывания таски их уважают.
+ * Меню управления зайцекролом: поменять нужное имя и партию (у депутата партия
+ * отображается в имени). Изменения помечаются PDC-метками, ежесекундные
+ * переназывания таски их уважают.
  * <p>
- * Shift+ПКМ по зайцекролу — ОТДЕЛЬНОЕ меню, см. {@link ZayceCommandMenu}
- * (команды атаки по фракциям); здесь мы его не трогаем, чтобы оба меню не
- * открывались одновременно на один клик.
+ * Обычный (без Shift) ПКМ по зайцекролу БОЛЬШЕ его не открывает — чтобы не
+ * перехватывать обычное взаимодействие с мобом (кормление и т.д.). Единственный
+ * вход сюда — кнопка «Управлять» в Shift+ПКМ меню команд, см.
+ * {@link ZayceCommandMenu}.
  */
 public final class ZayceMobMenu implements Listener {
 
@@ -64,25 +64,10 @@ public final class ZayceMobMenu implements Listener {
         }
     }
 
-    @EventHandler(priority = org.bukkit.event.EventPriority.LOWEST, ignoreCancelled = false)
-    public void onInteract(PlayerInteractEntityEvent event) {
-        if (!(event.getRightClicked() instanceof Rabbit rabbit)) return;
-        if (!ZayceKrol.isZayce(rabbit)) return;
-        Player admin = event.getPlayer();
-        if (!admin.isOp() && !admin.hasPermission("quirks.admin")) return;
-        if (admin.isSneaking()) return; // Shift+ПКМ — меню команд, см. ZayceCommandMenu
-        // #6: если в руке у админа что-то есть (кормит/бьёт/применяет предмет к мобу),
-        // меню имени/партии НЕ должно всплывать и перехватывать клик — иначе обычное
-        // использование предмета на зайцекроле было сломано. Открываем меню только
-        // пустой рукой (специально пришёл управлять мобом), либо через кнопку
-        // «Управлять» в Shift+ПКМ меню команд (см. ZayceCommandMenu.openManage).
-        if (event.getHand() == org.bukkit.inventory.EquipmentSlot.HAND
-                && admin.getInventory().getItemInMainHand().getType() != Material.AIR) {
-            return;
-        }
-        event.setCancelled(true);
-        openRoot(admin, rabbit);
-    }
+    // Обычный (без Shift) ПКМ по зайцекролу БОЛЬШЕ не открывает это меню — по
+    // заявке Лёши убрано, чтобы не перехватывать обычное взаимодействие с мобом
+    // (кормление, лечение и т.д.). Единственный вход в управление именем/партией
+    // теперь — кнопка «Управлять» в Shift+ПКМ меню команд, см. ZayceCommandMenu.
 
     public void openRoot(Player admin, Rabbit rabbit) {
         Role role = ZayceKrol.roleOf(rabbit);
