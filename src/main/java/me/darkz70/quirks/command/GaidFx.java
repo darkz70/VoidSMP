@@ -151,8 +151,83 @@ public final class GaidFx implements Listener {
                 "&79 глаз / красное небо / демон азарта / сон —",
                 "&7глобальные режимы на весь сервер.",
                 "&7Открыть отдельным меню."));
+        inv.setItem(24, btn(Material.NAUTILUS_SHELL, "&b&l✦ Трейлы (частицы)",
+                "&7Косметический след частиц за игроком.",
+                "&7Чисто визуально, без влияния на геймплей.",
+                "&7Открыть отдельным меню."));
         inv.setItem(4, btn(Material.ARROW, "&7&lНазад"));
         player.openInventory(inv);
+    }
+
+    /**
+     * {@code fromEffects} — true, если сюда зашли из этого админского меню (кнопка
+     * «Назад» тогда ведёт обратно в категории); false — зашли напрямую из корня
+     * /gaid (доступно ЛЮБОМУ игроку, «Назад» ведёт в корень гайда). Поле НЕ
+     * проверяет права — сама смена трейла безопасна и разрешена всем в любом
+     * случае, оно только выбирает, куда вести «Назад».
+     */
+    private record TrailHolder(boolean fromEffects) implements InventoryHolder {
+        @Override
+        public Inventory getInventory() {
+            return Bukkit.createInventory(this, 27, Component.empty());
+        }
+    }
+
+    /** Трейлы из корня /gaid — доступно любому игроку, «Назад» ведёт в корень гайда. */
+    public void openTrails(Player player) {
+        openTrails(player, false);
+    }
+
+    /** Меню выбора косметического трейла частиц (для себя же, клик = вкл/выкл). */
+    private void openTrails(Player player, boolean fromEffects) {
+        Inventory inv = Bukkit.createInventory(new TrailHolder(fromEffects), 27, Msg.color("&b✦ Трейлы частиц"));
+        me.darkz70.quirks.PlayerData data = plugin.storage().get(player.getUniqueId());
+        String current = data == null ? null : data.particleTrail();
+        inv.setItem(4, btn(Material.BARRIER, "&c&lВыключить",
+                "&7Убрать текущий трейл.",
+                current == null ? "&aСейчас выключено" : "&7Клик — выключить"));
+        me.darkz70.quirks.mechanic.ParticleTrail[] trails = me.darkz70.quirks.mechanic.ParticleTrail.values();
+        for (int i = 0; i < trails.length; i++) {
+            me.darkz70.quirks.mechanic.ParticleTrail t = trails[i];
+            boolean selected = t.id().equals(current);
+            inv.setItem(9 + i, btn(t.icon(), (selected ? "&a✔ " : "") + t.display(),
+                    selected ? "&aВключено у тебя" : "&eКлик — включить"));
+        }
+        inv.setItem(22, btn(Material.ARROW, "&7&lНазад"));
+        player.openInventory(inv);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onTrailClick(InventoryClickEvent event) {
+        if (!(event.getInventory().getHolder() instanceof TrailHolder trailHolder)) return;
+        event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        int slot = event.getRawSlot();
+        if (slot == 22) {
+            // по правам: сюда может зайти ЛЮБОЙ игрок (трейлы — косметика для всех),
+            // поэтому «Назад» НЕ должно вести в закрытое админское меню категорий
+            // эффектов без проверки — только если реально зашли оттуда и игрок админ.
+            if (trailHolder.fromEffects() && me.darkz70.quirks.util.Perms.isAdmin(player)) {
+                open(player);
+            } else {
+                plugin.gaidMenus().openRoot(player);
+            }
+            return;
+        }
+        me.darkz70.quirks.PlayerData data = plugin.arcana().dataOrCreate(player);
+        if (slot == 4) {
+            data.particleTrail(null);
+        } else if (slot >= 9) {
+            me.darkz70.quirks.mechanic.ParticleTrail[] trails = me.darkz70.quirks.mechanic.ParticleTrail.values();
+            int idx = slot - 9;
+            if (idx < 0 || idx >= trails.length) return;
+            data.particleTrail(trails[idx].id());
+        } else {
+            return;
+        }
+        plugin.storage().save();
+        player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 0.6f, 1.3f);
+        openTrails(player, trailHolder.fromEffects());
     }
 
     private int countFor(Element element) {
@@ -318,6 +393,7 @@ public final class GaidFx implements Listener {
             case 15 -> openCategory(player, Element.LIGHT);
             case 20 -> openCategory(player, null);
             case 22 -> openToggles(player);
+            case 24 -> openTrails(player, true);
             default -> { }
         }
     }
@@ -840,8 +916,11 @@ public final class GaidFx implements Listener {
                 new PotionEffect(PotionEffectType.RESISTANCE, 150, 0, true, true),
                 new PotionEffect(PotionEffectType.REGENERATION, 150, 0, true, true)));
         // ---------- #99: ДОПОЛНИТЕЛЬНО — снег/вода/электричество/природа/камень ----------
+        // было Particle.CLOUD + цвет — CLOUD не поддерживает DustOptions, сервер
+        // кидал IllegalArgumentException и кнопка визуально «не работала» (доклад Лёши):
+        // «Снежный вихрь» и «Ледяная буря» — обе кнопки молча падали без эффекта.
         list.add(combo(Element.WATER, Material.POWDER_SNOW_BUCKET, "Снежный вихрь",
-                Particle.CLOUD, Color.fromRGB(235, 245, 255), 1.6f, 36, 4, FxPattern.SPIRAL, 10,
+                Particle.DUST, Color.fromRGB(235, 245, 255), 1.6f, 36, 4, FxPattern.SPIRAL, 10,
                 Sound.BLOCK_WATER_AMBIENT, Sound.ENTITY_PLAYER_SPLASH,
                 new PotionEffect(PotionEffectType.SLOWNESS, 100, 1, true, true)));
         list.add(combo(Element.WATER, Material.SNOW_BLOCK, "Ледяная буря",

@@ -17,7 +17,7 @@ commands:
     usage: /magic [book|upbook|brew|set]
     permission: quirks.user
   gaid:
-    description: Книга-гайд по механикам VoidSMP (админ)
+    description: Книга-гайд VoidSMP — всем игрокам (описания/предметы/трейлы), подкоманды — админ
     usage: /gaid [phrase <текст>|nick <игрок> <ник|reset>|lore <on|off>|relic <id> [игрок]|macecd <секунды>]
   mage:
     description: Причуда «Маг» — меню прямого выбора стихии магии

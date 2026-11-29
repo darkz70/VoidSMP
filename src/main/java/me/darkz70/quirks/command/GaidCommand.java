@@ -12,7 +12,14 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
-/** /gaid — админ-(OP)-гайд: меню с книгами описаний и каталогом предметов + смена ника игрока. */
+/**
+ * /gaid — гайд VoidSMP. Без аргументов открыт ВСЕМ игрокам: обычные видят только
+ * безопасный раздел («Описания», «Предметы» без бесплатной выдачи, «Трейлы частиц»
+ * — косметический выбор следа за собой, см. {@link GaidMenus#openRoot}). Все
+ * служебные подкоманды (phrase/nick/lore/relic/macecd) и опасные разделы меню
+ * (Призыв отрядов, сценические Эффекты, Скалк острова, админ-Политика,
+ * Админ-панель, Настройки КД) — по-прежнему только для OP/quirks.admin.
+ */
 public final class GaidCommand implements CommandExecutor, TabCompleter {
 
     private final VoidQuirksPlugin plugin;
@@ -27,11 +34,19 @@ public final class GaidCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage("Только для игроков.");
             return true;
         }
+        // Голый /gaid (без аргументов) — теперь открыт ВСЕМ игрокам: обычные видят
+        // только безопасный косметический раздел (Описания, Предметы без выдачи,
+        // Трейлы частиц — см. GaidMenus#openRoot). Все служебные/опасные подкоманды
+        // ниже (phrase/nick/lore/relic/macecd) по-прежнему только для OP/quirks.admin.
+        if (args.length == 0) {
+            plugin.gaidMenus().openRoot(player);
+            return true;
+        }
         if (!me.darkz70.quirks.util.Perms.isAdmin(player)) {
             me.darkz70.quirks.util.Msg.send(player, "no-permission");
             return true;
         }
-        if (args.length >= 1 && args[0].equalsIgnoreCase("phrase")) {
+        if (args[0].equalsIgnoreCase("phrase")) {
             String text = args.length >= 2
                     ? String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length))
                     : "";

@@ -29,6 +29,9 @@ public final class PlayerData {
     /** Ник, назначенный админом через /gaid nick; null — ника нет (настоящее имя). */
     private String nickname = null;
 
+    /** Косметический трейл частиц игрока (id из {@code mechanic.ParticleTrail}); null — выключен. */
+    private String particleTrail = null;
+
     // новая магия Arcana (#99, причуда MAGE): id стихии -> уровень 1-20
     private final Map<String, Integer> arcanaLevels = new HashMap<>();
     private final Map<String, Integer> arcanaSpellIndex = new HashMap<>();
@@ -225,5 +228,16 @@ public final class PlayerData {
 
     public void nickname(@org.jetbrains.annotations.Nullable String nickname) {
         this.nickname = nickname;
+    }
+
+    // ---------- трейл частиц (косметика, доступна ЛЮБОМУ игроку) ----------
+
+    @org.jetbrains.annotations.Nullable
+    public String particleTrail() {
+        return particleTrail;
+    }
+
+    public void particleTrail(@org.jetbrains.annotations.Nullable String id) {
+        this.particleTrail = id;
     }
 }

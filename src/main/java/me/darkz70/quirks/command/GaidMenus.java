@@ -38,18 +38,35 @@ public final class GaidMenus implements Listener {
 
     // ---------- корень ----------
 
+    /**
+     * /gaid теперь открывается ВСЕМ игрокам (не только OP) — но обычный игрок видит
+     * только безопасный, косметический набор: «Описания», «Предметы» (без «Взять
+     * себе» — гейтится отдельно), «Трейлы частиц» (сам выбор трейла — раньше они
+     * были зарыты внутри админского раздела «Эффекты» и реально недоступны обычным
+     * игрокам). Всё остальное — Призыв отрядов, Эффекты-сцены, Скалк острова,
+     * Политика (админ-редактирование), Админ-панель, Настройки КД — показывается
+     * ТОЛЬКО OP/quirks.admin, как и раньше.
+     */
     public void openRoot(Player player) {
+        boolean admin = me.darkz70.quirks.util.Perms.isAdmin(player);
         RootHolder holder = new RootHolder();
         Inventory inv = Bukkit.createInventory(holder, 27, Msg.color("&5&lГайд VoidSMP"));
         holder.inv = inv;
         inv.setItem(11, button(Material.BOOK, "&dОписания", "&7Механики и команды — тематические книги"));
-        inv.setItem(12, button(Material.CHEST, "&eПредметы", "&7Все предметы плагина + крафты (+взять себе)"));
-        inv.setItem(13, button(Material.ZOMBIE_SPAWN_EGG, "&9Призыв", "&740 отрядов мобов для ваших сцен"));
-        inv.setItem(10, button(Material.END_CRYSTAL, "&5Эффекты", "&7Сценические явления: разломы, гроза, страх"));
-        inv.setItem(9, button(Material.SCULK, "&2Скалк острова", "&7Выращивание островов и скалк-цитадели"));
-        inv.setItem(14, button(Material.WHITE_BANNER, "&6Политика", "&7Партии, цари и выборы зайцекролов"));
-        inv.setItem(15, button(Material.PLAYER_HEAD, "&cАдмин-панель", "&7Причуды и магии онлайн-игроков"));
-        inv.setItem(16, button(Material.CLOCK, "&bНастройки КД", "&7Масштаб кулдаунов заклинаний/зелий/вещей"));
+        inv.setItem(12, button(Material.CHEST, "&eПредметы", admin
+                ? "&7Все предметы плагина + крафты (+взять себе)"
+                : "&7Все предметы плагина + как их крафтить"));
+        inv.setItem(17, button(Material.NAUTILUS_SHELL, "&b✦ Трейлы частиц",
+                "&7Косметический след частиц за тобой.",
+                "&7Чисто визуально, без влияния на геймплей."));
+        if (admin) {
+            inv.setItem(13, button(Material.ZOMBIE_SPAWN_EGG, "&9Призыв", "&740 отрядов мобов для ваших сцен"));
+            inv.setItem(10, button(Material.END_CRYSTAL, "&5Эффекты", "&7Сценические явления: разломы, гроза, страх"));
+            inv.setItem(9, button(Material.SCULK, "&2Скалк острова", "&7Выращивание островов и скалк-цитадели"));
+            inv.setItem(14, button(Material.WHITE_BANNER, "&6Политика", "&7Партии, цари и выборы зайцекролов"));
+            inv.setItem(15, button(Material.PLAYER_HEAD, "&cАдмин-панель", "&7Причуды и магии онлайн-игроков"));
+            inv.setItem(16, button(Material.CLOCK, "&bНастройки КД", "&7Масштаб кулдаунов заклинаний/зелий/вещей"));
+        }
         player.openInventory(inv);
     }
 
@@ -131,11 +148,7 @@ public final class GaidMenus implements Listener {
         for (me.darkz70.quirks.arcana.Arcana element : me.darkz70.quirks.arcana.Arcana.values()) {
             items.add(me.darkz70.quirks.arcana.ArcanaItems.makeFreeTome(element));
         }
-        ItemStack egg = new ItemStack(Material.DRAGON_EGG);
-        egg.editMeta(meta -> meta.lore(List.of(
-                Msg.color("&7Обычное яйцо дракона — бафф действует на ЛЮБОЕ такое яйцо на сервере"),
-                Msg.color("&8VoidSMP"))));
-        items.add(egg);
+        items.add(new ItemStack(Material.DRAGON_EGG));
         return items;
     }
 
@@ -163,7 +176,9 @@ public final class GaidMenus implements Listener {
         holder.inv = inv;
         inv.setItem(4, item);
         inv.setItem(13, button(Material.CRAFTING_TABLE, "&eКрафт", recipeText(item)));
-        inv.setItem(15, button(Material.GREEN_STAINED_GLASS, "&aВзять себе"));
+        if (me.darkz70.quirks.util.Perms.isAdmin(player)) {
+            inv.setItem(15, button(Material.GREEN_STAINED_GLASS, "&aВзять себе"));
+        }
         inv.setItem(18, button(Material.ARROW, "&7← назад к предметам"));
         player.openInventory(inv);
     }
@@ -500,15 +515,19 @@ public final class GaidMenus implements Listener {
         int slot = event.getRawSlot();
 
         if (holder instanceof RootHolder) {
+            boolean admin = me.darkz70.quirks.util.Perms.isAdmin(player);
             switch (slot) {
                 case 11 -> openBooksMenu(player);
                 case 12 -> openItemsMenu(player, 0);
-                case 10 -> plugin.gaidFx().open(player);
-                case 9 -> plugin.gaidFx().openIslands(player);
-                case 13 -> openSquadsMenu(player, 0);
-                case 14 -> plugin.gaipolitics().openRoot(player);
-                case 15 -> AdminMenu.openHub(plugin, player);
-                case 16 -> openCooldownsMenu(player);
+                case 17 -> plugin.gaidFx().openTrails(player);
+                // ниже — только OP/quirks.admin (кнопки и не показываются обычным игрокам,
+                // но проверка здесь нужна на случай прямого клика по «чужому» слоту)
+                case 10 -> { if (admin) plugin.gaidFx().open(player); }
+                case 9 -> { if (admin) plugin.gaidFx().openIslands(player); }
+                case 13 -> { if (admin) openSquadsMenu(player, 0); }
+                case 14 -> { if (admin) plugin.gaipolitics().openRoot(player); }
+                case 15 -> { if (admin) AdminMenu.openHub(plugin, player); }
+                case 16 -> { if (admin) openCooldownsMenu(player); }
                 default -> { }
             }
         } else if (holder instanceof BooksHolder) {
@@ -541,6 +560,11 @@ public final class GaidMenus implements Listener {
             if (slot == 18) {
                 openItemsMenu(player, pageHolder.index / PER_PAGE);
             } else if (slot == 15) {
+                // «Взять себе» — бесплатная выдача, только для OP/quirks.admin
+                if (!me.darkz70.quirks.util.Perms.isAdmin(player)) {
+                    Msg.send(player, "no-permission");
+                    return;
+                }
                 ItemStack item = itemsList().get(pageHolder.index);
                 player.getInventory().addItem(item).values()
                         .forEach(rest -> player.getWorld().dropItemNaturally(player.getLocation(), rest));

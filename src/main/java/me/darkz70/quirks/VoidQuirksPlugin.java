@@ -194,6 +194,7 @@ public final class VoidQuirksPlugin extends JavaPlugin {
         skyEffects = new me.darkz70.quirks.task.SkyEffectsTask(this);
         skyEffects.runTaskTimer(this, 40L, 60L);
         zayceTask.runTaskTimer(this, 200L, 200L);
+        new me.darkz70.quirks.task.ParticleTrailTask(this).runTaskTimer(this, 6L, 6L); // косметические трейлы частиц
 
         long autosave = Math.max(1, getConfig().getLong("tasks.autosave-minutes", 5)) * 60L * 20L;
         Bukkit.getScheduler().runTaskTimer(this, storage::save, autosave, autosave);
