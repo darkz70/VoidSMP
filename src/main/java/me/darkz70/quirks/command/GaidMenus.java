@@ -147,6 +147,10 @@ public final class GaidMenus implements Listener {
         for (me.darkz70.quirks.arcana.Arcana element : me.darkz70.quirks.arcana.Arcana.values()) {
             items.add(me.darkz70.quirks.arcana.ArcanaItems.makeTome(element));
         }
+        // книги прокачки Арканы (зеркало прокачки старой магии — крафтятся вручную)
+        for (int tier = 1; tier <= 5; tier++) {
+            items.add(CraftListener.makeArcanaUpgradeBook(tier));
+        }
         items.add(new ItemStack(Material.DRAGON_EGG));
         return items;
     }
@@ -225,7 +229,8 @@ public final class GaidMenus implements Listener {
                 "&8Для всех — гнилая плоть, для Фермера — золотое яблоко"};
         }
         if (tag == null && me.darkz70.quirks.arcana.ArcanaItems.tomeElement(item) != null) {
-            return new String[]{"&7Не крафтится — только выдача отсюда",
+            me.darkz70.quirks.arcana.Arcana a = me.darkz70.quirks.arcana.ArcanaItems.tomeElement(item);
+            return new String[]{"&7Верстак: книга + 4 аметиста + " + (a == null ? "?" : a.emoji()),
                 "&8ПКМ изучает стихию Арканы — причуда НЕ нужна, доступно любому"};
         }
         if (tag == null) return new String[]{"&7(нет)"};
@@ -242,6 +247,10 @@ public final class GaidMenus implements Listener {
         }
         if (tag.startsWith("upbook-")) {
             return new String[]{"&7Верстак: ветка медных→алмазных книг", "&8(только маги ур. 1+)"};
+        }
+        if (tag.startsWith("arcana-upbook-")) {
+            return new String[]{"&7Верстак: ветка кварцевых→незеритовых книг",
+                "&8ПКМ +1 ур. активной стихии Арканы — причуда НЕ нужна"};
         }
         return switch (tag) {
             case "neutral" -> new String[]{"&6×&8: вред + исцеление + вред + исцеление + редстоун + порох",

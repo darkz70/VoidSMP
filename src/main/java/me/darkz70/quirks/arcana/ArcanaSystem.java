@@ -177,26 +177,56 @@ public final class ArcanaSystem {
         }
         if (!ScanUtil.tryUse(player.getUniqueId(), "arcana:" + spell.id(), cdMs)) return;
         data.arcanaMana(data.arcanaMana() - spell.mana());
-        gainXp(player, data, element, level);
         plugin.storage().save();
         spell.effect().cast(this, player, element, level);
         showBar(player, element, data, idx);
     }
 
-    // ---------- прокачка стихии (опыт за каст) ----------
+    // ---------- прокачка стихии (книги прокачки, зеркало старой системы) ----------
 
-    private void gainXp(Player player, PlayerData data, Arcana element, int level) {
-        if (level >= 20) return;
-        double gained = data.arcanaXp(element.id()) + 3 + level * 0.4;
-        double need = 15 + level * 10;
-        if (gained >= need) {
-            int newLevel = Math.min(20, level + 1);
-            data.arcanaSetLevel(element.id(), newLevel);
-            data.arcanaXp(element.id(), 0.0);
-            Msg.send(player, "arcana-level-up", "%element%", element.display(), "%level%", String.valueOf(newLevel));
-        } else {
-            data.arcanaXp(element.id(), gained);
+    /**
+     * Прокачка Арканы зеркалит СТАРУЮ 6-стихийную систему: уровень растёт НЕ
+     * автоматически от каста, а вручную — книгой прокачки, которую игрок сам
+     * крафтит и тратит (см. {@link me.darkz70.quirks.listener.CraftListener#
+     * makeArcanaUpgradeBook}). Диапазоны тиров те же, что у старой магии:
+     * 1=1-9, 2=10-19, 3=20-29, 4=30-39, 5=40+. Поднимает уровень ТЕКУЩЕЙ
+     * активной стихии игрока (как в старой системе, где стихия всего одна).
+     */
+    public boolean useUpgradeBook(Player player, int tier) {
+        PlayerData data = dataOrCreate(player);
+        Arcana element = activeElement(player);
+        if (element == null) {
+            Msg.send(player, "arcana-no-element");
+            return false;
         }
+        int min = switch (tier) {
+            case 1 -> 1;
+            case 2 -> 10;
+            case 3 -> 20;
+            case 4 -> 30;
+            default -> 40;
+        };
+        int max = switch (tier) {
+            case 1 -> 9;
+            case 2 -> 19;
+            case 3 -> 29;
+            case 4 -> 39;
+            default -> Integer.MAX_VALUE;
+        };
+        int level = data.arcanaLevelOf(element.id());
+        if (level < min) {
+            Msg.send(player, "arcana-book-weak", "%min%", String.valueOf(min));
+            return false;
+        }
+        if (level > max) {
+            Msg.send(player, "arcana-book-capped", "%max%", String.valueOf(max));
+            return false;
+        }
+        data.arcanaSetLevel(element.id(), level + 1);
+        plugin.storage().save();
+        Msg.send(player, "arcana-level-up", "%element%", element.display(), "%level%", String.valueOf(level + 1));
+        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
+        return true;
     }
 
     // ---------- реген маны ----------

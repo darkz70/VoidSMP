@@ -162,7 +162,9 @@ public final class PlayerData {
     }
 
     public void arcanaSetLevel(String elementId, int level) {
-        arcanaLevels.put(elementId, Math.max(0, Math.min(20, level)));
+        // Без верхнего предела — зеркалит старую магию, где уровень растёт книгами
+        // прокачки без потолка (тир 5 книг работает «от 40 ур.» без ограничения сверху).
+        arcanaLevels.put(elementId, Math.max(0, level));
     }
 
     @org.jetbrains.annotations.Nullable

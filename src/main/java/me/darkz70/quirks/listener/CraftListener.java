@@ -191,6 +191,58 @@ public final class CraftListener implements Listener {
         up5.addIngredient(4, Material.DIAMOND_BLOCK);
         add(new NamespacedKey(plugin, "up_book_5"), up5);
 
+        // 12 фолиантов Арканы: книга + 4 аметиста + катализатор стихии — причуда
+        // НЕ нужна, доступно любому игроку (единственный актуальный вид фолианта,
+        // см. ArcanaItems#makeTome). Катализаторы для Света/Тьмы отличаются от
+        // иконок стихий, чтобы не совпасть с рецептами старых книг Света/Тьмы
+        // (обе системы используют GLOWSTONE/SCULK как символ, но рецепты разные).
+        for (me.darkz70.quirks.arcana.Arcana element : me.darkz70.quirks.arcana.Arcana.values()) {
+            Material catalyst = switch (element) {
+                case LIGHT -> Material.GLOW_INK_SAC;
+                case DARK -> Material.ECHO_SHARD;
+                default -> element.icon();
+            };
+            NamespacedKey tomeKey = new NamespacedKey(plugin, "arcana_tome_" + element.id());
+            ShapelessRecipe tome = new ShapelessRecipe(tomeKey, me.darkz70.quirks.arcana.ArcanaItems.makeTome(element));
+            tome.addIngredient(Material.BOOK);
+            tome.addIngredient(4, Material.AMETHYST_SHARD);
+            tome.addIngredient(catalyst);
+            add(tomeKey, tome);
+        }
+
+        // 5 книг прокачки Арканы — зеркалят прокачку старой магии (см.
+        // ArcanaSystem#useUpgradeBook), но на других материалах, чтобы рецепты
+        // не совпадали с up_book_1..5 старой системы.
+        ShapelessRecipe aup1 = new ShapelessRecipe(new NamespacedKey(plugin, "arcana_up_book_1"), makeArcanaUpgradeBook(1));
+        aup1.addIngredient(Material.BOOK);
+        aup1.addIngredient(4, Material.AMETHYST_SHARD);
+        aup1.addIngredient(4, Material.QUARTZ_BLOCK);
+        add(new NamespacedKey(plugin, "arcana_up_book_1"), aup1);
+
+        ShapelessRecipe aup2 = new ShapelessRecipe(new NamespacedKey(plugin, "arcana_up_book_2"), makeArcanaUpgradeBook(2));
+        aup2.addIngredient(new RecipeChoice.ExactChoice(makeArcanaUpgradeBook(1)));
+        aup2.addIngredient(4, Material.AMETHYST_SHARD);
+        aup2.addIngredient(4, Material.LAPIS_BLOCK);
+        add(new NamespacedKey(plugin, "arcana_up_book_2"), aup2);
+
+        ShapelessRecipe aup3 = new ShapelessRecipe(new NamespacedKey(plugin, "arcana_up_book_3"), makeArcanaUpgradeBook(3));
+        aup3.addIngredient(new RecipeChoice.ExactChoice(makeArcanaUpgradeBook(2)));
+        aup3.addIngredient(4, Material.AMETHYST_SHARD);
+        aup3.addIngredient(4, Material.EMERALD_BLOCK);
+        add(new NamespacedKey(plugin, "arcana_up_book_3"), aup3);
+
+        ShapelessRecipe aup4 = new ShapelessRecipe(new NamespacedKey(plugin, "arcana_up_book_4"), makeArcanaUpgradeBook(4));
+        aup4.addIngredient(new RecipeChoice.ExactChoice(makeArcanaUpgradeBook(3)));
+        aup4.addIngredient(4, Material.AMETHYST_SHARD);
+        aup4.addIngredient(4, Material.CRYING_OBSIDIAN);
+        add(new NamespacedKey(plugin, "arcana_up_book_4"), aup4);
+
+        ShapelessRecipe aup5 = new ShapelessRecipe(new NamespacedKey(plugin, "arcana_up_book_5"), makeArcanaUpgradeBook(5));
+        aup5.addIngredient(new RecipeChoice.ExactChoice(makeArcanaUpgradeBook(4)));
+        aup5.addIngredient(4, Material.AMETHYST_SHARD);
+        aup5.addIngredient(4, Material.NETHERITE_BLOCK);
+        add(new NamespacedKey(plugin, "arcana_up_book_5"), aup5);
+
         // невидимый свет (4 шт): 4 факела + 1 стекло
         ShapelessRecipe invisLight = new ShapelessRecipe(new NamespacedKey(plugin, "invisible_light"),
                 new ItemStack(Material.LIGHT, 4));
@@ -364,6 +416,34 @@ public final class CraftListener implements Listener {
             meta.getPersistentDataContainer().set(Keys.brewMark, PersistentDataType.STRING, "upbook-" + tier);
             var cmd = meta.getCustomModelDataComponent();
             cmd.setStrings(List.of("upbook_" + tier));
+            meta.setCustomModelDataComponent(cmd);
+        });
+        return item;
+    }
+
+    /**
+     * Книга прокачки Арканы — зеркалит {@link #makeUpgradeBook} старой магии:
+     * ПКМ тратит книгу и поднимает уровень ТЕКУЩЕЙ активной стихии игрока на 1,
+     * в тех же диапазонах тиров (см. {@link me.darkz70.quirks.arcana.ArcanaSystem
+     * #useUpgradeBook}). Причуда не нужна — доступно любому игроку.
+     */
+    public static ItemStack makeArcanaUpgradeBook(int tier) {
+        int min = switch (tier) {
+            case 1 -> 1;
+            case 2 -> 10;
+            case 3 -> 20;
+            case 4 -> 30;
+            default -> 40;
+        };
+        String[] names = {"", "&dКварцевая книга Арканы", "&9Лазуритовая книга Арканы",
+            "&2Изумрудная книга Арканы", "&5Плачущая книга Арканы", "&8Незеритовая книга Арканы"};
+        ItemStack item = new ItemStack(Material.BOOK);
+        item.editMeta(meta -> {
+            meta.displayName(Msg.color(names[tier] + " &7(от " + min + " ур.)"));
+            meta.lore(List.of(Msg.color("&7ПКМ — +1 уровень Арканы (активной стихии).")));
+            meta.getPersistentDataContainer().set(Keys.brewMark, PersistentDataType.STRING, "arcana-upbook-" + tier);
+            var cmd = meta.getCustomModelDataComponent();
+            cmd.setStrings(List.of("arcana_upbook_" + tier));
             meta.setCustomModelDataComponent(cmd);
         });
         return item;

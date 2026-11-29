@@ -134,6 +134,8 @@ public final class Msg {
         def("arcana-no-mana", "%prefix%&cМаны не хватает — нужно %need%.");
         def("arcana-spell-locked", "&8Заклинание &7%spell% &8откроется на %level% ур. стихии.");
         def("arcana-level-up", "%prefix%&d✦ Уровень стихии %element%: &f%level%&d!");
+        def("arcana-book-weak", "&cЭта книга прокачки слишком сильна для тебя. Нужен уровень Арканы %min%+.");
+        def("arcana-book-capped", "&6Эта книга больше не поднимет уровень Арканы (предел &e%max%&6). Ищи книгу старше.");
         def("arcana-menu-title", "%emoji% Аркана: %element%");
         def("magic-no-mage", "&7Ты ещё не ощутил стихию. Найди книгу стихии…");
         def("magic-bar", "%emoji% %element% &8| &bМана %mana%/%max% &8| &f%spell%");
