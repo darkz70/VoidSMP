@@ -129,6 +129,10 @@ amphibian:
   sun-damage: 2.0               # 1 сердце каждые 2 сек под солнцем (1-2 ур.)
   nether-damage: 2.0            # 1 сердце каждые 2 сек в аду (2-3 ур.)
 
+scientist:
+  nether-damage: 1.0      # пол-сердца раз в 10 сек в аду
+  snowball-damage: 4.0    # урон снежка-замены стрелы (≈ 2 стрелы)
+
 farmer:
   growth-radius: 10      # в радиусе посевы растут быстрее (~x4)
   growth-chance-percent: 1  # шанс +1 стадия у посева каждые 2 сек

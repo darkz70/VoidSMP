@@ -7,6 +7,7 @@ import me.darkz70.quirks.VoidQuirksPlugin;
 import me.darkz70.quirks.listener.AmphibianListener;
 import me.darkz70.quirks.listener.AxeListener;
 import me.darkz70.quirks.listener.FarmerListener;
+import me.darkz70.quirks.listener.ScientistListener;
 import me.darkz70.quirks.listener.SpiderListener;
 import me.darkz70.quirks.mechanic.BedrockLogic;
 import me.darkz70.quirks.util.ScanUtil;
@@ -64,6 +65,7 @@ public final class EffectsTask extends BukkitRunnable {
             int amphib = data.levelOf(Quirk.AMPHIBIAN);
             int farmer = data.levelOf(Quirk.FARMER);
             int cat = data.levelOf(Quirk.CAT);
+            int scientist = data.levelOf(Quirk.SCIENTIST);
 
             // паутина: Скалк и Кот слепнут, Паук — наоборот, в своей стихии
             boolean web = WebPhysicsTask.inCobweb(player);
@@ -75,6 +77,7 @@ public final class EffectsTask extends BukkitRunnable {
             if (spider > 0) SpiderListener.applyPassive(plugin, player, spider);
             if (amphib > 0) AmphibianListener.applyPassive(plugin, player, amphib);
             if (farmer > 0) FarmerListener.applyPassive(plugin, player, farmer);
+            if (scientist > 0) ScientistListener.applyPassive(plugin, player, scientist);
 
             // скалковое свечение (2-3 ур.): немного частиц раз в N минут
             if (sculk >= 2) {

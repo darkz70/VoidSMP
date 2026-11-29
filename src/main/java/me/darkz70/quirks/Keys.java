@@ -71,6 +71,9 @@ public final class Keys {
     public static NamespacedKey humanMeat;     // человечина: метка предмета (ROTTEN_FLESH)
     public static NamespacedKey witchProvoked; // ведьма уже получила урон от фермера — больше не нейтральна к нему
 
+    // --- Учёный (новая причуда): конверсия стрел в снежки ---
+    public static NamespacedKey scientistSnowball; // снежок-замена стрелы: наносит фикс. урон при попадании
+
     private Keys() {}
 
     public static void init(VoidQuirksPlugin plugin) {
@@ -133,5 +136,6 @@ public final class Keys {
         farmerBoots = new NamespacedKey(plugin, "farmer_boots");
         humanMeat = new NamespacedKey(plugin, "human_meat");
         witchProvoked = new NamespacedKey(plugin, "witch_provoked");
+        scientistSnowball = new NamespacedKey(plugin, "scientist_snowball");
     }
 }

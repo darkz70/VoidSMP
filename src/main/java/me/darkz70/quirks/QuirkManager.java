@@ -142,7 +142,11 @@ public final class QuirkManager {
                 }
             }
             case AMPHIBIAN -> {
-                // крафт усиленного трезубца виден только Земноводному
+                // крафт усиленного трезубца виден только Земноводному (и Учёному — см. SCIENTIST)
+                me.darkz70.quirks.listener.CraftListener.syncTridentRecipe(player, true);
+            }
+            case SCIENTIST -> {
+                // крафт того же трезубца глубин доступен и Учёному (водный бафф причуды)
                 me.darkz70.quirks.listener.CraftListener.syncTridentRecipe(player, true);
             }
             case ADMIN_MAG -> {
@@ -174,7 +178,18 @@ public final class QuirkManager {
                 removeFlaggedEffect(player, PotionEffectType.HERO_OF_THE_VILLAGE, Keys.effHero);
                 me.darkz70.quirks.listener.CraftListener.syncFertilizerRecipe(player, false);
             }
-            case AMPHIBIAN -> me.darkz70.quirks.listener.CraftListener.syncTridentRecipe(player, false);
+            case AMPHIBIAN -> {
+                // не прячем рецепт, если трезубец всё ещё доступен через Учёного
+                if (plugin.quirks().levelOf(player, Quirk.SCIENTIST) == 0) {
+                    me.darkz70.quirks.listener.CraftListener.syncTridentRecipe(player, false);
+                }
+            }
+            case SCIENTIST -> {
+                // не прячем рецепт, если трезубец всё ещё доступен через Земноводного
+                if (plugin.quirks().levelOf(player, Quirk.AMPHIBIAN) == 0) {
+                    me.darkz70.quirks.listener.CraftListener.syncTridentRecipe(player, false);
+                }
+            }
             case ADMIN_MAG -> me.darkz70.quirks.listener.CraftListener.syncElementBookRecipes(player, false);
             default -> { }
         }

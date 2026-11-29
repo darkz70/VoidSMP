@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "me.darkz70"
-    version = "1.8.7"
+    version = "1.8.8"
 
 java {
     toolchain {

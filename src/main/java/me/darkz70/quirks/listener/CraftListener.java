@@ -444,8 +444,9 @@ public final class CraftListener implements Listener {
         }
         if (AmphibianListener.isAmphibTrident(serverResult)
                 && plugin.quirks().levelOf(player, Quirk.AMPHIBIAN) == 0
+                && plugin.quirks().levelOf(player, Quirk.SCIENTIST) == 0
                 && plugin.quirks().levelOf(player, Quirk.ADMIN) == 0) {
-            return; // трезубец глубин собирает только Земноводный (и Админ)
+            return; // трезубец глубин собирает Земноводный, Учёный (и Админ)
         }
         inventory.setResult(serverResult);
     }
@@ -476,6 +477,7 @@ public final class CraftListener implements Listener {
             return;
         }
         if (AmphibianListener.isAmphibTrident(result) && plugin.quirks().levelOf(player, Quirk.AMPHIBIAN) == 0
+                && plugin.quirks().levelOf(player, Quirk.SCIENTIST) == 0
                 && plugin.quirks().levelOf(player, Quirk.ADMIN) == 0) {
             event.setCancelled(true);
             Msg.send(player, "amphib-trident-craft-denied");

@@ -94,6 +94,7 @@ public final class GaidMenus implements Listener {
         for (Element element : Element.values()) items.add(CraftListener.makeElementBook(element));
         for (int tier = 1; tier <= 5; tier++) items.add(CraftListener.makeUpgradeBook(tier));
         items.add(BrewTree.makeFocusCrystal());
+        items.add(me.darkz70.quirks.listener.FarmerListener.makeHumanMeat(1));
         // зелья и их стрелы
         for (String tag : brewTags()) {
             ItemStack brew = BrewTree.byTag(tag, null);
@@ -203,6 +204,11 @@ public final class GaidMenus implements Listener {
         if (tag == null && item.getType() == Material.DRAGON_EGG) {
             return new String[]{"&7Ваниль (Край) — любое яйцо дракона на сервере уже даёт бафы",
                 "&8Раз в 5 мин в инвентаре / раз в 30 сек поставленным блоком"};
+        }
+        if (tag == null && me.darkz70.quirks.listener.FarmerListener.isHumanMeat(item)) {
+            return new String[]{"&7Не крафтится — дроп Фермера (ур. 1+)",
+                "&8Шанс 50% ×1-3 с убитого жителя/игрока",
+                "&8Для всех — гнилая плоть, для Фермера — золотое яблоко"};
         }
         if (tag == null && me.darkz70.quirks.arcana.ArcanaItems.isFocusStaff(item)) {
             return new String[]{"&7Не крафтится — только выдача отсюда",
