@@ -105,6 +105,8 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             case "deputy" -> spawnZayce(sender, at, me.darkz70.quirks.mob.ZayceKrol.Role.DEPUTY);
             case "servant" -> spawnZayce(sender, at, me.darkz70.quirks.mob.ZayceKrol.Role.SERVANT);
             case "revolutioner" -> spawnZayce(sender, at, me.darkz70.quirks.mob.ZayceKrol.Role.REVOLUTIONER);
+            case "worker" -> spawnZayce(sender, at, me.darkz70.quirks.mob.ZayceKrol.Role.WORKER);
+            case "miner" -> spawnZayce(sender, at, me.darkz70.quirks.mob.ZayceKrol.Role.MINER);
             case "party" -> {
                 if (args.length >= 3) {
                     String party = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length));
@@ -579,7 +581,7 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             }
         } else if (args.length == 2 && args[0].equalsIgnoreCase("zayce")) {
             String prefix = args[1].toLowerCase(Locale.ROOT);
-            for (String opt : List.of("colony", "farmer", "guard", "elite", "resident", "tsar", "deputy", "servant", "revolutioner", "party", "purge")) {
+            for (String opt : List.of("colony", "farmer", "guard", "elite", "resident", "tsar", "deputy", "servant", "revolutioner", "worker", "miner", "party", "purge")) {
                 if (opt.startsWith(prefix)) out.add(opt);
             }
         } else if (args.length == 2 && args[0].equalsIgnoreCase("lab")) {

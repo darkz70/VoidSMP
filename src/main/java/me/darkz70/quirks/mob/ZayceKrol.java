@@ -17,7 +17,8 @@ public final class ZayceKrol {
     public enum Role {
         FARMER("Фермер"), GUARD("Охранник"), ELITE("Элитный охранник"),
         RESIDENT("Житель"), TSAR("Царь"),
-        DEPUTY("Депутат"), SERVANT("Слуга"), REVOLUTIONER("Революционер");
+        DEPUTY("Депутат"), SERVANT("Слуга"), REVOLUTIONER("Революционер"),
+        WORKER("Рабочий"), MINER("Шахтёр");
 
         public final String display;
 

@@ -33,7 +33,11 @@ import org.jetbrains.annotations.Nullable;
  * царь не двигается, прыгает в 2 раза выше, вечереет императора, жители растянут поколение
  * с 60 (+2 к каждой группе ежечасно). И по мелочи — фантомы боятся игроков с Котом.
  * <p>
- * Команды админа (Shift+ПКМ по зайцекролу → {@link me.darkz70.quirks.command.ZayceCommandMenu}):
+ * #10: «рабочий» рубит ближайшее дерево в радиусе дома и подсаживает саженец той же
+ * породы, «шахтёр» копает камень/руду под землёй рядом с домом — оба по кд как у фермера
+ * (см. {@link #worker}/{@link #miner}).
+ * <p>
+ * Команды админа (Shift+ЛКМ/удар по зайцекролу → {@link me.darkz70.quirks.command.ZayceCommandMenu}):
  * можно назначить конкретного игрока (или нескольких) целью атаки — отдельно для
  * революционеров и отдельно для царских войск (охрана+элита), см.
  * {@link #revolutionerTargets()}/{@link #loyalistTargets()}.
@@ -41,7 +45,7 @@ import org.jetbrains.annotations.Nullable;
 public final class ZayceKrolTask extends BukkitRunnable {
 
     private final VoidQuirksPlugin plugin;
-    private final Map<UUID, Long> farmerCd = new HashMap<>();   // фермер -> время след. прополки
+    private final Map<UUID, Long> workCd = new HashMap<>();   // фермер/рабочий/шахтёр -> время след. работы
     private final Map<UUID, UUID> eliteAggro = new HashMap<>(); // элитный -> игрок помощи царя
     private final Map<UUID, UUID> guardAggro = new HashMap<>(); // охранник -> игрок
     private final Map<UUID, Long> tsarGreeting = new HashMap<>(); // царь -> когда молчал о императоре
@@ -166,6 +170,8 @@ public final class ZayceKrolTask extends BukkitRunnable {
             case SERVANT -> servant(rabbit);
             case DEPUTY -> deputy(rabbit);
             case REVOLUTIONER -> revolutioner(rabbit);
+            case WORKER -> worker(rabbit);
+            case MINER -> miner(rabbit);
         }
     }
 
@@ -177,7 +183,7 @@ public final class ZayceKrolTask extends BukkitRunnable {
             return;
         }
         long cdMs = plugin.getConfig().getLong("zaycekrol.farmer-cooldown-minutes", 5) * 60_000L;
-        Long next = farmerCd.get(rabbit.getUniqueId());
+        Long next = workCd.get(rabbit.getUniqueId());
         long nowMs = System.currentTimeMillis();
         if (next != null) {
             if (nowMs < next) return;
@@ -189,7 +195,7 @@ public final class ZayceKrolTask extends BukkitRunnable {
         walkTo(rabbit, soil.getLocation().add(0.5, 1, 0.5));
         if (rabbit.getLocation().distanceSquared(soil.getLocation().add(0.5, 1, 0.5)) < 4) {
             workField(soil);
-            farmerCd.put(rabbit.getUniqueId(), nowMs + cdMs);
+            workCd.put(rabbit.getUniqueId(), nowMs + cdMs);
         }
     }
 
@@ -228,6 +234,137 @@ public final class ZayceKrolTask extends BukkitRunnable {
         } else if (crop.getType().isAir()) {
             crop.setType(Material.CARROTS);    // посадил на пустую грядку
         }
+    }
+
+    /**
+     * #10: «рабочий» — лесоруб. Как фермер, только вместо грядок рубит ближайшее
+     * бревно в радиусе от дома (кд как у фермера) и, если знает подходящий саженец
+     * для этой породы дерева, сразу сажает его на освободившееся место.
+     */
+    private void worker(Rabbit rabbit) {
+        Location home = ZayceKrol.homeOf(rabbit);
+        double homeRadius = plugin.getConfig().getDouble("zaycekrol.worker-home-radius", 30);
+        if (rabbit.getLocation().distanceSquared(home) > homeRadius * homeRadius) {
+            walkTo(rabbit, home);
+            return;
+        }
+        long cdMs = plugin.getConfig().getLong("zaycekrol.worker-cooldown-minutes", 5) * 60_000L;
+        Long next = workCd.get(rabbit.getUniqueId());
+        long nowMs = System.currentTimeMillis();
+        if (next != null) {
+            if (nowMs < next) return;
+        } else if (Math.random() > 0.05) {
+            return; // не толпимся бегать по лесу
+        }
+        Block log = findLog(rabbit, home, homeRadius);
+        if (log == null) return;
+        walkTo(rabbit, log.getLocation().add(0.5, 0.5, 0.5));
+        if (rabbit.getLocation().distanceSquared(log.getLocation().add(0.5, 0.5, 0.5)) < 4) {
+            Material sapling = saplingFor(log.getType());
+            log.breakNaturally();
+            if (sapling != null) log.setType(sapling);
+            workCd.put(rabbit.getUniqueId(), nowMs + cdMs);
+        }
+    }
+
+    @Nullable
+    private Block findLog(Rabbit rabbit, Location home, double radius) {
+        int r = (int) radius;
+        Block found = null;
+        double best = Double.MAX_VALUE;
+        for (int dx = -r; dx <= r; dx += 2) {
+            for (int dz = -r; dz <= r; dz += 2) {
+                Location at = home.clone().add(dx, 0, dz);
+                if (at.distanceSquared(home) > radius * radius) continue;
+                Block ground = at.getWorld().getHighestBlockAt(at);
+                // ствол дерева стоит прямо на/у самого верхнего блока колонки
+                for (int dy = -1; dy <= 1; dy++) {
+                    Block candidate = ground.getRelative(0, dy, 0);
+                    if (!candidate.getType().name().endsWith("_LOG")) continue;
+                    double dist = rabbit.getLocation().distanceSquared(candidate.getLocation());
+                    if (dist < best) {
+                        best = dist;
+                        found = candidate;
+                    }
+                }
+            }
+        }
+        return found;
+    }
+
+    @Nullable
+    private static Material saplingFor(Material log) {
+        return switch (log) {
+            case OAK_LOG -> Material.OAK_SAPLING;
+            case SPRUCE_LOG -> Material.SPRUCE_SAPLING;
+            case BIRCH_LOG -> Material.BIRCH_SAPLING;
+            case JUNGLE_LOG -> Material.JUNGLE_SAPLING;
+            case ACACIA_LOG -> Material.ACACIA_SAPLING;
+            case DARK_OAK_LOG -> Material.DARK_OAK_SAPLING;
+            case CHERRY_LOG -> Material.CHERRY_SAPLING;
+            default -> null; // мангровые/грибные и т.п. — просто не пересаживаем
+        };
+    }
+
+    /**
+     * #10: «шахтёр» — копает камень/руду в радиусе от дома, не выше уровня дома
+     * (под землёй/в пещерах рядом), кд как у фермера. Ничего не досаживает —
+     * ресурсы просто выпадают предметами на земле рядом с местом добычи.
+     */
+    private void miner(Rabbit rabbit) {
+        Location home = ZayceKrol.homeOf(rabbit);
+        double homeRadius = plugin.getConfig().getDouble("zaycekrol.miner-home-radius", 20);
+        if (rabbit.getLocation().distanceSquared(home) > homeRadius * homeRadius) {
+            walkTo(rabbit, home);
+            return;
+        }
+        long cdMs = plugin.getConfig().getLong("zaycekrol.miner-cooldown-minutes", 5) * 60_000L;
+        Long next = workCd.get(rabbit.getUniqueId());
+        long nowMs = System.currentTimeMillis();
+        if (next != null) {
+            if (nowMs < next) return;
+        } else if (Math.random() > 0.05) {
+            return; // не толпимся долбить одну и ту же жилу
+        }
+        Block ore = findOre(rabbit, home, homeRadius);
+        if (ore == null) return;
+        walkTo(rabbit, ore.getLocation().add(0.5, 0.5, 0.5));
+        if (rabbit.getLocation().distanceSquared(ore.getLocation().add(0.5, 0.5, 0.5)) < 4) {
+            ore.breakNaturally();
+            workCd.put(rabbit.getUniqueId(), nowMs + cdMs);
+        }
+    }
+
+    private static boolean isMinable(Material type) {
+        String name = type.name();
+        return name.endsWith("_ORE") || type == Material.STONE || type == Material.COBBLESTONE
+                || type == Material.DEEPSLATE || type == Material.COBBLED_DEEPSLATE
+                || type == Material.ANDESITE || type == Material.DIORITE || type == Material.GRANITE
+                || type == Material.TUFF || type == Material.CALCITE;
+    }
+
+    @Nullable
+    private Block findOre(Rabbit rabbit, Location home, double radius) {
+        int r = (int) radius;
+        double depth = plugin.getConfig().getDouble("zaycekrol.miner-depth", 12);
+        Block found = null;
+        double best = Double.MAX_VALUE;
+        for (int dx = -r; dx <= r; dx += 2) {
+            for (int dz = -r; dz <= r; dz += 2) {
+                for (int dy = -((int) depth); dy <= 2; dy += 2) {
+                    Location at = home.clone().add(dx, dy, dz);
+                    if (at.distanceSquared(home) > radius * radius) continue;
+                    Block block = at.getWorld().getBlockAt(at);
+                    if (!isMinable(block.getType())) continue;
+                    double dist = rabbit.getLocation().distanceSquared(block.getLocation());
+                    if (dist < best) {
+                        best = dist;
+                        found = block;
+                    }
+                }
+            }
+        }
+        return found;
     }
 
     private void guard(Rabbit rabbit, double damage) {

@@ -21,3 +21,6 @@ assets_src/
 
 # Промежуточные файлы поиска картинок (не нужны в репозитории)
 image-search/
+
+# Server/game logs attached for debugging — not project source, shouldn't be versioned
+*.log

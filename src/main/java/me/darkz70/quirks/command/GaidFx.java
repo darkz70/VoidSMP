@@ -160,65 +160,114 @@ public final class GaidFx implements Listener {
     }
 
     /**
-     * {@code fromEffects} — true, если сюда зашли из этого админского меню (кнопка
-     * «Назад» тогда ведёт обратно в категории); false — зашли напрямую из корня
-     * /gaid (доступно ЛЮБОМУ игроку, «Назад» ведёт в корень гайда). Поле НЕ
-     * проверяет права — сама смена трейла безопасна и разрешена всем в любом
-     * случае, оно только выбирает, куда вести «Назад».
+     * Трейлы частиц — КОСМЕТИЧЕСКАЯ НАГРАДА, выдаётся админом ОДНОМУ конкретному
+     * игроку за раз, а не самовыбор для всех и не глобальный тумблер «только у
+     * админов» (по заявке Лёши: «надо чтобы давались 1 игроку, а не на всех либо
+     * на админов»). Поэтому вход сюда только из /gaid → Эффекты (админ) →
+     * «✦ Трейлы (частицы)»: сперва список игроков ({@link #openTrailTargets}),
+     * затем редактор трейла ({@link #openTrailEditor}) для ВЫБРАННОГО игрока —
+     * самостоятельно назначить себе трейл обычный игрок больше не может.
      */
-    private record TrailHolder(boolean fromEffects) implements InventoryHolder {
+    private record TrailTargetsHolder() implements InventoryHolder {
         @Override
         public Inventory getInventory() {
             return Bukkit.createInventory(this, 54, Component.empty());
         }
     }
 
-    /** Трейлы из корня /gaid — доступно любому игроку, «Назад» ведёт в корень гайда. */
-    public void openTrails(Player player) {
-        openTrails(player, false);
+    /** target — игрок, чей трейл редактируется. */
+    private record TrailHolder(java.util.UUID target) implements InventoryHolder {
+        @Override
+        public Inventory getInventory() {
+            return Bukkit.createInventory(this, 54, Component.empty());
+        }
+    }
+
+    /** Список онлайн-игроков — выбрать, кому выдать/снять трейл. */
+    public void openTrailTargets(Player admin) {
+        Inventory inv = Bukkit.createInventory(new TrailTargetsHolder(), 54,
+                Msg.color("&b✦ Трейлы — выбери игрока"));
+        int slot = 0;
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (slot >= 45) break;
+            me.darkz70.quirks.PlayerData data = plugin.storage().get(online.getUniqueId());
+            String current = data == null ? null : data.particleTrail();
+            me.darkz70.quirks.mechanic.ParticleTrail trail = current == null ? null
+                    : me.darkz70.quirks.mechanic.ParticleTrail.byId(current);
+            ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+            head.editMeta(org.bukkit.inventory.meta.SkullMeta.class, meta -> {
+                meta.setOwningPlayer(online);
+                meta.displayName(Msg.color("&f" + online.getName()));
+                meta.lore(List.of(Msg.color(trail != null ? "&aТрейл: " + trail.display() : "&7Трейла нет")));
+            });
+            inv.setItem(slot++, head);
+        }
+        inv.setItem(49, btn(Material.ARROW, "&7&lНазад"));
+        admin.openInventory(inv);
+    }
+
+    @EventHandler(ignoreCancelled = false)
+    public void onTrailTargetClick(InventoryClickEvent event) {
+        if (!(event.getInventory().getHolder() instanceof TrailTargetsHolder)) return;
+        event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player admin)) return;
+        if (event.getRawSlot() == 49) {
+            open(admin);
+            return;
+        }
+        ItemStack clicked = event.getCurrentItem();
+        if (clicked == null || clicked.getType() != Material.PLAYER_HEAD) return;
+        if (!(clicked.getItemMeta() instanceof org.bukkit.inventory.meta.SkullMeta skull)
+                || skull.getOwnerProfile() == null) return;
+        Player target = Bukkit.getPlayer(skull.getOwnerProfile().getUniqueId());
+        if (target == null) {
+            admin.sendMessage(Msg.color("&cИгрок уже офлайн."));
+            return;
+        }
+        openTrailEditor(admin, target);
     }
 
     /**
-     * Меню выбора косметического трейла частиц (для себя же, клик = вкл/выкл).
+     * Меню выбора трейла частиц ДЛЯ ЦЕЛЕВОГО игрока (не для себя — выдаёт админ).
      * #8: набор трейлов разросся до 30+ — меню на 54 слота (иконки в 9..44,
      * до 36 трейлов без страниц), «Выключить» на 4, «Назад» на 49.
      */
-    private void openTrails(Player player, boolean fromEffects) {
-        Inventory inv = Bukkit.createInventory(new TrailHolder(fromEffects), 54, Msg.color("&b✦ Трейлы частиц"));
-        me.darkz70.quirks.PlayerData data = plugin.storage().get(player.getUniqueId());
+    private void openTrailEditor(Player admin, Player target) {
+        Inventory inv = Bukkit.createInventory(new TrailHolder(target.getUniqueId()), 54,
+                Msg.color("&b✦ Трейл: &f" + target.getName()));
+        me.darkz70.quirks.PlayerData data = plugin.storage().get(target.getUniqueId());
         String current = data == null ? null : data.particleTrail();
         inv.setItem(4, btn(Material.BARRIER, "&c&lВыключить",
-                "&7Убрать текущий трейл.",
+                "&7Убрать трейл у этого игрока.",
                 current == null ? "&aСейчас выключено" : "&7Клик — выключить"));
         me.darkz70.quirks.mechanic.ParticleTrail[] trails = me.darkz70.quirks.mechanic.ParticleTrail.values();
         for (int i = 0; i < trails.length && 9 + i < 45; i++) {
             me.darkz70.quirks.mechanic.ParticleTrail t = trails[i];
             boolean selected = t.id().equals(current);
             inv.setItem(9 + i, btn(t.icon(), (selected ? "&a✔ " : "") + t.display(),
-                    selected ? "&aВключено у тебя" : "&eКлик — включить"));
+                    selected ? "&aВключено у игрока" : "&eКлик — выдать"));
         }
         inv.setItem(49, btn(Material.ARROW, "&7&lНазад"));
-        player.openInventory(inv);
+        admin.openInventory(inv);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onTrailClick(InventoryClickEvent event) {
         if (!(event.getInventory().getHolder() instanceof TrailHolder trailHolder)) return;
         event.setCancelled(true);
-        if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (!(event.getWhoClicked() instanceof Player admin)) return;
         int slot = event.getRawSlot();
         if (slot == 49) {
-            // по правам: сюда может зайти ЛЮБОЙ игрок (трейлы — косметика для всех),
-            // поэтому «Назад» НЕ должно вести в закрытое админское меню категорий
-            // эффектов без проверки — только если реально зашли оттуда и игрок админ.
-            if (trailHolder.fromEffects() && me.darkz70.quirks.util.Perms.isAdmin(player)) {
-                open(player);
-            } else {
-                plugin.gaidMenus().openRoot(player);
-            }
+            openTrailTargets(admin);
             return;
         }
-        me.darkz70.quirks.PlayerData data = plugin.arcana().dataOrCreate(player);
+        Player target = Bukkit.getPlayer(trailHolder.target());
+        if (target == null) {
+            admin.sendMessage(Msg.color("&cИгрок уже офлайн."));
+            openTrailTargets(admin);
+            return;
+        }
+        me.darkz70.quirks.PlayerData data = plugin.arcana().dataOrCreate(target);
         if (slot == 4) {
             data.particleTrail(null);
         } else if (slot >= 9 && slot < 45) {
@@ -230,8 +279,8 @@ public final class GaidFx implements Listener {
             return;
         }
         plugin.storage().save();
-        player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 0.6f, 1.3f);
-        openTrails(player, trailHolder.fromEffects());
+        admin.playSound(admin.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 0.6f, 1.3f);
+        openTrailEditor(admin, target);
     }
 
     /** #1: цикл допустимых значений частоты трейлов частиц (тиков между спавнами). */
@@ -301,10 +350,11 @@ public final class GaidFx implements Listener {
                 "&7никто не ляжет спать: кровать отклонит попытку",
                 "&7с сообщением «Что-то могущественное не даёт вам уснуть».",
                 "&7Клик — переключить.");
-        // #1: настройки трейлов частиц — для кого/как часто/сколько — НЕ хардкод
+        // #1: настройки трейлов частиц — частота/количество — НЕ хардкод. Кому именно
+        // включён трейл — решается индивидуально через выдачу (Эффекты → Трейлы), а не
+        // глобальным тумблером (убран по заявке Лёши: «1 игроку, а не на всех/админов»).
         int trailInterval = plugin.getConfig().getInt("particle-trails.interval-ticks", 6);
         int trailCount = plugin.getConfig().getInt("particle-trails.count", 3);
-        boolean trailAdminOnly = plugin.getConfig().getBoolean("particle-trails.admin-only", false);
         fx(inv, 19, Material.CLOCK,
                 "&b&lЧастота трейлов: &fраз в " + trailInterval + " тик." + (trailInterval == 1 ? "" : "а"),
                 "&7Клик — цикл: 2 → 4 → 6 → 10 → 20 → 40 тиков.",
@@ -313,10 +363,6 @@ public final class GaidFx implements Listener {
                 "&b&lЧастиц за раз: &f" + trailCount,
                 "&7Клик — цикл: 1 → 2 → 3 → 5 → 8 → 12.",
                 "&7Сколько частиц спавнится у игрока за один тик трейла.");
-        fx(inv, 21, trailAdminOnly ? Material.NETHERITE_BLOCK : Material.PLAYER_HEAD,
-                trailAdminOnly ? "&b&lТрейлы: &cтолько у админов" : "&b&lТрейлы: &aу всех игроков",
-                "&7Для кого вообще крутятся выбранные трейлы.",
-                "&7Клик — переключить.");
         inv.setItem(4, btn(Material.ARROW, "&7&lНазад"));
         player.openInventory(inv);
     }
@@ -431,7 +477,7 @@ public final class GaidFx implements Listener {
             case 15 -> openCategory(player, Element.LIGHT);
             case 20 -> openCategory(player, null);
             case 22 -> openToggles(player);
-            case 24 -> openTrails(player, true);
+            case 24 -> openTrailTargets(player);
             default -> { }
         }
     }
@@ -472,11 +518,6 @@ public final class GaidFx implements Listener {
                 int cur = plugin.getConfig().getInt("particle-trails.count", 3);
                 int nxt = nextTrailCount(cur);
                 plugin.getConfig().set("particle-trails.count", nxt);
-                plugin.saveConfig();
-            }
-            case 21 -> { // трейлы: для кого (все / только админы)
-                boolean now = !plugin.getConfig().getBoolean("particle-trails.admin-only", false);
-                plugin.getConfig().set("particle-trails.admin-only", now);
                 plugin.saveConfig();
             }
             default -> { return; }
