@@ -9,14 +9,21 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
+import org.jetbrains.annotations.Nullable;
 
 /** Общие строительные блоки заклинаний Arcana — переиспользуются для всех 12 стихий. */
 final class ArcanaEffects {
 
     private ArcanaEffects() {}
 
-    /** Мгновенный «удар» по ближайшей цели во взгляде игрока: урон + отталкивание + партиклы. */
-    static void bolt(Player caster, Arcana element, double damage, double range) {
+    /**
+     * Мгновенный «удар» по ближайшей цели во взгляде игрока: урон + отталкивание + партиклы.
+     * Возвращает задетую сущность (или {@code null}, если ни во что не попали) — нужно
+     * вызывающему коду ({@link ArcanaBasics#castL1}), чтобы навесить на неё
+     * дополнительный эффект по стихии (поджог, яд, ослепление и т.д.).
+     */
+    @Nullable
+    static LivingEntity bolt(Player caster, Arcana element, double damage, double range) {
         Location eye = caster.getEyeLocation();
         Vector dir = eye.getDirection();
         RayTraceResult hit = caster.getWorld().rayTrace(eye, dir, range, FluidCollisionMode.NEVER, true, 0.5,
@@ -35,7 +42,9 @@ final class ArcanaEffects {
             Vector knock = target.getLocation().toVector().subtract(caster.getLocation().toVector())
                     .normalize().setY(0.25).multiply(0.6);
             target.setVelocity(target.getVelocity().add(knock));
+            return target;
         }
+        return null;
     }
 
     /** Временный щит: поглощение урона + сопротивление. */
