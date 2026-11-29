@@ -7,11 +7,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 
-/**
- * Раз в секунду: реген маны Арканы + actionbar — для носителей причуды MAGE/ADMIN,
- * а также для игроков без причуды, у которых есть хотя бы одна стихия, изученная
- * фолиантом БЕЗ причуды (см. {@link ArcanaSystem#canUseArcana}).
- */
+/** Раз в секунду: реген маны Арканы + actionbar — для всех игроков (причуда не нужна). */
 public final class ArcanaTask extends BukkitRunnable {
 
     private final VoidQuirksPlugin plugin;

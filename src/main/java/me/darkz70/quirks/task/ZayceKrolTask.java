@@ -136,7 +136,24 @@ public final class ZayceKrolTask extends BukkitRunnable {
 
     // ---------- поведение ----------
 
+    /** #9: минимальная самооборона — бьёт враждебных мобов в упор, даже не гоняясь
+     *  за ними специально. Срабатывает для ЛЮБОГО зайцекрола любой роли (охрана/элита
+     *  и так гонялись за монстрами через {@link #repelMonsters}, но только если до
+     *  этого не сработали более приоритетные ветки поведения — остальные роли вообще
+     *  никак не реагировали на хищников вплотную к себе). */
+    private static final double SELF_DEFENSE_RADIUS = 2.0;
+
+    private void selfDefense(Rabbit rabbit) {
+        double r2 = SELF_DEFENSE_RADIUS * SELF_DEFENSE_RADIUS;
+        for (Entity entity : rabbit.getNearbyEntities(SELF_DEFENSE_RADIUS, SELF_DEFENSE_RADIUS, SELF_DEFENSE_RADIUS)) {
+            if (!(entity instanceof Monster monster)) continue;
+            if (rabbit.getLocation().distanceSquared(monster.getLocation()) > r2) continue;
+            monster.damage(2.0, rabbit);
+        }
+    }
+
     private void behave(Rabbit rabbit, Role role) {
+        selfDefense(rabbit); // #9: минимум — урон хищникам в радиусе 2 блоков, для всех ролей
         switch (role) {
             case FARMER -> farmer(rabbit);
             case GUARD -> guard(rabbit, 4.0);

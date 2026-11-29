@@ -3,7 +3,6 @@ package me.darkz70.quirks.arcana;
 import java.util.ArrayList;
 import java.util.List;
 import me.darkz70.quirks.PlayerData;
-import me.darkz70.quirks.Quirk;
 import me.darkz70.quirks.VoidQuirksPlugin;
 import me.darkz70.quirks.util.Msg;
 import me.darkz70.quirks.util.ScanUtil;
@@ -13,11 +12,12 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Ядро НОВОЙ системы магии Arcana (#99, причуда MAGE — «Маг», доступна обычным
- * игрокам): 12 стихий, независимая от старой {@link me.darkz70.quirks.magic.MagicSystem}
- * (теперь на технической причуде ADMIN_MAG — только через /gaid, для админов).
- * Старая система не трогается — ни полями PlayerData, ни ключами PDC, ни логикой;
- * поменялось только то, какая причуда какую систему магии открывает.
+ * Ядро НОВОЙ системы магии Arcana: 12 стихий, причуда НЕ требуется — открыта
+ * ЛЮБОМУ игроку (достаточно наложить Кристалл фокуса на предмет, см. {@link
+ * me.darkz70.quirks.mechanic.BrewTree#focusFusion}). Полностью независима от
+ * старой {@link me.darkz70.quirks.magic.MagicSystem} (снова на причуде «Маг»,
+ * кастуется отдельным Посохом Стихий) — разные поля PlayerData, разные PDC-ключи,
+ * разные слушатели.
  */
 public final class ArcanaSystem {
 
@@ -29,14 +29,6 @@ public final class ArcanaSystem {
 
     public VoidQuirksPlugin plugin() {
         return plugin;
-    }
-
-    public boolean hasQuirk(Player player) {
-        // ADMIN — универсальный пропуск везде по плагину (как и у старой системы,
-        // см. MageMenu.hasAccess/CraftListener), поэтому и здесь даёт доступ к Аркане
-        // даже без явно выданной причуды MAGE.
-        return plugin.quirks().levelOf(player, Quirk.MAGE) > 0
-                || plugin.quirks().levelOf(player, Quirk.ADMIN) > 0;
     }
 
     @Nullable
@@ -78,25 +70,8 @@ public final class ArcanaSystem {
 
     // ---------- изучение стихии фолиантом ----------
 
-    /** Обычный фолиант (с причудой): изучить может только MAGE/ADMIN. */
+    /** Фолиант Арканы: изучить и кастовать может ЛЮБОЙ игрок — причуда не нужна. */
     public boolean learnElement(Player player, Arcana element) {
-        if (!hasQuirk(player)) {
-            Msg.send(player, "arcana-no-quirk");
-            return false;
-        }
-        return doLearn(player, element, false);
-    }
-
-    /**
-     * Фолиант БЕЗ причуды: изучить и кастовать может ЛЮБОЙ игрок, причуда
-     * MAGE/ADMIN не требуется ни сейчас, ни впредь для именно этой стихии
-     * (см. {@link PlayerData#arcanaIsFree(String)} и проверку в {@link #cast}).
-     */
-    public boolean learnElementFree(Player player, Arcana element) {
-        return doLearn(player, element, true);
-    }
-
-    private boolean doLearn(Player player, Arcana element, boolean free) {
         PlayerData data = dataOrCreate(player);
         if (data.arcanaLevelOf(element.id()) > 0) {
             Msg.send(player, "arcana-already", "%element%", element.display());
@@ -112,7 +87,6 @@ public final class ArcanaSystem {
         }
         data.arcanaSetLevel(element.id(), 1);
         data.arcanaSpellIndex(element.id(), 0);
-        data.arcanaSetFree(element.id(), free);
         if (data.arcanaActive() == null) data.arcanaActive(element.id());
         plugin.storage().save();
         Msg.send(player, "arcana-learned", "%element%", element.display(), "%emoji%", element.emoji());
@@ -121,18 +95,9 @@ public final class ArcanaSystem {
         return true;
     }
 
-    /**
-     * Общий доступ к UI/переключению Арканы: причуда MAGE/ADMIN, ИЛИ у игрока
-     * есть хотя бы одна стихия, изученная фолиантом без причуды.
-     */
+    /** Общий доступ к UI/переключению Арканы: всегда true — причуда не требуется. */
     public boolean canUseArcana(Player player) {
-        if (hasQuirk(player)) return true;
-        PlayerData data = data(player);
-        if (data == null) return false;
-        for (Arcana a : Arcana.values()) {
-            if (data.arcanaLevelOf(a.id()) > 0 && data.arcanaIsFree(a.id())) return true;
-        }
-        return false;
+        return true;
     }
 
     // ---------- переключение стихии / заклинания ----------
@@ -192,12 +157,6 @@ public final class ArcanaSystem {
         PlayerData data = data(player);
         Arcana element = activeElement(player);
         if (data == null || element == null) { Msg.send(player, "arcana-no-element"); return; }
-        // причуда MAGE/ADMIN открывает каст любой изученной стихии; без причуды —
-        // только той, что изучена фолиантом БЕЗ причуды (см. learnElementFree).
-        if (!hasQuirk(player) && !data.arcanaIsFree(element.id())) {
-            Msg.send(player, "arcana-no-quirk");
-            return;
-        }
         int level = data.arcanaLevelOf(element.id());
         ArcanaSpell[] spells = ArcanaSpells.of(element);
         int idx = Math.max(0, Math.min(data.arcanaSpellIndex(element.id()), spells.length - 1));

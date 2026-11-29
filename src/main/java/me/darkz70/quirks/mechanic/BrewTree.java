@@ -311,14 +311,15 @@ public final class BrewTree {
         return arrows;
     }
 
-    // кристалл фокуса + фокусировка
+    // кристалл фокуса + фокусировка (НОВАЯ магия Аркана, 12 стихий, причуда НЕ нужна)
 
     public static ItemStack makeFocusCrystal() {
         ItemStack item = new ItemStack(Material.AMETHYST_SHARD);
         item.editMeta(meta -> {
             meta.displayName(me.darkz70.quirks.util.Msg.color("&dКристалл фокуса"));
             meta.lore(List.of(me.darkz70.quirks.util.Msg.color("&7Помести в верстак с предметом —"),
-                    me.darkz70.quirks.util.Msg.color("&7и предмет сможет колдовать.")));
+                    me.darkz70.quirks.util.Msg.color("&7и предмет сможет колдовать Арканой."),
+                    me.darkz70.quirks.util.Msg.color("&8Причуда не нужна — доступно любому игроку.")));
             meta.getPersistentDataContainer().set(Keys.brewMark, PersistentDataType.STRING, "focus-crystal");
             var cmd = meta.getCustomModelDataComponent();
             cmd.setStrings(java.util.List.of("focus_crystal"));
@@ -327,7 +328,13 @@ public final class BrewTree {
         return item;
     }
 
-    /** Предмет-фокус: любой не-блок + кристалл. */
+    /**
+     * Предмет-фокус НОВОЙ магии Арканы: любой не-блок + Кристалл фокуса →
+     * тот же предмет, но теперь годится для каста 12-стихийной Арканы (ПКМ/Q/F/
+     * Shift+Q/Shift+F, см. {@link me.darkz70.quirks.arcana.ArcanaListener}).
+     * Причуда не требуется — это осознанно (по заказу): Аркана открыта всем,
+     * в отличие от СТАРОЙ 6-стихийной магии (см. {@link #makeElementStaff()}).
+     */
     @Nullable
     public static ItemStack focusFusion(List<ItemStack> stacks) {
         if (stacks.size() != 2) return null;
@@ -345,16 +352,41 @@ public final class BrewTree {
         final ItemStack targetFinal = target;
         ItemStack result = target.clone();
         result.setAmount(1);
-        if (result.getPersistentDataContainer().has(Keys.focusKey, PersistentDataType.BYTE)) return null;
+        if (result.getPersistentDataContainer().has(Keys.arcanaFocus, PersistentDataType.BYTE)) return null;
         result.editMeta(meta -> {
-            meta.displayName(me.darkz70.quirks.util.Msg.color("&dФокус: &f")
+            meta.displayName(me.darkz70.quirks.util.Msg.color("&dФокус Арканы: &f")
                     .append(net.kyori.adventure.text.Component.translatable(targetFinal)));
             List<net.kyori.adventure.text.Component> lore = new ArrayList<>();
-            lore.add(me.darkz70.quirks.util.Msg.color("&7ПКМ — каст &8| &7Q/F — смена &8| &7Shift+F — меню"));
+            lore.add(me.darkz70.quirks.util.Msg.color("&7ПКМ — каст &8| &7Q/F — след. заклинание"));
+            lore.add(me.darkz70.quirks.util.Msg.color("&7Shift+F — меню &8| &7Shift+Q — смена стихии"));
             meta.lore(lore);
-            meta.getPersistentDataContainer().set(Keys.focusKey, PersistentDataType.BYTE, (byte) 1);
+            meta.getPersistentDataContainer().set(Keys.arcanaFocus, PersistentDataType.BYTE, (byte) 1);
         });
         return result;
+    }
+
+    // Посох Стихий (СТАРАЯ 6-стихийная магия, причуда «Маг»)
+
+    /**
+     * Фокус-предмет СТАРОЙ 6-стихийной магии (Element/MagicSystem) — в отличие
+     * от Арканы, это ОДИН конкретный предмет (не наложение на произвольную вещь),
+     * и крафтится/используется только с причудой «Маг» (см. CraftListener —
+     * тег "elem-staff" гейтится так же, как и книги стихий «elem-book-»).
+     */
+    public static ItemStack makeElementStaff() {
+        ItemStack item = new ItemStack(Material.BLAZE_ROD);
+        item.editMeta(meta -> {
+            meta.displayName(me.darkz70.quirks.util.Msg.color("&6&l✦ Посох Стихий"));
+            meta.lore(List.of(
+                    me.darkz70.quirks.util.Msg.color("&7&oПроводник старой, 6-стихийной магии"),
+                    me.darkz70.quirks.util.Msg.color("&8—————————————"),
+                    me.darkz70.quirks.util.Msg.color("&6ПКМ: &7каст текущего заклинания"),
+                    me.darkz70.quirks.util.Msg.color("&6Q: &7след. заклинание"),
+                    me.darkz70.quirks.util.Msg.color("&8Требует причуду &5Маг&8. VoidSMP")));
+            meta.getPersistentDataContainer().set(Keys.brewMark, PersistentDataType.STRING, "elem-staff");
+            meta.getPersistentDataContainer().set(Keys.focusKey, PersistentDataType.BYTE, (byte) 1);
+        });
+        return item;
     }
 
     // ---------- матчинг матрицы ----------

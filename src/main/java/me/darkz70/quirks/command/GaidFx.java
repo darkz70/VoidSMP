@@ -169,7 +169,7 @@ public final class GaidFx implements Listener {
     private record TrailHolder(boolean fromEffects) implements InventoryHolder {
         @Override
         public Inventory getInventory() {
-            return Bukkit.createInventory(this, 27, Component.empty());
+            return Bukkit.createInventory(this, 54, Component.empty());
         }
     }
 
@@ -178,22 +178,26 @@ public final class GaidFx implements Listener {
         openTrails(player, false);
     }
 
-    /** Меню выбора косметического трейла частиц (для себя же, клик = вкл/выкл). */
+    /**
+     * Меню выбора косметического трейла частиц (для себя же, клик = вкл/выкл).
+     * #8: набор трейлов разросся до 30+ — меню на 54 слота (иконки в 9..44,
+     * до 36 трейлов без страниц), «Выключить» на 4, «Назад» на 49.
+     */
     private void openTrails(Player player, boolean fromEffects) {
-        Inventory inv = Bukkit.createInventory(new TrailHolder(fromEffects), 27, Msg.color("&b✦ Трейлы частиц"));
+        Inventory inv = Bukkit.createInventory(new TrailHolder(fromEffects), 54, Msg.color("&b✦ Трейлы частиц"));
         me.darkz70.quirks.PlayerData data = plugin.storage().get(player.getUniqueId());
         String current = data == null ? null : data.particleTrail();
         inv.setItem(4, btn(Material.BARRIER, "&c&lВыключить",
                 "&7Убрать текущий трейл.",
                 current == null ? "&aСейчас выключено" : "&7Клик — выключить"));
         me.darkz70.quirks.mechanic.ParticleTrail[] trails = me.darkz70.quirks.mechanic.ParticleTrail.values();
-        for (int i = 0; i < trails.length; i++) {
+        for (int i = 0; i < trails.length && 9 + i < 45; i++) {
             me.darkz70.quirks.mechanic.ParticleTrail t = trails[i];
             boolean selected = t.id().equals(current);
             inv.setItem(9 + i, btn(t.icon(), (selected ? "&a✔ " : "") + t.display(),
                     selected ? "&aВключено у тебя" : "&eКлик — включить"));
         }
-        inv.setItem(22, btn(Material.ARROW, "&7&lНазад"));
+        inv.setItem(49, btn(Material.ARROW, "&7&lНазад"));
         player.openInventory(inv);
     }
 
@@ -203,7 +207,7 @@ public final class GaidFx implements Listener {
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
         int slot = event.getRawSlot();
-        if (slot == 22) {
+        if (slot == 49) {
             // по правам: сюда может зайти ЛЮБОЙ игрок (трейлы — косметика для всех),
             // поэтому «Назад» НЕ должно вести в закрытое админское меню категорий
             // эффектов без проверки — только если реально зашли оттуда и игрок админ.
@@ -217,7 +221,7 @@ public final class GaidFx implements Listener {
         me.darkz70.quirks.PlayerData data = plugin.arcana().dataOrCreate(player);
         if (slot == 4) {
             data.particleTrail(null);
-        } else if (slot >= 9) {
+        } else if (slot >= 9 && slot < 45) {
             me.darkz70.quirks.mechanic.ParticleTrail[] trails = me.darkz70.quirks.mechanic.ParticleTrail.values();
             int idx = slot - 9;
             if (idx < 0 || idx >= trails.length) return;
@@ -228,6 +232,24 @@ public final class GaidFx implements Listener {
         plugin.storage().save();
         player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 0.6f, 1.3f);
         openTrails(player, trailHolder.fromEffects());
+    }
+
+    /** #1: цикл допустимых значений частоты трейлов частиц (тиков между спавнами). */
+    private static int nextTrailInterval(int current) {
+        int[] steps = {2, 4, 6, 10, 20, 40};
+        for (int i = 0; i < steps.length; i++) {
+            if (steps[i] == current) return steps[(i + 1) % steps.length];
+        }
+        return steps[0];
+    }
+
+    /** #1: цикл допустимых значений количества частиц трейла за один спавн. */
+    private static int nextTrailCount(int current) {
+        int[] steps = {1, 2, 3, 5, 8, 12};
+        for (int i = 0; i < steps.length; i++) {
+            if (steps[i] == current) return steps[(i + 1) % steps.length];
+        }
+        return steps[0];
     }
 
     private int countFor(Element element) {
@@ -278,6 +300,22 @@ public final class GaidFx implements Listener {
                 "&7ГЛОБАЛЬНО для ВСЕХ игроков — пока выключено,",
                 "&7никто не ляжет спать: кровать отклонит попытку",
                 "&7с сообщением «Что-то могущественное не даёт вам уснуть».",
+                "&7Клик — переключить.");
+        // #1: настройки трейлов частиц — для кого/как часто/сколько — НЕ хардкод
+        int trailInterval = plugin.getConfig().getInt("particle-trails.interval-ticks", 6);
+        int trailCount = plugin.getConfig().getInt("particle-trails.count", 3);
+        boolean trailAdminOnly = plugin.getConfig().getBoolean("particle-trails.admin-only", false);
+        fx(inv, 19, Material.CLOCK,
+                "&b&lЧастота трейлов: &fраз в " + trailInterval + " тик." + (trailInterval == 1 ? "" : "а"),
+                "&7Клик — цикл: 2 → 4 → 6 → 10 → 20 → 40 тиков.",
+                "&7Меньше = чаще (чаще = больше нагрузка на сервер).");
+        fx(inv, 20, Material.BLAZE_POWDER,
+                "&b&lЧастиц за раз: &f" + trailCount,
+                "&7Клик — цикл: 1 → 2 → 3 → 5 → 8 → 12.",
+                "&7Сколько частиц спавнится у игрока за один тик трейла.");
+        fx(inv, 21, trailAdminOnly ? Material.NETHERITE_BLOCK : Material.PLAYER_HEAD,
+                trailAdminOnly ? "&b&lТрейлы: &cтолько у админов" : "&b&lТрейлы: &aу всех игроков",
+                "&7Для кого вообще крутятся выбранные трейлы.",
                 "&7Клик — переключить.");
         inv.setItem(4, btn(Material.ARROW, "&7&lНазад"));
         player.openInventory(inv);
@@ -424,6 +462,23 @@ public final class GaidFx implements Listener {
                 plugin.saveConfig();
             }
             case 15 -> plugin.sleepLock().setSleepDisabled(!plugin.sleepLock().sleepDisabled()); // можно спать: вкл/выкл
+            case 19 -> { // трейлы: цикл частоты (тиков между спавнами)
+                int cur = plugin.getConfig().getInt("particle-trails.interval-ticks", 6);
+                int nxt = nextTrailInterval(cur);
+                plugin.getConfig().set("particle-trails.interval-ticks", nxt);
+                plugin.saveConfig();
+            }
+            case 20 -> { // трейлы: цикл количества частиц за раз
+                int cur = plugin.getConfig().getInt("particle-trails.count", 3);
+                int nxt = nextTrailCount(cur);
+                plugin.getConfig().set("particle-trails.count", nxt);
+                plugin.saveConfig();
+            }
+            case 21 -> { // трейлы: для кого (все / только админы)
+                boolean now = !plugin.getConfig().getBoolean("particle-trails.admin-only", false);
+                plugin.getConfig().set("particle-trails.admin-only", now);
+                plugin.saveConfig();
+            }
             default -> { return; }
         }
         // переключатель применён — меню остаётся открытым (переоткрываем, чтобы сбросить курсор/слот)

@@ -21,11 +21,10 @@ import org.bukkit.inventory.ItemStack;
 
 /**
  * Старая 6-стихийная магия (/mage): удобное меню прямого выбора стихии — без
- * крафта фолианта и без ограничения в 4 книги для тьмы/света. Теперь это
- * техническая причуда — доступ даёт ADMIN_MAG (выдаётся только через /gaid),
- * а причуда MAGE открывает НОВУЮ 12-стихийную магию Arcana (см. ArcanaSystem).
- * Сюда же переехал список всех нынешних заклинаний (превью в лоре) —
- * новые заклинания будут добавляться сюда по мере появления.
+ * крафта фолианта и без ограничения в 4 книги для тьмы/света. Доступ даёт
+ * причуда «Маг» (MAGE) — НОВАЯ 12-стихийная магия Arcana причуды вообще не
+ * требует (см. ArcanaSystem). Сюда же переехал список всех нынешних заклинаний
+ * (превью в лоре) — новые заклинания будут добавляться сюда по мере появления.
  */
 public final class MageMenu implements Listener {
 
@@ -44,12 +43,12 @@ public final class MageMenu implements Listener {
     }
 
     public boolean hasAccess(Player player) {
-        return plugin.quirks().levelOf(player, Quirk.ADMIN_MAG) > 0
+        return plugin.quirks().levelOf(player, Quirk.MAGE) > 0
                 || plugin.quirks().levelOf(player, Quirk.ADMIN) > 0;
     }
 
     public void open(Player player) {
-        Inventory inv = Bukkit.createInventory(new Holder(), 27, Msg.color("&5&lВыбор магии &8(причуда «АдминМаг»)"));
+        Inventory inv = Bukkit.createInventory(new Holder(), 27, Msg.color("&5&lВыбор магии &8(причуда «Маг»)"));
         Element current = plugin.magic().elementOf(player);
         int[] slots = {10, 11, 12, 14, 15, 16};
         Element[] elements = Element.values();

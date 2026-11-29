@@ -37,7 +37,8 @@ public final class ZayceCommandMenu implements Listener {
 
     private final VoidQuirksPlugin plugin;
 
-    private record Holder(String page) implements InventoryHolder {
+    /** mob — конкретный зайцекрол, по которому кликнули (нужен для кнопки «Управлять»). */
+    private record Holder(String page, UUID mob) implements InventoryHolder {
         @Override
         public Inventory getInventory() {
             return Bukkit.createInventory(this, 54, Component.empty());
@@ -57,15 +58,21 @@ public final class ZayceCommandMenu implements Listener {
         if (!Perms.isAdmin(admin)) return;
         if (!admin.isSneaking()) return;
         event.setCancelled(true);
-        openRoot(admin);
+        openRoot(admin, rabbit.getUniqueId());
     }
 
-    private void openRoot(Player admin) {
-        Inventory inv = Bukkit.createInventory(new Holder("root"), 27,
+    /** #6: добавлена кнопка «Управлять» — открывает меню имени/партии (ZayceMobMenu)
+     *  того конкретного зайцекрола, по которому кликнули, не завязываясь на то,
+     *  что в руке у админа (в отличие от обычного ПКМ пустой рукой). */
+    private void openRoot(Player admin, UUID mobId) {
+        Inventory inv = Bukkit.createInventory(new Holder("root", mobId), 27,
                 Msg.color("&eКоманды зайцекролов"));
         inv.setItem(11, btn(Material.ZOMBIE_HEAD, "&cРеволюционеры",
                 "&7Назначить цель(и) атаки для революционеров",
                 targetsLine(plugin.zayceTask().revolutionerTargets())));
+        inv.setItem(13, btn(Material.WRITABLE_BOOK, "&aУправлять",
+                "&7Поменять имя/партию ЭТОГО зайцекрола",
+                "&7(то же меню, что и обычный ПКМ пустой рукой)."));
         inv.setItem(15, btn(Material.GOLDEN_HELMET, "&bЦарские войска",
                 "&7Назначить цель(и) атаки для охраны и элиты",
                 targetsLine(plugin.zayceTask().loyalistTargets())));
@@ -84,9 +91,9 @@ public final class ZayceCommandMenu implements Listener {
         return "&8Цели: &f" + names;
     }
 
-    private void openFaction(Player admin, String faction) {
+    private void openFaction(Player admin, String faction, UUID mobId) {
         Set<UUID> targets = targetsOf(faction);
-        Inventory inv = Bukkit.createInventory(new Holder("faction:" + faction), 54,
+        Inventory inv = Bukkit.createInventory(new Holder("faction:" + faction, mobId), 54,
                 Msg.color(faction.equals("rev") ? "&cЦели революционеров" : "&bЦели царских войск"));
         int slot = 0;
         for (Player online : Bukkit.getOnlinePlayers()) {
@@ -121,8 +128,17 @@ public final class ZayceCommandMenu implements Listener {
 
         if (holder.page().equals("root")) {
             switch (event.getRawSlot()) {
-                case 11 -> openFaction(admin, "rev");
-                case 15 -> openFaction(admin, "loy");
+                case 11 -> openFaction(admin, "rev", holder.mob());
+                case 13 -> { // #6: «Управлять» — меню имени/партии этого конкретного зайцекрола
+                    admin.closeInventory();
+                    var entity = admin.getWorld().getEntity(holder.mob());
+                    if (entity instanceof Rabbit rabbit) {
+                        Bukkit.getScheduler().runTask(plugin, () -> plugin.zayceMobMenu().openRoot(admin, rabbit));
+                    } else {
+                        admin.sendMessage(Msg.color("&cЗайцекрол больше не существует."));
+                    }
+                }
+                case 15 -> openFaction(admin, "loy", holder.mob());
                 case 22 -> admin.closeInventory();
                 default -> { }
             }
@@ -134,13 +150,13 @@ public final class ZayceCommandMenu implements Listener {
         Set<UUID> targets = targetsOf(faction);
         int slot = event.getRawSlot();
         if (slot == 53) {
-            openRoot(admin);
+            openRoot(admin, holder.mob());
             return;
         }
         if (slot == 52) {
             targets.clear();
             admin.sendMessage(Msg.color("&aЦели очищены."));
-            openFaction(admin, faction);
+            openFaction(admin, faction, holder.mob());
             return;
         }
         ItemStack clicked = event.getCurrentItem();
@@ -154,7 +170,7 @@ public final class ZayceCommandMenu implements Listener {
         admin.sendMessage(Msg.color(added
                 ? "&a" + name + " добавлен(а) в цели."
                 : "&7" + name + " убран(а) из целей."));
-        openFaction(admin, faction);
+        openFaction(admin, faction, holder.mob());
     }
 
     private ItemStack btn(Material mat, String name, String... lore) {

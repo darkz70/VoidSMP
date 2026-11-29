@@ -71,11 +71,20 @@ public final class ZayceMobMenu implements Listener {
         Player admin = event.getPlayer();
         if (!admin.isOp() && !admin.hasPermission("quirks.admin")) return;
         if (admin.isSneaking()) return; // Shift+ПКМ — меню команд, см. ZayceCommandMenu
+        // #6: если в руке у админа что-то есть (кормит/бьёт/применяет предмет к мобу),
+        // меню имени/партии НЕ должно всплывать и перехватывать клик — иначе обычное
+        // использование предмета на зайцекроле было сломано. Открываем меню только
+        // пустой рукой (специально пришёл управлять мобом), либо через кнопку
+        // «Управлять» в Shift+ПКМ меню команд (см. ZayceCommandMenu.openManage).
+        if (event.getHand() == org.bukkit.inventory.EquipmentSlot.HAND
+                && admin.getInventory().getItemInMainHand().getType() != Material.AIR) {
+            return;
+        }
         event.setCancelled(true);
         openRoot(admin, rabbit);
     }
 
-    private void openRoot(Player admin, Rabbit rabbit) {
+    public void openRoot(Player admin, Rabbit rabbit) {
         Role role = ZayceKrol.roleOf(rabbit);
         Inventory inv = Bukkit.createInventory(new ZHolder("root", rabbit.getUniqueId()), 27,
                 Msg.color("&eЗайцекрол: " + roleDisplay(role)));

@@ -149,8 +149,8 @@ public final class QuirkManager {
                 // крафт того же трезубца глубин доступен и Учёному (водный бафф причуды)
                 me.darkz70.quirks.listener.CraftListener.syncTridentRecipe(player, true);
             }
-            case ADMIN_MAG -> {
-                // крафт книг стихий старой магии виден только причуде «АдминМаг» (и Админу)
+            case MAGE -> {
+                // крафт книг стихий + Посоха Стихий старой магии виден только причуде «Маг» (и Админу)
                 me.darkz70.quirks.listener.CraftListener.syncElementBookRecipes(player, true);
             }
             default -> { /* кот и топор не имеют пассивок при выдаче */ }
@@ -190,7 +190,7 @@ public final class QuirkManager {
                     me.darkz70.quirks.listener.CraftListener.syncTridentRecipe(player, false);
                 }
             }
-            case ADMIN_MAG -> me.darkz70.quirks.listener.CraftListener.syncElementBookRecipes(player, false);
+            case MAGE -> me.darkz70.quirks.listener.CraftListener.syncElementBookRecipes(player, false);
             default -> { }
         }
     }

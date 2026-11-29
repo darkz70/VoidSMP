@@ -80,6 +80,8 @@ public final class GaidMenus implements Listener {
         inv.setItem(12, button(Material.WRITABLE_BOOK, "&bКнига магии", "&7Стихии, мана, заклинания"));
         inv.setItem(14, button(Material.WRITABLE_BOOK, "&aКнига зелий", "&7Дерево варки, секреты, стрелы"));
         inv.setItem(16, button(Material.WRITABLE_BOOK, "&6Книга команд", "&7/quirk, /magic, /gaid"));
+        inv.setItem(13, button(Material.RABBIT_FOOT, "&dКнига зайцекролов",
+                "&7Все команды для зайцекролов: спавн, управление, цели атаки"));
         inv.setItem(22, button(Material.ARROW, "&7← назад"));
         player.openInventory(inv);
     }
@@ -107,9 +109,10 @@ public final class GaidMenus implements Listener {
     /** Все предметы плагина для каталога (зелья + их стрелы + книги + прочее). */
     private List<ItemStack> itemsList() {
         List<ItemStack> items = new ArrayList<>();
-        // книги
+        // книги + Посох Стихий (старая 6-стихийная магия, причуда «Маг»)
         for (Element element : Element.values()) items.add(CraftListener.makeElementBook(element));
         for (int tier = 1; tier <= 5; tier++) items.add(CraftListener.makeUpgradeBook(tier));
+        items.add(BrewTree.makeElementStaff());
         items.add(BrewTree.makeFocusCrystal());
         items.add(me.darkz70.quirks.listener.FarmerListener.makeHumanMeat(1));
         // зелья и их стрелы
@@ -139,14 +142,10 @@ public final class GaidMenus implements Listener {
         items.add(me.darkz70.quirks.mechanic.RelicItems.makePrism());
         items.add(me.darkz70.quirks.mechanic.RelicItems.makeNevergateMace());
         items.add(me.darkz70.quirks.mechanic.RelicItems.makeNevergateMaceOnce());
-        // новая магия Arcana (#99, причуда MAGE) — посох + 12 фолиантов стихий
-        // (обычные, с причудой MAGE/ADMIN) + 12 фолиантов БЕЗ причуды (доступны любому)
-        items.add(me.darkz70.quirks.arcana.ArcanaItems.makeFocusStaff());
+        // новая магия Arcana (причуда НЕ нужна) — кастуется Кристаллом фокуса
+        // (см. выше), наложенным на любой предмет + 12 фолиантов стихий
         for (me.darkz70.quirks.arcana.Arcana element : me.darkz70.quirks.arcana.Arcana.values()) {
             items.add(me.darkz70.quirks.arcana.ArcanaItems.makeTome(element));
-        }
-        for (me.darkz70.quirks.arcana.Arcana element : me.darkz70.quirks.arcana.Arcana.values()) {
-            items.add(me.darkz70.quirks.arcana.ArcanaItems.makeFreeTome(element));
         }
         items.add(new ItemStack(Material.DRAGON_EGG));
         return items;
@@ -225,17 +224,9 @@ public final class GaidMenus implements Listener {
                 "&8Шанс 50% ×1-3 с убитого жителя/игрока",
                 "&8Для всех — гнилая плоть, для Фермера — золотое яблоко"};
         }
-        if (tag == null && me.darkz70.quirks.arcana.ArcanaItems.isFocusStaff(item)) {
-            return new String[]{"&7Не крафтится — только выдача отсюда",
-                "&8Фокус-предмет НОВОЙ магии Арканы (причуда mage)"};
-        }
         if (tag == null && me.darkz70.quirks.arcana.ArcanaItems.tomeElement(item) != null) {
             return new String[]{"&7Не крафтится — только выдача отсюда",
-                "&8ПКМ изучает стихию (нужна причуда mage)"};
-        }
-        if (tag == null && me.darkz70.quirks.arcana.ArcanaItems.freeTomeElement(item) != null) {
-            return new String[]{"&7Не крафтится — только выдача отсюда",
-                "&8ПКМ изучает стихию БЕЗ причуды — доступно любому игроку"};
+                "&8ПКМ изучает стихию Арканы — причуда НЕ нужна, доступно любому"};
         }
         if (tag == null) return new String[]{"&7(нет)"};
         if (tag.startsWith("arrow:")) {
@@ -317,7 +308,9 @@ public final class GaidMenus implements Listener {
             case "oceanid" -> new String[]{"&8×: глубин + панды"};
             case "albatross" -> new String[]{"&8×: птенца + глубин"};
             case "nest" -> new String[]{"&8×: птенца + плавного падения"};
-            case "focus-crystal" -> new String[]{"&7Верстак: 4 аметиста + 4 алмаза + стекло"};
+            case "focus-crystal" -> new String[]{"&7Верстак: 4 аметиста + 4 алмаза + стекло",
+                "&8Наложи на любой предмет в верстаке — он сможет колдовать Арканой (причуда не нужна)"};
+            case "elem-staff" -> new String[]{"&7Верстак: блейз-род + 4 аметиста (только причуда «Маг»/Админ)"};
             case "fertilizer" -> new String[]{"&7Верстак: 2 костной муки (только Фермер/Админ)"};
             case "candy" -> new String[]{"&7Не крафтится — 5% шанс с любого убитого моба"};
             default -> new String[]{"&7×: ручное совпадение верстака (секрет)"};
@@ -534,6 +527,7 @@ public final class GaidMenus implements Listener {
             switch (slot) {
                 case 10 -> GaidBooks.openQuirks(player);
                 case 12 -> GaidBooks.openMagic(player);
+                case 13 -> GaidBooks.openZayce(player);
                 case 14 -> GaidBooks.openBrewing(player);
                 case 16 -> GaidBooks.openCommands(player);
                 case 22 -> openRoot(player);

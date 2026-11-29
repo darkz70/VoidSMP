@@ -22,18 +22,14 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Клавиши и каст НОВОЙ магии Arcana (#99, причуда MAGE — обычным игрокам): ПКМ
- * посохом — каст, Q/F — цикл заклинаний, Shift+F — меню, Shift+Q — смена активной
- * стихии. Отдельно и независимо от старого {@link me.darkz70.quirks.magic.MagicListener}
- * (теперь на технической причуде ADMIN_MAG, разные PDC-метки предметов, поэтому
- * события не пересекаются по содержимому руки; единственная точка стыковки —
- * Shift+Q, которая у старого слушателя при OP открывает админ-меню: здесь мы
- * перехватываем событие РАНЬШЕ и гасим его, если в руке именно посох Арканы
- * и у игрока есть причуда MAGE — тогда приоритет у смены стихии).
+ * Клавиши и каст НОВОЙ магии Arcana (12 стихий, причуда НЕ нужна — открыта
+ * любому игроку): ПКМ предметом с наложенным Кристаллом фокуса — каст, Q/F —
+ * цикл заклинаний, Shift+F — меню, Shift+Q — смена активной стихии. Отдельно и
+ * независимо от старого {@link me.darkz70.quirks.magic.MagicListener} (снова на
+ * причуде «Маг», свой отдельный предмет — Посох Стихий, разные PDC-метки,
+ * поэтому события не пересекаются по содержимому руки).
  *
- * Два вида фолиантов: обычный ({@link ArcanaItems#tomeElement}, требует MAGE/ADMIN)
- * и БЕЗ причуды ({@link ArcanaItems#freeTomeElement}, доступен любому игроку) —
- * см. {@link ArcanaSystem#canUseArcana} для правил общего доступа к UI/посоху.
+ * Один вид фолианта — {@link ArcanaItems#tomeElement}, причуда не требуется.
  */
 public final class ArcanaListener implements Listener {
 
@@ -65,20 +61,7 @@ public final class ArcanaListener implements Listener {
             return;
         }
 
-        Arcana freeTome = ArcanaItems.freeTomeElement(item);
-        if (freeTome != null) {
-            event.setCancelled(true);
-            if (arcana().learnElementFree(player, freeTome)) {
-                item.setAmount(item.getAmount() - 1);
-            }
-            return;
-        }
-
         if (!ArcanaItems.isFocusStaff(item)) return;
-        if (!arcana().canUseArcana(player)) {
-            Msg.send(player, "arcana-no-quirk");
-            return;
-        }
         Block clicked = event.getClickedBlock();
         if (clicked != null && clicked.getType().isInteractable()
                 && clicked.getType() != Material.ENCHANTING_TABLE && !player.isSneaking()) {

@@ -128,13 +128,23 @@ public final class CraftListener implements Listener {
         fert.addIngredient(2, Material.BONE_MEAL);
         add(fertilizerKey, fert);
 
-        // кристалл фокуса: 4 аметиста + 4 алмаза + 1 стекло
+        // кристалл фокуса: 4 аметиста + 4 алмаза + 1 стекло — теперь фокус-предмет
+        // НОВОЙ магии Арканы (наложение на любой предмет), доступен без причуды.
         ShapelessRecipe crystal = new ShapelessRecipe(new NamespacedKey(plugin, "focus_crystal"),
                 BrewTree.makeFocusCrystal());
         crystal.addIngredient(4, Material.AMETHYST_SHARD);
         crystal.addIngredient(4, Material.DIAMOND);
         crystal.addIngredient(Material.GLASS);
         add(new NamespacedKey(plugin, "focus_crystal"), crystal);
+
+        // Посох Стихий: блейз-род + 4 аметиста — фокус-предмет СТАРОЙ 6-стихийной
+        // магии (требует причуду «Маг», см. prepareCraft/onCraft ниже).
+        NamespacedKey elemStaffKey = new NamespacedKey(plugin, "elem_staff");
+        ShapelessRecipe elemStaff = new ShapelessRecipe(elemStaffKey, BrewTree.makeElementStaff());
+        elemStaff.addIngredient(Material.BLAZE_ROD);
+        elemStaff.addIngredient(4, Material.AMETHYST_SHARD);
+        add(elemStaffKey, elemStaff);
+        elementBookKeys.add(elemStaffKey); // та же видимость, что у книг стихий — причуда «Маг»
 
         // 6 книг стихий: книга + 4 аметиста + катализатор стихии
         for (Element element : Element.values()) {
@@ -431,10 +441,10 @@ public final class CraftListener implements Listener {
         if (tag != null && tag.startsWith("upbook-") && !seesSecretBasics(player)) {
             return; // книги прокачки — только магам и Админам
         }
-        if (tag != null && tag.startsWith("elem-book-")
-                && plugin.quirks().levelOf(player, Quirk.ADMIN_MAG) == 0
+        if (tag != null && (tag.startsWith("elem-book-") || tag.equals("elem-staff"))
+                && plugin.quirks().levelOf(player, Quirk.MAGE) == 0
                 && plugin.quirks().levelOf(player, Quirk.ADMIN) == 0) {
-            return; // книги стихий (старая 6-стихийная магия) крафтит только причуда «АдминМаг» (и Админ)
+            return; // книги стихий + Посох Стихий (старая 6-стихийная магия) крафтит только причуда «Маг» (и Админ)
         }
         if (CopperGolemListener.isFirmware(serverResult)
                 && plugin.quirks().levelOf(player, Quirk.ENGINEER) < 2
@@ -484,8 +494,8 @@ public final class CraftListener implements Listener {
             return;
         }
         String elemTag = BrewTree.markOf(result);
-        if (elemTag != null && elemTag.startsWith("elem-book-")
-                && plugin.quirks().levelOf(player, Quirk.ADMIN_MAG) == 0
+        if (elemTag != null && (elemTag.startsWith("elem-book-") || elemTag.equals("elem-staff"))
+                && plugin.quirks().levelOf(player, Quirk.MAGE) == 0
                 && plugin.quirks().levelOf(player, Quirk.ADMIN) == 0) {
             event.setCancelled(true);
             Msg.send(player, "mage-need-quirk");

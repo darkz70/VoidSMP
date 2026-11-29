@@ -1,5 +1,6 @@
 package me.darkz70.quirks.arcana;
 
+import me.darkz70.quirks.Keys;
 import me.darkz70.quirks.VoidQuirksPlugin;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -9,13 +10,14 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 
 /**
- * Автозамена старых (с причудой) фолиантов Арканы на новые (без причуды) —
- * по просьбе владельца: у игроков не должно остаться старых предметов, только
- * новые. Затрагивает ТОЛЬКО сами предметы-фолианты, лежащие в инвентаре/эндер-сундуке
- * (не трогает уже изученный прогресс — стихии, выученные старым фолиантом, как
- * и раньше кастуются только с причудой MAGE/ADMIN).
+ * Автозамена СТАРЫХ фолиантов Арканы (бывший вариант «с причудой», тег
+ * {@link Keys#arcanaBook}, давно удалён из крафта/выдачи) на единственный
+ * актуальный фолиант ({@link ArcanaItems#makeTome}) — у игроков не должно
+ * остаться предметов-пустышек, ссылающихся на удалённый формат. Не трогает уже
+ * изученный прогресс (стихии, уровни и т.д. — это отдельные поля PlayerData).
  *
  * Срабатывает: один раз при запуске/перезагрузке плагина для всех, кто уже на
  * сервере, и при каждом входе — для тех, кто был офлайн на момент обновления.
@@ -56,13 +58,20 @@ public final class ArcanaMigration implements Listener {
         ItemStack[] contents = inv.getContents();
         for (int i = 0; i < contents.length; i++) {
             ItemStack stack = contents[i];
-            Arcana element = ArcanaItems.tomeElement(stack);
+            Arcana element = legacyTomeElement(stack);
             if (element == null) continue;
-            ItemStack replacement = ArcanaItems.makeFreeTome(element);
+            ItemStack replacement = ArcanaItems.makeTome(element);
             replacement.setAmount(stack.getAmount());
             inv.setItem(i, replacement);
             count++;
         }
         return count;
+    }
+
+    /** Старый (удалённый) формат фолианта — тег {@link Keys#arcanaBook}. */
+    private static Arcana legacyTomeElement(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return null;
+        String id = item.getItemMeta().getPersistentDataContainer().get(Keys.arcanaBook, PersistentDataType.STRING);
+        return Arcana.byId(id);
     }
 }

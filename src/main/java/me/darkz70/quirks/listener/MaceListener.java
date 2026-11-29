@@ -68,7 +68,11 @@ public final class MaceListener implements Listener {
         event.setDamage(event.getDamage() * 5.0);
         Location hit = event.getEntity().getLocation();
         shakeScreens(hit, 50);
-        vanishBlocks(hit, ThreadLocalRandom.current().nextInt(3, 16)); // 3..15 включительно
+        // #5: цель — 5..15 блоков за удар (было фактически 2-5 в разрежённой местности,
+        // хотя диапазон броска уже был 3-15 — узкое кольцо r=3 вокруг цели в воздухе/
+        // над пустотой часто просто не содержало столько СПЛОШНЫХ блоков-кандидатов;
+        // vanishBlocks теперь сам расширяет радиус поиска, пока не наберёт нужное число)
+        vanishBlocks(hit, ThreadLocalRandom.current().nextInt(5, 16)); // 5..15 включительно
 
         if (once) {
             Bukkit.getScheduler().runTask(plugin, () -> consumeMainHand(player));
@@ -91,19 +95,30 @@ public final class MaceListener implements Listener {
         }
     }
 
+    /**
+     * #5: ищет сплошные ломаемые блоки вокруг удара и уничтожает ровно {@code count}
+     * из них (5..15 по заданию). Радиус поиска растёт (3 → 4 → 5 → 6), пока кандидатов
+     * не наберётся достаточно — раньше фиксированный r=3 в воздухе/над пустотой часто
+     * давал слишком мало сплошных блоков, и удар реально ломал только 2-5 штук вместо
+     * задуманных до 15.
+     */
     private void vanishBlocks(Location center, int count) {
         World world = center.getWorld();
         if (world == null) return;
         int cx = center.getBlockX();
         int cy = center.getBlockY();
         int cz = center.getBlockZ();
-        int r = 3;
         List<Block> candidates = new ArrayList<>();
-        for (int dx = -r; dx <= r; dx++) {
-            for (int dy = -r; dy <= r; dy++) {
-                for (int dz = -r; dz <= r; dz++) {
-                    Block block = world.getBlockAt(cx + dx, cy + dy, cz + dz);
-                    if (canErase(block)) candidates.add(block);
+        java.util.Set<Block> seen = new java.util.HashSet<>();
+        for (int r = 3; r <= 6 && candidates.size() < count; r++) {
+            candidates.clear();
+            seen.clear();
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dy = -r; dy <= r; dy++) {
+                    for (int dz = -r; dz <= r; dz++) {
+                        Block block = world.getBlockAt(cx + dx, cy + dy, cz + dz);
+                        if (seen.add(block) && canErase(block)) candidates.add(block);
+                    }
                 }
             }
         }
@@ -111,11 +126,18 @@ public final class MaceListener implements Listener {
         int n = Math.min(count, candidates.size());
         for (int i = 0; i < n; i++) {
             Block block = candidates.get(i);
-            world.spawnParticle(Particle.EXPLOSION, block.getLocation().add(0.5, 0.5, 0.5), 1, 0, 0, 0, 0);
+            Location center3 = block.getLocation().add(0.5, 0.5, 0.5);
+            // больше камня/разрушения на удар: осколки блока (его реальная текстура) +
+            // облако пыли + взрыв-вспышка, не только голая анимация EXPLOSION
+            world.spawnParticle(Particle.BLOCK, center3, 18, 0.35, 0.35, 0.35, 0, block.getBlockData());
+            world.spawnParticle(Particle.EXPLOSION, center3, 1, 0, 0, 0, 0);
+            world.spawnParticle(Particle.SMOKE, center3, 6, 0.3, 0.3, 0.3, 0.02);
             block.setType(Material.AIR);
         }
         if (n > 0) {
             world.playSound(center, Sound.ENTITY_GENERIC_EXPLODE, SoundCategory.PLAYERS, 1.2f, 0.6f);
+            world.playSound(center, Sound.BLOCK_STONE_BREAK, SoundCategory.PLAYERS, 1.4f, 0.8f);
+            world.playSound(center, Sound.BLOCK_GRAVEL_BREAK, SoundCategory.PLAYERS, 1.0f, 0.9f);
         }
     }
 

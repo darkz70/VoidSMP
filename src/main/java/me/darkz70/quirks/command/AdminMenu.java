@@ -24,10 +24,10 @@ import org.bukkit.inventory.meta.SkullMeta;
 
 /**
  * Админ-панель (Shift+Q у OP под /quirks.admin):
- * хаб с головами игроков → редактор причуд (клик — цикл 0→1→2→3), переключатели
- * доступа к магии (MAGE/ADMIN_MAG) и редакторы ОБЕИХ систем магии — старой
- * 6-стихийной (стихия/уровень/мана/сброс) и новой 12-стихийной Арканы
- * (активная стихия/уровень/мана/сброс).
+ * хаб с головами игроков → редактор причуд (клик — цикл 0→1→2→3), переключатель
+ * причуды «Маг» (доступ к СТАРОЙ магии) и редакторы ОБЕИХ систем магии — старой
+ * 6-стихийной (стихия/уровень/мана/сброс) и новой 12-стихийной Арканы, которая
+ * причуды вообще не требует (активная стихия/уровень/мана/сброс).
  */
 public final class AdminMenu implements Listener {
 
@@ -119,25 +119,23 @@ public final class AdminMenu implements Listener {
             inv.setItem(slot, icon);
             holder.quirkSlots[slot] = quirk;
         }
-        // доступ к магии: MAGE (новая Аркана) и ADMIN_MAG (старая 6-стихийная) —
-        // технические причуды-переключатели, слоты 19/20 (клик — вкл/выкл)
-        Quirk[] magicQuirks = {Quirk.MAGE, Quirk.ADMIN_MAG};
-        Material[] magicIcons = {Material.BLAZE_ROD, Material.AMETHYST_SHARD};
+        // доступ к старой магии: причуда MAGE — техническая причуда-переключатель,
+        // слот 19 (клик — вкл/выкл). Новая Аркана причуды не требует — переключателя нет.
+        Quirk[] magicQuirks = {Quirk.MAGE};
+        Material[] magicIcons = {Material.BLAZE_ROD};
         for (int i = 0; i < magicQuirks.length; i++) {
             Quirk quirk = magicQuirks[i];
             int level = data.levelOf(quirk);
             ItemStack icon = button(magicIcons[i], (level > 0 ? "&a" : "&8") + quirk.display()
                     + (level > 0 ? " &7вкл" : " &7выкл"));
-            lore(icon, quirk == Quirk.MAGE
-                    ? "&7Клик — вкл/выкл. Даёт доступ к НОВОЙ магии Арканы"
-                    : "&7Клик — вкл/выкл. Даёт доступ к СТАРОЙ 6-стихийной магии");
+            lore(icon, "&7Клик — вкл/выкл. Даёт доступ к СТАРОЙ 6-стихийной магии");
             int slot = 19 + i;
             inv.setItem(slot, icon);
             holder.quirkSlots[slot] = quirk;
         }
 
-        // старая магия (причуда ADMIN_MAG): слот-метка 27, редактор 28/30/31/32/34
-        inv.setItem(27, button(Material.GRAY_STAINED_GLASS_PANE, "&7— Старая магия (ADMIN_MAG) —"));
+        // старая магия (причуда «Маг»): слот-метка 27, редактор 28/30/31/32/34
+        inv.setItem(27, button(Material.GRAY_STAINED_GLASS_PANE, "&7— Старая магия (причуда «Маг») —"));
         Element element = Element.byId(data.magicElement());
         inv.setItem(28, button(Material.ENCHANTED_BOOK,
                 "&bСтихия: " + (element == null ? "&7—" : "&d" + element.display())));
@@ -148,7 +146,7 @@ public final class AdminMenu implements Listener {
         inv.setItem(34, button(Material.RED_STAINED_GLASS, "&cСтереть старую магию"));
 
         // новая магия Аркана (причуда MAGE): слот-метка 36, редактор 37/39/40/41/43
-        inv.setItem(36, button(Material.GRAY_STAINED_GLASS_PANE, "&7— Аркана (MAGE) —"));
+        inv.setItem(36, button(Material.GRAY_STAINED_GLASS_PANE, "&7— Аркана (без причуды) —"));
         Arcana active = Arcana.byId(data.arcanaActive());
         int learnedCount = (int) java.util.Arrays.stream(Arcana.values())
                 .filter(a -> data.arcanaLevelOf(a.id()) > 0).count();
@@ -217,10 +215,10 @@ public final class AdminMenu implements Listener {
         Quirk quirk = editor.quirkSlots[slot];
         if (quirk != null) {
             int level = data.levelOf(quirk);
-            // MAGE/ADMIN_MAG — технические причуды-переключатели доступа к магии,
-            // у них нет смысловых уровней 2/3 — просто вкл/выкл.
+            // MAGE — техническая причуда-переключатель доступа к старой магии,
+            // у неё нет смысловых уровней 2/3 — просто вкл/выкл.
             // «Учёный» пока существует только в 1 уровне — тоже просто вкл/выкл.
-            boolean toggleOnly = quirk == Quirk.MAGE || quirk == Quirk.ADMIN_MAG || quirk == Quirk.SCIENTIST;
+            boolean toggleOnly = quirk == Quirk.MAGE || quirk == Quirk.SCIENTIST;
             int next = toggleOnly ? (level > 0 ? 0 : 1) : (level + 1) % 4;
             if (next == 0) {
                 plugin.quirks().remove(target, quirk);

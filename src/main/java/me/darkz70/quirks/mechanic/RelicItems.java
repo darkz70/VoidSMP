@@ -129,7 +129,7 @@ public final class RelicItems {
                     Msg.color("&8—————————————"),
                     Msg.color("&cУрон: &7×5 от обычной булавы."),
                     Msg.color("&dПри попадании: &7тряска экрана всем в радиусе 50 блоков,"),
-                    Msg.color("&7рядом с ударом пропадает от 3 до 15 блоков."),
+                    Msg.color("&7рядом с ударом пропадает от 5 до 15 блоков."),
                     Msg.color("&8VoidSMP")
             ));
             meta.getPersistentDataContainer().set(Keys.relicNevergateMace, PersistentDataType.BOOLEAN, true);
@@ -153,7 +153,7 @@ public final class RelicItems {
                     Msg.color("&8—————————————"),
                     Msg.color("&cУрон: &7×5 от обычной булавы."),
                     Msg.color("&dПри попадании: &7тряска экрана всем в радиусе 50 блоков,"),
-                    Msg.color("&7рядом с ударом пропадает от 3 до 15 блоков."),
+                    Msg.color("&7рядом с ударом пропадает от 5 до 15 блоков,"),
                     Msg.color("&4Исчезает после первого же удара."),
                     Msg.color("&8VoidSMP")
             ));

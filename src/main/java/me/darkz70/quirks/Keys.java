@@ -16,7 +16,7 @@ public final class Keys {
     public static NamespacedKey brewMark;        // зелья/предметы крафтов: neutral / antidote / fertilizer
     public static NamespacedKey brewLevel;       // самогон: уровень; усиленное зелье: пометка
     public static NamespacedKey brewTarget;      // зелье отключения: id целевой причуды
-    public static NamespacedKey focusKey;        // предмет с фокусировкой (можно колдовать)
+    public static NamespacedKey focusKey;        // Посох Стихий (старая 6-стихийная магия, причуда «Маг»): можно колдовать
     public static NamespacedKey spellDmg;        // снаряд заклинания: базовый урон
     public static NamespacedKey spellElem;       // снаряд заклинания: стихия
     public static NamespacedKey spellExtra;      // снаряд заклинания: бит-флаги эффектов
@@ -61,10 +61,11 @@ public final class Keys {
     public static NamespacedKey relicNevergateMace;     // «Nevergate's Mace» (MACE): метка предмета
     public static NamespacedKey relicNevergateMaceOnce; // «nevergate's mace» (MACE, одноразовая): метка предмета
 
-    // --- Новая система магии Arcana (#99, причуда MAGE) — отдельно от старой (теперь на ADMIN_MAG) ---
-    public static NamespacedKey arcanaFocus;   // посох новой магии: можно колдовать
-    public static NamespacedKey arcanaBook;    // фолиант новой магии (с причудой): id стихии (как elem-book-* у старой)
-    public static NamespacedKey arcanaFreeBook; // фолиант новой магии БЕЗ причуды: id стихии
+    // --- Новая система магии Arcana (12 стихий, причуда НЕ нужна) — отдельно от
+    //     старой (Element/MagicSystem, снова на причуде MAGE, см. focusKey выше) ---
+    public static NamespacedKey arcanaFocus;   // кристалл фокуса наложен на предмет: можно колдовать Арканой
+    public static NamespacedKey arcanaBook;    // УСТАРЕЛО: старый формат фолианта (см. ArcanaMigration), не используется для новых предметов
+    public static NamespacedKey arcanaFreeBook; // фолиант Арканы: id стихии
 
     // --- Сапоги фермера: крафт скрыт (ручной матчинг), метки предметов ---
     public static NamespacedKey farmerBoots;   // сапоги фермера: метка предмета (DIAMOND_BOOTS)

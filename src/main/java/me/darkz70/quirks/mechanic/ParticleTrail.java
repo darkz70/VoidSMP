@@ -6,11 +6,17 @@ import org.bukkit.Particle;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Косметический трейл частиц за игроком — доступен ЛЮБОМУ игроку (не причуда и не
- * магия, чисто визуал), выбирается через /gaid → «Трейлы частиц» (см. {@link
+ * Косметический трейл частиц за игроком — доступен ЛЮБОМУ игроку по умолчанию
+ * (не причуда и не магия, чисто визуал; админ может ограничить аудиторию и
+ * частоту/количество через /gaid → Эффекты → Переключатели, см. {@code
+ * particle-trails.*} в config.yml и {@link me.darkz70.quirks.task.ParticleTrailTask}),
+ * выбирается через /gaid → «Трейлы частиц» (см. {@link
  * me.darkz70.quirks.command.GaidFx#openTrails}). Выбор хранится в {@code
- * PlayerData#particleTrail()} (id этого enum в нижнем регистре) и применяется каждые
- * 6 тиков в {@link me.darkz70.quirks.task.ParticleTrailTask}.
+ * PlayerData#particleTrail()} (id этого enum в нижнем регистре).
+ *
+ * <p>#8 бэклога: минимум 30 трейлов на выбор (было 12) — набор расширен молнией/
+ * энергией (#3: {@link Particle#ELECTRIC_SPARK}) и ещё ~20 разными тематическими
+ * трейлами, чтобы дать реальный выбор.</p>
  */
 public enum ParticleTrail {
 
@@ -25,7 +31,33 @@ public enum ParticleTrail {
     CRIT("Крит", Material.IRON_SWORD, Particle.CRIT, null, 0f),
     GOLD("Золото", Material.GOLD_NUGGET, Particle.DUST, Color.fromRGB(255, 200, 40), 1.4f),
     PINK("Розовый", Material.PINK_DYE, Particle.DUST, Color.fromRGB(255, 120, 180), 1.4f),
-    VOID("Пустота", Material.ENDER_EYE, Particle.DUST, Color.fromRGB(90, 20, 120), 1.6f);
+    VOID("Пустота", Material.ENDER_EYE, Particle.DUST, Color.fromRGB(90, 20, 120), 1.6f),
+    // ---------- #3: молния и энергия ----------
+    LIGHTNING("Молния", Material.LIGHTNING_ROD, Particle.ELECTRIC_SPARK, null, 0f),
+    ENERGY("Энергия", Material.AMETHYST_SHARD, Particle.ELECTRIC_SPARK, null, 0f),
+    // ---------- #8: расширение набора до 30+ трейлов ----------
+    LAVA("Лава", Material.LAVA_BUCKET, Particle.LAVA, null, 0f),
+    ASH("Пепел", Material.GUNPOWDER, Particle.ASH, null, 0f),
+    SMOKE("Дым", Material.CAMPFIRE, Particle.SMOKE, null, 0f),
+    CLOUD("Облако", Material.WHITE_WOOL, Particle.CLOUD, null, 0f),
+    SCULK("Скалк", Material.SCULK, Particle.SCULK_SOUL, null, 0f),
+    SCULK_CHARGE("Заряд скалка", Material.SCULK_SENSOR, Particle.SCULK_CHARGE_POP, null, 0f),
+    SPLASH("Всплеск", Material.TROPICAL_FISH, Particle.SPLASH, null, 0f),
+    DOLPHIN("Дельфин", Material.HEART_OF_THE_SEA, Particle.DOLPHIN, null, 0f),
+    DRIPSTONE("Капля", Material.POINTED_DRIPSTONE, Particle.DRIPPING_DRIPSTONE_WATER, null, 0f),
+    FIREWORK("Салют", Material.FIREWORK_ROCKET, Particle.FIREWORK, null, 0f),
+    TOTEM("Тотем", Material.TOTEM_OF_UNDYING, Particle.TOTEM_OF_UNDYING, null, 0f),
+    ANGRY("Злость", Material.COBWEB, Particle.ANGRY_VILLAGER, null, 0f),
+    HAPPY("Радость", Material.EMERALD, Particle.HAPPY_VILLAGER, null, 0f),
+    DRAGON("Дракон", Material.DRAGON_BREATH, Particle.DRAGON_BREATH, null, 0f),
+    MYCELIUM("Мицелий", Material.MYCELIUM, Particle.MYCELIUM, null, 0f),
+    COMPOST("Природа", Material.BONE_MEAL, Particle.COMPOSTER, null, 0f),
+    SQUID_INK("Чернила", Material.INK_SAC, Particle.SQUID_INK, null, 0f),
+    SWEEP("Клинок", Material.IRON_SWORD, Particle.SWEEP_ATTACK, null, 0f),
+    RED("Красный", Material.RED_DYE, Particle.DUST, Color.fromRGB(230, 40, 40), 1.4f),
+    CYAN("Бирюзовый", Material.CYAN_DYE, Particle.DUST, Color.fromRGB(30, 220, 210), 1.4f),
+    LIME("Лайм", Material.LIME_DYE, Particle.DUST, Color.fromRGB(140, 230, 50), 1.4f),
+    ICE_BLUE("Ледяной", Material.BLUE_ICE, Particle.DUST, Color.fromRGB(150, 210, 255), 1.6f);
 
     private final String display;
     private final Material icon;
