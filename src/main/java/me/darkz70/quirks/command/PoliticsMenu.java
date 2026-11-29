@@ -596,7 +596,13 @@ public final class PoliticsMenu implements Listener {
 
     private ItemStack btn(Material mat, String name, String... lore) {
         List<Component> lines = new ArrayList<>();
-        for (String l : lore) lines.add(Msg.color(l));
+        // #длинный текст (биография/примечание/описание партии) переносится на
+        // несколько строк лора вместо одной сплошной строки, вылезающей за экран.
+        for (String l : lore) {
+            for (String wrapped : Msg.wrapLore(l)) {
+                lines.add(Msg.color(wrapped));
+            }
+        }
         ItemStack stack = new ItemStack(mat);
         stack.editMeta(meta -> {
             meta.displayName(Msg.color(name));

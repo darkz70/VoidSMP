@@ -236,6 +236,44 @@ public final class Msg {
         return LegacyComponentSerializer.legacyAmpersand().deserialize(input);
     }
 
+    private static final int LORE_WRAP_WIDTH = 40;
+
+    /**
+     * Разбивает длинную строку лора на несколько строк (слова не рвутся), чтобы
+     * произвольный пользовательский текст (биография, примечание, описание
+     * партии и т.п.) не вылезал за край экрана одной сплошной строкой — именно
+     * так ломался тултип «Родословная царей», когда у прошлого царя была
+     * длинная биография. Ведущие &-коды строки (их может быть несколько подряд,
+     * например «&a&l») сохраняются и повторяются в начале каждой перенесённой
+     * строки, чтобы цвет/стиль не терялся после переноса.
+     */
+    public static java.util.List<String> wrapLore(String line) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (line == null || line.isEmpty()) {
+            out.add(line == null ? "" : line);
+            return out;
+        }
+        StringBuilder prefix = new StringBuilder();
+        int i = 0;
+        while (i + 1 < line.length() && line.charAt(i) == '&') {
+            prefix.append(line, i, i + 2);
+            i += 2;
+        }
+        String text = line.substring(i);
+        String[] words = text.split(" ");
+        StringBuilder cur = new StringBuilder();
+        for (String word : words) {
+            if (cur.length() > 0 && cur.length() + 1 + word.length() > LORE_WRAP_WIDTH) {
+                out.add(prefix + cur.toString());
+                cur.setLength(0);
+            }
+            if (cur.length() > 0) cur.append(' ');
+            cur.append(word);
+        }
+        out.add(prefix + cur.toString());
+        return out;
+    }
+
     public static void send(CommandSender to, String path, String... repl) {
         to.sendMessage(comp(path, repl));
     }
