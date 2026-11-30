@@ -90,6 +90,17 @@ public final class SaberSystem implements Listener {
     public SaberSystem(VoidQuirksPlugin plugin) {
         this.plugin = plugin;
         Bukkit.getPluginManager().registerEvents(this, plugin);
+        // Баг: раньше мечи у уже залогиненных игроков НЕ пропадали сразу, когда
+        // ивент заканчивался — очистка срабатывала только при заходе/респавне,
+        // а у тех, кто сидел на сервере без перезахода, клинок так и оставался
+        // навсегда. Теперь раз в минуту метём ВСЕХ онлайн-игроков — если ивент
+        // истёк, у любого держателя клинок исчезает, не дожидаясь релога.
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (!eventOver()) return;
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                purgeIfExpired(player);
+            }
+        }, 1200L, 1200L); // раз в минуту
     }
 
     // ---------- конфиг/время ----------
@@ -109,6 +120,18 @@ public final class SaberSystem implements Listener {
 
     private boolean expired() {
         return !LocalDate.now().isBefore(untilDate());
+    }
+
+    /**
+     * Ивент реально закончен — либо по дате, либо потому что админ выключил его
+     * флагом {@code saber.enabled: false}. Раньше очистка клинков ({@link
+     * #purgeIfExpired}) смотрела ТОЛЬКО на дату — из-за этого выключение ивента
+     * флагом (не дожидаясь даты) корректно блокировало выдачу новых мечей/меню
+     * выбора стороны, но НЕ забирало уже выданные клинки у тех, кто их держал —
+     * отсюда баг «ивент закончился, а у челов мечи не пропали».
+     */
+    private boolean eventOver() {
+        return !enabled() || expired();
     }
 
     private long declineCooldownMillis() {
@@ -191,7 +214,7 @@ public final class SaberSystem implements Listener {
 
     /** Выдаёт меч, если его нет в инвентаре, или обновляет таймер на месте. */
     public void ensureSaber(Player player) {
-        if (!enabled() || expired()) return;
+        if (eventOver()) return;
         String side = side(player);
         if (side.isEmpty()) return;
         boolean dark = side.equals("dark");
@@ -240,7 +263,7 @@ public final class SaberSystem implements Listener {
 
     /** По окончании ивента мечи сгорают и стороны обнуляются. */
     private void purgeIfExpired(Player player) {
-        if (!expired()) return;
+        if (!eventOver()) return;
         for (int i = 0; i < player.getInventory().getSize(); i++) {
             if (isSaber(player.getInventory().getItem(i))) player.getInventory().setItem(i, null);
         }
@@ -293,7 +316,7 @@ public final class SaberSystem implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!player.isOnline()) return;
             purgeIfExpired(player);
-            if (!enabled() || expired()) return;
+            if (eventOver()) return;
             if (side(player).isEmpty()) {
                 openChoice(player); // через минуту после захода — выбор стороны
             } else {
@@ -304,6 +327,21 @@ public final class SaberSystem implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (player.isOnline() && !side(player).isEmpty()) ensureSaber(player);
         }, 25L);
+    }
+
+    /**
+     * По заявке Лёши: если взять в руку (переключить хотбар на слот с ним) уже
+     * просроченный световой меч — он должен тут же исчезнуть, не дожидаясь
+     * минутной метлы выше. Чистим ВСЕ клинки игрока, не только тот слот —
+     * чтобы не оставлять «мёртвый» дубликат где-то ещё в инвентаре.
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onHeld(org.bukkit.event.player.PlayerItemHeldEvent event) {
+        if (!eventOver()) return;
+        Player player = event.getPlayer();
+        ItemStack newItem = player.getInventory().getItem(event.getNewSlot());
+        if (!isSaber(newItem)) return;
+        purgeIfExpired(player);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -517,7 +555,7 @@ public final class SaberSystem implements Listener {
     public void onClose(InventoryCloseEvent event) {
         if (!(event.getInventory().getHolder() instanceof ChoiceHolder)) return;
         if (!(event.getPlayer() instanceof Player player)) return;
-        if (!enabled() || expired()) return;
+        if (eventOver()) return;
         if (!side(player).isEmpty()) return; // сторона выбрана — меню больше не появляется
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (player.isOnline() && side(player).isEmpty()) openChoice(player);
