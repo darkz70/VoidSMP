@@ -45,6 +45,8 @@ public final class CraftListener implements Listener {
     public static NamespacedKey fertilizerKey;
     public static NamespacedKey firmwareKey;
     public static NamespacedKey tridentKey;
+    public static NamespacedKey loupeKey;
+    public static NamespacedKey superLoupeKey;
     public static final java.util.List<NamespacedKey> elementBookKeys = new java.util.ArrayList<>();
 
     /** Выдать/забрать видимость рецепта удобрения у игрока. */
@@ -288,6 +290,33 @@ public final class CraftListener implements Listener {
         farmerBoots.addIngredient(4, Material.DIAMOND_HOE);
         farmerBoots.addIngredient(1, Material.DIAMOND_BOOTS);
         add(farmerBootsKey, farmerBoots);
+
+        // лупа: аметистовый осколок + подзорная труба + кисточка — память о последних 5
+        // взаимодействиях с блоком. Рецепт скрыт в книге, пока игрок не скрафтит лупу
+        // хотя бы раз вручную (discoverRecipe выдаётся в onCraft ниже).
+        loupeKey = new NamespacedKey(plugin, "void_loupe");
+        ShapelessRecipe loupe = new ShapelessRecipe(loupeKey, me.darkz70.quirks.mechanic.LoupeSystem.makeLoupe());
+        loupe.addIngredient(1, Material.AMETHYST_SHARD);
+        loupe.addIngredient(1, Material.SPYGLASS);
+        loupe.addIngredient(1, Material.BRUSH);
+        add(loupeKey, loupe);
+
+        // супер лупа: отдельный крафт с нуля (НЕ апгрейд лупы) — те же 3 + незеритовый
+        // слиток, помнит последние 15 взаимодействий. Тоже скрыта, открывается тем же
+        // триггером (первый крафт обычной лупы).
+        superLoupeKey = new NamespacedKey(plugin, "void_super_loupe");
+        ShapelessRecipe superLoupe = new ShapelessRecipe(superLoupeKey, me.darkz70.quirks.mechanic.LoupeSystem.makeSuperLoupe());
+        superLoupe.addIngredient(1, Material.AMETHYST_SHARD);
+        superLoupe.addIngredient(1, Material.SPYGLASS);
+        superLoupe.addIngredient(1, Material.BRUSH);
+        superLoupe.addIngredient(1, Material.NETHERITE_INGOT);
+        add(superLoupeKey, superLoupe);
+    }
+
+    /** Открыть игроку рецепты лупы и супер лупы (вызывается после первого крафта лупы). */
+    public static void discoverLoupeRecipes(Player player) {
+        if (loupeKey != null) player.discoverRecipe(loupeKey);
+        if (superLoupeKey != null) player.discoverRecipe(superLoupeKey);
     }
 
     private static void addCooking(VoidQuirksPlugin plugin, String id, org.bukkit.inventory.CookingRecipe<?> recipe) {
@@ -587,6 +616,10 @@ public final class CraftListener implements Listener {
             player.getInventory().addItem(makeElementBook(Element.DARK)).values()
                     .forEach(rest -> player.getWorld().dropItemNaturally(player.getLocation(), rest));
             Msg.send(player, "foliants-duo");
+        }
+        // первый крафт лупы (любого тира) открывает оба рецепта в книге насовсем
+        if (me.darkz70.quirks.mechanic.LoupeSystem.isLoupe(result)) {
+            discoverLoupeRecipes(player);
         }
     }
 

@@ -75,6 +75,9 @@ public final class Keys {
     // --- Учёный (новая причуда): конверсия стрел в снежки ---
     public static NamespacedKey scientistSnowball; // снежок-замена стрелы: наносит фикс. урон при попадании
 
+    // --- Лупа / Супер лупа: история взаимодействий с блоком ---
+    public static NamespacedKey loupeTier; // предмет лупы: 1 = обычная (5 записей), 2 = супер (15 записей)
+
     private Keys() {}
 
     public static void init(VoidQuirksPlugin plugin) {
@@ -138,5 +141,6 @@ public final class Keys {
         humanMeat = new NamespacedKey(plugin, "human_meat");
         witchProvoked = new NamespacedKey(plugin, "witch_provoked");
         scientistSnowball = new NamespacedKey(plugin, "scientist_snowball");
+        loupeTier = new NamespacedKey(plugin, "loupe_tier");
     }
 }

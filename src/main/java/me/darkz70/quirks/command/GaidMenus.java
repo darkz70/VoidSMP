@@ -154,6 +154,9 @@ public final class GaidMenus implements Listener {
             items.add(CraftListener.makeArcanaUpgradeBook(tier));
         }
         items.add(new ItemStack(Material.DRAGON_EGG));
+        // Лупа / Супер лупа — история взаимодействий с блоком (ПКМ)
+        items.add(me.darkz70.quirks.mechanic.LoupeSystem.makeLoupe());
+        items.add(me.darkz70.quirks.mechanic.LoupeSystem.makeSuperLoupe());
         return items;
     }
 
@@ -234,6 +237,14 @@ public final class GaidMenus implements Listener {
             me.darkz70.quirks.arcana.Arcana a = me.darkz70.quirks.arcana.ArcanaItems.tomeElement(item);
             return new String[]{"&7Верстак: книга + 4 аметиста + " + (a == null ? "?" : a.emoji()),
                 "&8ПКМ изучает стихию Арканы — причуда НЕ нужна, доступно любому"};
+        }
+        if (tag == null && me.darkz70.quirks.mechanic.LoupeSystem.isSuperLoupe(item)) {
+            return new String[]{"&7Верстак: аметист + подзорная труба + кисточка + незеритовый слиток",
+                "&8Рецепт скрыт в книге, пока не скрафчена обычная лупа хотя бы раз"};
+        }
+        if (tag == null && me.darkz70.quirks.mechanic.LoupeSystem.isLoupe(item)) {
+            return new String[]{"&7Верстак: аметист + подзорная труба + кисточка",
+                "&8Крафт открывает в книге рецепты лупы и супер лупы"};
         }
         if (tag == null) return new String[]{"&7(нет)"};
         if (tag.startsWith("arrow:")) {
