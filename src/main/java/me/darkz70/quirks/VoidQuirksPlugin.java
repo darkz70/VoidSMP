@@ -136,6 +136,7 @@ public final class VoidQuirksPlugin extends JavaPlugin {
         new me.darkz70.quirks.task.RelicTask(this).runTaskTimer(this, 20L, 20L); // периодика реликвий + яйцо дракона
         new me.darkz70.quirks.listener.MaceListener(this); // #99: кулдаун булавы + Nevergate's Mace
         new me.darkz70.quirks.mechanic.LoupeSystem(this); // лупа/супер лупа: история взаимодействий с блоком
+        new me.darkz70.quirks.mechanic.DemonAzartaSystem(this); // причуда «Демон Азарта»: Око Азарта, контракты, остановка времени
         me.darkz70.quirks.command.DecoyCommand[] decoys = {
             new me.darkz70.quirks.command.DecoyCommand(0), new me.darkz70.quirks.command.DecoyCommand(1),
             new me.darkz70.quirks.command.DecoyCommand(2), new me.darkz70.quirks.command.DecoyCommand(3),

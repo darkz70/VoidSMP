@@ -78,6 +78,9 @@ public final class Keys {
     // --- Лупа / Супер лупа: история взаимодействий с блоком ---
     public static NamespacedKey loupeTier; // предмет лупы: 1 = обычная (5 записей), 2 = супер (15 записей)
 
+    // --- Демон Азарта: Око Азарта (сигнальный предмет для Shift+Q / Shift+ПКМ) ---
+    public static NamespacedKey demonEye; // метка предмета «Око Азарта»
+
     private Keys() {}
 
     public static void init(VoidQuirksPlugin plugin) {
@@ -142,5 +145,6 @@ public final class Keys {
         witchProvoked = new NamespacedKey(plugin, "witch_provoked");
         scientistSnowball = new NamespacedKey(plugin, "scientist_snowball");
         loupeTier = new NamespacedKey(plugin, "loupe_tier");
+        demonEye = new NamespacedKey(plugin, "demon_eye");
     }
 }

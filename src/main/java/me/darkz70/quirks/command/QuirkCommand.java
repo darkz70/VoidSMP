@@ -27,7 +27,8 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             "инженер", "кот", "бедрок", "топор", "скалк", "фермер", "земноводный", "паук",
             "engineer", "cat", "bedrock", "axe", "sculk", "farmer", "amphibian", "spider",
             "глава скалка", "глава скалков", "sculk_leader",
-            "admin", "admin_pro", "админ", "админпро");
+            "admin", "admin_pro", "админ", "админпро",
+            "demon", "демон", "демон азарта", "азарт");
 
     private final VoidQuirksPlugin plugin;
 
@@ -192,6 +193,18 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
         ItemStack shard = me.darkz70.quirks.mechanic.SoulShards.makeShard(quirk, level);
         var leftovers = target.getInventory().addItem(shard);
         leftovers.values().forEach(rest -> target.getWorld().dropItemNaturally(target.getLocation(), rest));
+        if (quirk == Quirk.DEMON) {
+            // Осколок даёт причуду, но без Ока Азарта она бесполезна — выдаём и его.
+            boolean hasEye = false;
+            for (ItemStack it : target.getInventory().getContents()) {
+                if (me.darkz70.quirks.mechanic.DemonAzartaSystem.isEye(it)) { hasEye = true; break; }
+            }
+            if (!hasEye) {
+                ItemStack eye = me.darkz70.quirks.mechanic.DemonAzartaSystem.makeEye();
+                var leftoversEye = target.getInventory().addItem(eye);
+                leftoversEye.values().forEach(rest -> target.getWorld().dropItemNaturally(target.getLocation(), rest));
+            }
+        }
         Msg.send(sender, "shard-given",
                 "%player%", target.getName(),
                 "%quirk%", quirk.display(),
@@ -230,6 +243,19 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
         if (quirk == Quirk.ADMIN || quirk == Quirk.ADMIN_PRO || quirk == Quirk.ADMIN_MAG) level = 1; // техпричуда всегда 1-го
 
         plugin.quirks().assign(target, quirk, level);
+        if (quirk == Quirk.DEMON) {
+            // «Демон Азарта» без Ока Азарта бесполезен — выдаём его вместе с причудой,
+            // если у игрока такого предмета ещё нет.
+            boolean hasEye = false;
+            for (ItemStack it : target.getInventory().getContents()) {
+                if (me.darkz70.quirks.mechanic.DemonAzartaSystem.isEye(it)) { hasEye = true; break; }
+            }
+            if (!hasEye) {
+                ItemStack eye = me.darkz70.quirks.mechanic.DemonAzartaSystem.makeEye();
+                var leftoversEye = target.getInventory().addItem(eye);
+                leftoversEye.values().forEach(rest -> target.getWorld().dropItemNaturally(target.getLocation(), rest));
+            }
+        }
         Msg.send(sender, "set-ok",
                 "%player%", target.getName(),
                 "%quirk%", quirk.display(),
