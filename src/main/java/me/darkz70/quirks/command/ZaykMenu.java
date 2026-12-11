@@ -153,25 +153,25 @@ public final class ZaykMenu implements CommandExecutor, Listener {
         int slot = 0;
         for (Map<String, Object> entry : plugin.politics().elections()) {
             if (slot >= 53) break;
-            List<Component> lore = new ArrayList<>();
+            List<String> lore = new ArrayList<>();
             long time = num(entry.get("time"));
-            lore.add(Msg.color("&8" + (time > 0
+            lore.add("&8" + (time > 0
                     ? java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(time),
                             java.time.ZoneId.systemDefault())
                             .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
-                    : "—")));
-            lore.add(Msg.color("&7голосовавших: &f" + num(entry.get("voters"))));
+                    : "—"));
+            lore.add("&7голосовавших: &f" + num(entry.get("voters")));
             Object p = entry.get("parties");
             if (p instanceof List<?> list) {
                 for (Object o : list) {
                     if (o instanceof Map<?, ?> row) {
-                        lore.add(Msg.color("&d" + row.get("party")
+                        lore.add("&d" + row.get("party")
                                 + "&7: депутатов &f" + row.get("deputies")
-                                + "&7, голосов &f" + row.get("percent") + "%"));
+                                + "&7, голосов &f" + row.get("percent") + "%");
                     }
                 }
             }
-            inv.setItem(slot++, btnMulti(Material.BOOK, "&bВыборы #" + (slot + 1), lore));
+            inv.setItem(slot++, btn(Material.BOOK, "&bВыборы #" + (slot + 1), lore.toArray(new String[0])));
         }
         inv.setItem(53, btn(Material.ARROW, "&7Назад"));
         player.openInventory(inv);
@@ -238,20 +238,17 @@ public final class ZaykMenu implements CommandExecutor, Listener {
 
     private ItemStack btn(Material mat, String name, String... lore) {
         List<Component> lines = new ArrayList<>();
-        for (String l : lore) lines.add(Msg.color(l));
+        // #длинные описания (партий/царей/новостей) переносятся на несколько строк
+        // лора вместо одной сплошной, вылезающей за край тултипа — как в PoliticsMenu.
+        for (String l : lore) {
+            for (String wrapped : Msg.wrapLore(l)) {
+                lines.add(Msg.color(wrapped));
+            }
+        }
         ItemStack stack = new ItemStack(mat);
         stack.editMeta(meta -> {
             meta.displayName(Msg.color(name));
             meta.lore(lines);
-        });
-        return stack;
-    }
-
-    private ItemStack btnMulti(Material mat, String name, List<Component> lore) {
-        ItemStack stack = new ItemStack(mat);
-        stack.editMeta(meta -> {
-            meta.displayName(Msg.color(name));
-            meta.lore(lore);
         });
         return stack;
     }
