@@ -172,6 +172,20 @@ public final class ZayceKrolTask extends BukkitRunnable {
             case REVOLUTIONER -> revolutioner(rabbit);
             case WORKER -> worker(rabbit);
             case MINER -> miner(rabbit);
+            case SCIENTIST -> scientist(rabbit);
+        }
+    }
+
+    /**
+     * Учёный: сидит на месте спавна НАВСЕГДА — вообще не ходит (ни патрулирования, ни погони).
+     * ИИ уже выключен целиком в {@link ZayceKrol#convert}, здесь только подстраховка —
+     * если его всё же сдвинуло (толчок, вода, поршень), возвращаем на точку дома.
+     */
+    private void scientist(Rabbit rabbit) {
+        if (rabbit.hasAI()) rabbit.setAI(false); // подстраховка на случай внешнего сброса ИИ
+        Location home = ZayceKrol.homeOf(rabbit);
+        if (rabbit.getLocation().distanceSquared(home) > 0.25) {
+            rabbit.teleport(home);
         }
     }
 

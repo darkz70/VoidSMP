@@ -32,9 +32,9 @@ commands:
     # Perms.isAdmin() (isOp() || hasPermission) — это и была причина бага
     # «Недостаточно прав.» для админов на /gaid и /ivent.
   zayk:
-    description: Политика зайцекролов для игроков — партии, цари, выборы
-    aliases: [зайцекрол]
-    usage: /zayk
+    description: Закролнет — партии, цари, выборы, новости (всем игрокам); /zayk adm — редактирование (ОП)
+    aliases: [зайцекрол, закролнет]
+    usage: /zayk [adm]
     permission: quirks.user
   voidticker:
     permission: quirks.user

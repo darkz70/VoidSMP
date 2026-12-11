@@ -194,4 +194,57 @@ public final class PoliticsStore {
     public List<Map<String, Object>> elections() {
         return electionsRaw();
     }
+
+    // ---------- новости (Закролнет) ----------
+
+    /** Добавить новость (в начало списка, самая свежая — первая). */
+    public void addNews(String title, String text) {
+        List<Map<String, Object>> news = newsRaw();
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("time", System.currentTimeMillis());
+        entry.put("title", title);
+        entry.put("text", text);
+        news.add(0, entry);
+        data.set("news", news);
+        save();
+    }
+
+    /** Заменить заголовок/текст новости по индексу (время публикации не меняется). */
+    public void updateNews(int idx, String title, String text) {
+        List<Map<String, Object>> news = newsRaw();
+        if (idx < 0 || idx >= news.size()) return;
+        Map<String, Object> row = news.get(idx);
+        row.put("title", title);
+        row.put("text", text);
+        data.set("news", news);
+        save();
+    }
+
+    public void removeNews(int idx) {
+        List<Map<String, Object>> news = newsRaw();
+        if (idx < 0 || idx >= news.size()) return;
+        news.remove(idx);
+        data.set("news", news);
+        save();
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> newsRaw() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        List<?> list = data.getList("news");
+        if (list != null) {
+            for (Object o : list) {
+                if (o instanceof Map<?, ?> m) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    m.forEach((k, v) -> row.put(String.valueOf(k), v));
+                    out.add(row);
+                }
+            }
+        }
+        return out;
+    }
+
+    public List<Map<String, Object>> news() {
+        return newsRaw();
+    }
 }

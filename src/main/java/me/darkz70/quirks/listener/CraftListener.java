@@ -311,6 +311,16 @@ public final class CraftListener implements Listener {
         superLoupe.addIngredient(1, Material.BRUSH);
         superLoupe.addIngredient(1, Material.NETHERITE_INGOT);
         add(superLoupeKey, superLoupe);
+
+        // Закролнет: золотой слиток + бумага + компас — карманный «интернет» зайцекролов
+        // (/zayk), открыт всем игрокам сразу, без причуд и дополнительной разблокировки.
+        NamespacedKey zaykrolnetKey = new NamespacedKey(plugin, "zaykrolnet");
+        ShapelessRecipe zaykrolnet = new ShapelessRecipe(zaykrolnetKey,
+                me.darkz70.quirks.command.ZaykMenu.makeItem());
+        zaykrolnet.addIngredient(1, Material.GOLD_INGOT);
+        zaykrolnet.addIngredient(1, Material.PAPER);
+        zaykrolnet.addIngredient(1, Material.COMPASS);
+        add(zaykrolnetKey, zaykrolnet);
     }
 
     /** Открыть игроку рецепты лупы и супер лупы (вызывается после первого крафта лупы). */

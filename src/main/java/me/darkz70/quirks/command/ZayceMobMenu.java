@@ -164,6 +164,7 @@ public final class ZayceMobMenu implements Listener {
             case REVOLUTIONER -> "Революционер";
             case WORKER -> "Рабочий";
             case MINER -> "Шахтёр";
+            case SCIENTIST -> "Учёный";
         };
     }
 

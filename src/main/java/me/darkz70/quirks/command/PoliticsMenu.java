@@ -38,6 +38,7 @@ public final class PoliticsMenu implements Listener {
     }
 
     private final Map<UUID, String> input = new HashMap<>();
+    private final Map<UUID, String> newsTitleDraft = new HashMap<>(); // черновик заголовка при добавлении новости
 
     public PoliticsMenu(VoidQuirksPlugin plugin) {
         this.plugin = plugin;
@@ -52,6 +53,41 @@ public final class PoliticsMenu implements Listener {
         inv.setItem(11, btn(Material.WHITE_BANNER, "&eПартии", "&7Список, описание, статус"));
         inv.setItem(13, btn(Material.BEACON, "&cЦари", "&7Текущий и родословная: правка и удаление"));
         inv.setItem(15, btn(Material.PAPER, "&bВыборы", "&7Итоги: партии, проценты, депутаты, голосовавшие"));
+        inv.setItem(17, btn(Material.KNOWLEDGE_BOOK, "&6Новости", "&7Лента «Закролнета»: добавить/удалить"));
+        inv.setItem(22, btn(Material.ARROW, "&7Назад"));
+        player.openInventory(inv);
+    }
+
+    // ---------- новости ----------
+
+    private void openNews(Player player) {
+        List<Map<String, Object>> news = plugin.politics().news();
+        Inventory inv = Bukkit.createInventory(new Holder("news", 0, ""), 54,
+                Msg.color("&6Новости Закролнета"));
+        int slot = 0;
+        for (Map<String, Object> entry : news) {
+            if (slot >= 45) break;
+            inv.setItem(slot++, btn(Material.PAPER, "&6" + textOf(entry.get("title")),
+                    "&8" + whenOf(entry),
+                    "&f" + textOf(entry.get("text")),
+                    "&8клик — правка/удаление"));
+        }
+        inv.setItem(45, btn(Material.EMERALD, "&a+ Новая новость"));
+        inv.setItem(53, btn(Material.ARROW, "&7Назад"));
+        player.openInventory(inv);
+    }
+
+    private void openNewsEdit(Player player, int idx) {
+        List<Map<String, Object>> news = plugin.politics().news();
+        if (idx < 0 || idx >= news.size()) { openNews(player); return; }
+        Map<String, Object> entry = news.get(idx);
+        Inventory inv = Bukkit.createInventory(new Holder("news_edit", idx, ""), 27,
+                Msg.color("&6Новость: " + textOf(entry.get("title"))));
+        inv.setItem(4, btn(Material.PAPER, "&6&l" + textOf(entry.get("title")),
+                "&8" + whenOf(entry), "&f" + textOf(entry.get("text"))));
+        inv.setItem(10, btn(Material.NAME_TAG, "&fПоменять заголовок", "&7Клик — ввести в чате"));
+        inv.setItem(11, btn(Material.WRITABLE_BOOK, "&fПоменять текст", "&7Клик — ввести в чате"));
+        inv.setItem(15, btn(Material.LAVA_BUCKET, "&cУдалить новость"));
         inv.setItem(22, btn(Material.ARROW, "&7Назад"));
         player.openInventory(inv);
     }
@@ -283,7 +319,29 @@ public final class PoliticsMenu implements Listener {
                     case 11 -> openParties(player);
                     case 13 -> openTsars(player);
                     case 15 -> openElections(player);
+                    case 17 -> openNews(player);
                     case 22 -> backToGaid(player);
+                    default -> { }
+                }
+            }
+            case "news" -> {
+                if (slot == 45) { beginInput(player, "news-new-title"); return; }
+                if (slot == 53) { openRoot(player); return; }
+                if (slot >= 0 && slot < 45 && slot < plugin.politics().news().size()) {
+                    openNewsEdit(player, slot);
+                }
+            }
+            case "news_edit" -> {
+                int idx = holder.idx();
+                switch (slot) {
+                    case 10 -> beginInput(player, "news-edit-title:" + idx);
+                    case 11 -> beginInput(player, "news-edit-text:" + idx);
+                    case 15 -> {
+                        plugin.politics().removeNews(idx);
+                        Msg.send(player, "politics-removed", "%name%", "новость");
+                        openNews(player);
+                    }
+                    case 22 -> openNews(player);
                     default -> { }
                 }
             }
@@ -463,6 +521,8 @@ public final class PoliticsMenu implements Listener {
             case "tsar-bio", "past-bio" -> "&aВведи в чате биографию (одна строка):";
             case "past-note" -> "&aВведи в чате примечание (одна строка):";
             case "voters" -> "&aВведи в чате число голосовавших:";
+            case "news-new-title", "news-edit-title" -> "&aВведи в чате заголовок новости:";
+            case "news-new-text", "news-edit-text" -> "&aВведи в чате текст новости (одна строка):";
             default -> "&aВведи текст:";
         }));
     }
@@ -528,6 +588,37 @@ public final class PoliticsMenu implements Listener {
                         Msg.send(player, "politics-saved");
                         openElection(player, idx);
                     }
+                }
+                case "news-new-title" -> {
+                    newsTitleDraft.put(player.getUniqueId(), text);
+                    beginInput(player, "news-new-text");
+                }
+                case "news-new-text" -> {
+                    String title = newsTitleDraft.remove(player.getUniqueId());
+                    if (title == null) title = "Новость";
+                    plugin.politics().addNews(title, text);
+                    Msg.send(player, "politics-saved");
+                    openNews(player);
+                }
+                case "news-edit-title" -> {
+                    int idx = parseIdx(arg);
+                    List<Map<String, Object>> news = plugin.politics().news();
+                    if (idx >= 0 && idx < news.size()) {
+                        Map<String, Object> row = news.get(idx);
+                        plugin.politics().updateNews(idx, text, textOf(row.get("text")));
+                        Msg.send(player, "politics-saved");
+                    }
+                    openNewsEdit(player, idx);
+                }
+                case "news-edit-text" -> {
+                    int idx = parseIdx(arg);
+                    List<Map<String, Object>> news = plugin.politics().news();
+                    if (idx >= 0 && idx < news.size()) {
+                        Map<String, Object> row = news.get(idx);
+                        plugin.politics().updateNews(idx, textOf(row.get("title")), text);
+                        Msg.send(player, "politics-saved");
+                    }
+                    openNewsEdit(player, idx);
                 }
                 default -> { }
             }

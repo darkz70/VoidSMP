@@ -81,6 +81,9 @@ public final class Keys {
     // --- Демон Азарта: Око Азарта (сигнальный предмет для Shift+Q / Shift+ПКМ) ---
     public static NamespacedKey demonEye; // метка предмета «Око Азарта»
 
+    // --- Закролнет: золотой слиток-предмет, открывает /zayk (ПКМ) ---
+    public static NamespacedKey zaykrolnet; // метка предмета «Закролнет»
+
     private Keys() {}
 
     public static void init(VoidQuirksPlugin plugin) {
@@ -146,5 +149,6 @@ public final class Keys {
         scientistSnowball = new NamespacedKey(plugin, "scientist_snowball");
         loupeTier = new NamespacedKey(plugin, "loupe_tier");
         demonEye = new NamespacedKey(plugin, "demon_eye");
+        zaykrolnet = new NamespacedKey(plugin, "zaykrolnet");
     }
 }

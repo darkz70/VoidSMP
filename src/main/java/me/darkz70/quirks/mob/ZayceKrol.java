@@ -18,7 +18,7 @@ public final class ZayceKrol {
         FARMER("Фермер"), GUARD("Охранник"), ELITE("Элитный охранник"),
         RESIDENT("Житель"), TSAR("Царь"),
         DEPUTY("Депутат"), SERVANT("Слуга"), REVOLUTIONER("Революционер"),
-        WORKER("Рабочий"), MINER("Шахтёр");
+        WORKER("Рабочий"), MINER("Шахтёр"), SCIENTIST("Учёный");
 
         public final String display;
 
@@ -76,6 +76,10 @@ public final class ZayceKrol {
         rabbit.customName(Msg.color("&eЗайцекрол &7· &f" + role.display));
         rabbit.setCustomNameVisible(true);
         rabbit.setRemoveWhenFarAway(false);
+        // Учёный не двигается ВООБЩЕ — глушим ИИ целиком (не только патрулирование,
+        // как у царя): никакого случайного блуждания, поворотов корпуса от испуга и т.п.
+        // (тот же приём, что и «заморозка» мобов у причуды «Демон Азарта» — см. DemonAzartaSystem).
+        rabbit.setAI(role != Role.SCIENTIST);
         // рост 1,5× (у царя — обычный кроличий)
         var scaleAttr = rabbit.getAttribute(Attribute.SCALE);
         if (scaleAttr != null) {

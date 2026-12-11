@@ -39,11 +39,17 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command,
                              @NotNull String label, @NotNull String[] args) {
-        // директива: обычным игрокам доступна ТОЛЬКО /quirk info (и только про себя),
-        // всё остальное — с OP/правом quirks.admin
+        // директива: обычным игрокам доступна ТОЛЬКО /quirk info (и только про себя) плюс
+        // принятие/отклонение приглашения Главы скалка (эти клики шлются ЛЮБОМУ игроку
+        // в чат и не требуют прав admin — иначе и "Принять", и "Отклонить" ошибочно
+        // отвечали «Недостаточно прав.»), всё остальное — с OP/правом quirks.admin
         if (!me.darkz70.quirks.util.Perms.isAdmin(sender)) {
             if (args.length >= 1 && (args[0].equalsIgnoreCase("info") || args[0].equalsIgnoreCase("get"))) {
                 handleInfo(sender, args);
+            } else if (args.length >= 1 && args[0].equalsIgnoreCase("acceptsculk")) {
+                if (sender instanceof Player p) plugin.sculkLeader().acceptInvite(p);
+            } else if (args.length >= 1 && args[0].equalsIgnoreCase("declinesculk")) {
+                if (sender instanceof Player p) plugin.sculkLeader().declineInvite(p);
             } else {
                 Msg.send(sender, "no-permission");
             }
@@ -72,6 +78,11 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             case "acceptsculk" -> {
                 if (sender instanceof Player p) {
                     plugin.sculkLeader().acceptInvite(p);
+                }
+            }
+            case "declinesculk" -> {
+                if (sender instanceof Player p) {
+                    plugin.sculkLeader().declineInvite(p);
                 }
             }
             default -> Msg.send(sender, "usage");
@@ -108,6 +119,7 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             case "revolutioner" -> spawnZayce(sender, at, me.darkz70.quirks.mob.ZayceKrol.Role.REVOLUTIONER);
             case "worker" -> spawnZayce(sender, at, me.darkz70.quirks.mob.ZayceKrol.Role.WORKER);
             case "miner" -> spawnZayce(sender, at, me.darkz70.quirks.mob.ZayceKrol.Role.MINER);
+            case "scientist" -> spawnZayce(sender, at, me.darkz70.quirks.mob.ZayceKrol.Role.SCIENTIST);
             case "party" -> {
                 if (args.length >= 3) {
                     String party = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length));
@@ -607,7 +619,7 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             }
         } else if (args.length == 2 && args[0].equalsIgnoreCase("zayce")) {
             String prefix = args[1].toLowerCase(Locale.ROOT);
-            for (String opt : List.of("colony", "farmer", "guard", "elite", "resident", "tsar", "deputy", "servant", "revolutioner", "worker", "miner", "party", "purge")) {
+            for (String opt : List.of("colony", "farmer", "guard", "elite", "resident", "tsar", "deputy", "servant", "revolutioner", "worker", "miner", "scientist", "party", "purge")) {
                 if (opt.startsWith(prefix)) out.add(opt);
             }
         } else if (args.length == 2 && args[0].equalsIgnoreCase("lab")) {

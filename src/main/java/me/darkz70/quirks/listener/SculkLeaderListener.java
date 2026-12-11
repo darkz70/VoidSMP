@@ -24,6 +24,8 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
 /**
  * Причуда «Глава скалка» (drug-dealing причуда, со 1-го уровня):
@@ -35,6 +37,24 @@ import org.bukkit.inventory.ItemStack;
  */
 public final class SculkLeaderListener implements Listener {
 
+    /** 5 видов «наказаний»-эффектов главы скалка — бессрочные (пока не сняты вручную). */
+    private enum Punish {
+        SLOWNESS(PotionEffectType.SLOWNESS, "Медлительность", Material.SOUL_SAND),
+        WEAKNESS(PotionEffectType.WEAKNESS, "Слабость", Material.ROTTEN_FLESH),
+        MINING_FATIGUE(PotionEffectType.MINING_FATIGUE, "Усталость", Material.WOODEN_PICKAXE),
+        HUNGER(PotionEffectType.HUNGER, "Голод", Material.BONE),
+        NAUSEA(PotionEffectType.NAUSEA, "Тошнота", Material.PUFFERFISH);
+
+        final PotionEffectType type;
+        final String display;
+        final Material icon;
+
+        Punish(PotionEffectType type, String display, Material icon) {
+            this.type = type;
+            this.display = display;
+            this.icon = icon;
+        }
+    }
 
     private final VoidQuirksPlugin plugin;
     private final Map<UUID, UUID> invites = new HashMap<>();     // приглашённый -> глава
@@ -86,6 +106,20 @@ public final class SculkLeaderListener implements Listener {
                     "&7Глава скалка с 1 уровня. Хочешь — управляй,",
                     "&7хочешь — предлагай. Награды/ургедью по 24 часа.",
                     "&dСкалк светится тьмой: стелс, уклон, эхо удары."));
+            Punish[] punishes = Punish.values();
+            int[] punishSlots = {10, 11, 12, 13, 14};
+            for (int i = 0; i < punishes.length; i++) {
+                Punish p = punishes[i];
+                boolean active = target.hasPotionEffect(p.type);
+                inv.setItem(punishSlots[i], item(active ? Material.REDSTONE_TORCH : p.icon,
+                        (active ? "&c" : "&6") + "Наказание: " + p.display,
+                        active ? "&7Сейчас наложено. &eКлик — снять." : "&7Клик — наложить навсегда.",
+                        "&8Снимается этим же кликом или кнопкой «снять все» ниже."));
+            }
+            inv.setItem(16, item(Material.MILK_BUCKET, "&aСнять все наказания-эффекты",
+                    "&7Убирает разом все 5 видов наказаний сверху.",
+                    "&8Не трогает дисциплинарные −4 HP (слот слева) — те снимаются",
+                    "&8только вместе со Скалком."));
         } else {
             inv.setItem(2, item(offersAllowed.getOrDefault(leader.getUniqueId(), true)
                             ? Material.SCULK_CATALYST : Material.GRAY_DYE,
@@ -147,6 +181,19 @@ public final class SculkLeaderListener implements Listener {
             case 8 -> {
                 if (targetSculk) strip(leader, target);
             }
+            case 10, 11, 12, 13, 14 -> {
+                if (targetSculk) {
+                    int idx = event.getRawSlot() - 10;
+                    togglePunish(leader, target, Punish.values()[idx]);
+                    openMenu(leader, target, true);
+                }
+            }
+            case 16 -> {
+                if (targetSculk) {
+                    removeAllPunishEffects(leader, target);
+                    openMenu(leader, target, true);
+                }
+            }
             default -> { }
         }
     }
@@ -171,6 +218,36 @@ public final class SculkLeaderListener implements Listener {
         Msg.send(target, "leader-punish");
         Msg.send(leader, "leader-punish-done", "%player%", target.getName());
         leader.closeInventory();
+    }
+
+    /** Наложить/снять один из 5 эффектов-наказаний (бессрочно, пока не снят вручную). */
+    private void togglePunish(Player leader, Player target, Punish punish) {
+        if (target.hasPotionEffect(punish.type)) {
+            target.removePotionEffect(punish.type);
+            Msg.send(target, "leader-punish-effect-off", "%effect%", punish.display);
+            Msg.send(leader, "leader-punish-effect-off-done",
+                    "%player%", target.getName(), "%effect%", punish.display);
+            return;
+        }
+        target.addPotionEffect(new PotionEffect(punish.type, PotionEffect.INFINITE_DURATION, 0,
+                true, false, true));
+        Msg.send(target, "leader-punish-effect", "%effect%", punish.display);
+        Msg.send(leader, "leader-punish-effect-done",
+                "%player%", target.getName(), "%effect%", punish.display);
+    }
+
+    /** Снять разом все 5 эффектов-наказаний (дисциплинарные −4 HP не трогаются). */
+    private void removeAllPunishEffects(Player leader, Player target) {
+        boolean any = false;
+        for (Punish p : Punish.values()) {
+            if (target.hasPotionEffect(p.type)) {
+                target.removePotionEffect(p.type);
+                any = true;
+            }
+        }
+        if (!any) return;
+        Msg.send(target, "leader-punish-all-off");
+        Msg.send(leader, "leader-punish-all-off-done", "%player%", target.getName());
     }
 
     /** Раз в 24 часа: +1 уровень Скалка. */
@@ -230,8 +307,12 @@ public final class SculkLeaderListener implements Listener {
         Component msg = Msg.color("&5✦ Глава скалка &d" + leader.getName()
                         + " &5предлагает принять причуду &dСкалк&5.  ")
                 .append(Msg.color("&a&l[ПРИНЯТЬ]")
-                        .clickEvent(ClickEvent.runCommand("/quirk acceptSculk"))
-                        .hoverEvent(HoverEvent.showText(Msg.color("&7Нажми — получишь Скалк 1 ур."))));
+                        .clickEvent(ClickEvent.runCommand("/quirk acceptsculk"))
+                        .hoverEvent(HoverEvent.showText(Msg.color("&7Нажми — получишь Скалк 1 ур."))))
+                .append(Msg.color("  "))
+                .append(Msg.color("&c&l[ОТКЛОНИТЬ]")
+                        .clickEvent(ClickEvent.runCommand("/quirk declinesculk"))
+                        .hoverEvent(HoverEvent.showText(Msg.color("&7Нажми — отказаться от предложения."))));
         target.sendMessage(msg);
         leader.closeInventory();
     }
@@ -251,6 +332,17 @@ public final class SculkLeaderListener implements Listener {
         Player leader = Bukkit.getPlayer(leaderId);
         if (leader != null && leader.isOnline()) {
             Msg.send(leader, "leader-invite-notify", "%player%", player.getName());
+        }
+    }
+
+    /** Вызывается из QuirkCommand (/quirk declinesculk): отказ от приглашения. */
+    public void declineInvite(Player player) {
+        UUID leaderId = invites.remove(player.getUniqueId());
+        if (leaderId == null) return;
+        Msg.send(player, "leader-invite-declined");
+        Player leader = Bukkit.getPlayer(leaderId);
+        if (leader != null && leader.isOnline()) {
+            Msg.send(leader, "leader-invite-declined-notify", "%player%", player.getName());
         }
     }
 }
