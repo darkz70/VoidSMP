@@ -77,12 +77,15 @@ public final class SculkLeaderListener implements Listener {
         return plugin.quirks().levelOf(player, Quirk.SCULK_LEADER) >= 1;
     }
 
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(priority = org.bukkit.event.EventPriority.LOW, ignoreCancelled = true)
     public void onInteract(PlayerInteractEntityEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) return;
         if (!(event.getRightClicked() instanceof Player target)) return;
         Player leader = event.getPlayer();
         if (!isLeader(leader) || !leader.isSneaking()) return;
+        // Если в руке Око Демона Азарта — это чужой жест (контракт), не перехватываем его,
+        // иначе игрок с несколькими причудами никогда не попадёт в билдер контракта.
+        if (me.darkz70.quirks.mechanic.DemonAzartaSystem.isEye(leader.getInventory().getItemInMainHand())) return;
         event.setCancelled(true);
         boolean targetSculk = plugin.quirks().sculkOf(target) > 0;
         openMenu(leader, target, targetSculk);

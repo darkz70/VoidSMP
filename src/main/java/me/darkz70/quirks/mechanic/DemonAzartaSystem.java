@@ -247,14 +247,28 @@ public final class DemonAzartaSystem implements Listener {
         Player demon = event.getPlayer();
         if (!demon.isSneaking()) return;
         if (!isEye(demon.getInventory().getItemInMainHand())) return;
+        // жест наш — дальше ВСЕГДА даём игроку понятную причину, если ничего не произошло
+        // (раньше некоторые ветки молчали, из-за чего жест выглядел «не работает»)
         event.setCancelled(true);
         if (!hasQuirk(demon)) {
             demon.sendMessage(Msg.color("&8≈ &7Это Око не реагирует на тебя…"));
             return;
         }
-        if (target.getUniqueId().equals(demon.getUniqueId())) return;
-        if (isFrozen(demon.getUniqueId())) return;
-        if (!me.darkz70.quirks.util.ScanUtil.tryUse(demon.getUniqueId(), "demon-contract", CONTRACT_CD)) return;
+        if (target.getUniqueId().equals(demon.getUniqueId())) {
+            demon.sendMessage(Msg.color("&8≈ &7Нельзя заключить контракт с самим собой."));
+            return;
+        }
+        if (isFrozen(demon.getUniqueId())) {
+            demon.sendMessage(Msg.color("&8≈ &7Ты сам заморожен временем — подожди."));
+            return;
+        }
+        long left = me.darkz70.quirks.util.ScanUtil.remaining(demon.getUniqueId(), "demon-contract", CONTRACT_CD);
+        if (left > 0) {
+            demon.sendMessage(Msg.color("&8≈ &7Контракт ещё перезаряжается: &f"
+                    + (left / 1000 + 1) + " сек."));
+            return;
+        }
+        me.darkz70.quirks.util.ScanUtil.tryUse(demon.getUniqueId(), "demon-contract", CONTRACT_CD);
         openBuilder(demon, target);
     }
 
