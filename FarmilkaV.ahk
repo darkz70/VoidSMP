@@ -14,11 +14,20 @@ IniFile := A_ScriptDir "\settings.ini"
 IniRead, ClickDelay, %IniFile%, Settings, ClickDelay, 50
 
 ; =========================================================
+; АВТОКЕЙС (F8) - одна точка
+; =========================================================
+
+IniRead, CaseX, %IniFile%, AutoCase, CaseX, 0
+IniRead, CaseY, %IniFile%, AutoCase, CaseY, 0
+IniRead, CaseDelay, %IniFile%, AutoCase, CaseDelay, 1000
+
+; =========================================================
 ; СОСТОЯНИЯ
 ; =========================================================
 
 toggle := false       ; F6 - Раш/Фарм (W + клик)
 insertToggle := false ; Insert - Автокликер (клик в центр)
+caseToggle := false   ; F8 - Автокейс (одна точка)
 
 ; =========================================================
 ; КОНСТАНТЫ ДЛЯ РЕСАЙЗА (определяем ДО GUI)
@@ -79,7 +88,7 @@ GetMCWindow() {
 }
 
 ; =========================================================
-; ОКНО НАСТРОЕК (только одна вкладка)
+; ОКНО НАСТРОЕК (две вкладки)
 ; =========================================================
 
 CheckAdmin()
@@ -87,11 +96,11 @@ CheckAdmin()
 Gui, Font, s10, Segoe UI
 Gui, +Resize
 
-; Таб без второй вкладки
-Gui, Add, Tab2, x10 y10 w400 h565 vMainTab, Основные настройки
+; Таб с двумя вкладками
+Gui, Add, Tab2, x10 y10 w400 h565 vMainTab, Основные настройки|АВТОКЕЙС
 
 ; =========================================================
-; ОСНОВНЫЕ НАСТРОЙКИ - Vimeworld Solo Leveling
+; ВКЛАДКА 1: ОСНОВНЫЕ НАСТРОЙКИ - Vimeworld Solo Leveling
 ; =========================================================
 
 Gui, Tab, 1
@@ -143,6 +152,57 @@ Gui, Add, Text, x260 y335 w120 Center vLblInsStatus cRed, СТОП
 AddCtrl("BtnSave", 100, 370, 220, 30)
 Gui, Add, Button, x100 y370 w220 h30 gSaveSettings, Сохранить настройки
 
+; =========================================================
+; ВКЛАДКА 2: АВТОКЕЙС (F8) - минимально: одна точка + задержка
+; =========================================================
+
+Gui, Tab, 2
+
+AddCtrl("TxtCaseTitle", 25, 30, 360, 20)
+Gui, Add, Text, x25 y30 w360 Center, Автокейс (F8)
+
+AddCtrl("TxtCaseInfo", 25, 55, 360, 20)
+Gui, Add, Text, x25 y55 w360 Center, Клик по кнопке "Открыть за любую сумму монет"
+
+; ----------------------------------------------------------
+; ТОЧКА КЕЙСА
+; ----------------------------------------------------------
+AddCtrl("GrpCasePoint", 20, 85, 370, 80)
+Gui, Add, GroupBox, x20 y85 w370 h80, Кнопка кейса
+
+AddCtrl("TxtCaseX", 35, 110, 20, 20)
+Gui, Add, Text, x35 y110, X:
+AddCtrl("EdtCaseX", 55, 107, 80, 25)
+Gui, Add, Edit, x55 y107 w80 vCaseXInput, %CaseX%
+
+AddCtrl("TxtCaseY", 150, 110, 20, 20)
+Gui, Add, Text, x150 y110, Y:
+AddCtrl("EdtCaseY", 170, 107, 80, 25)
+Gui, Add, Edit, x170 y107 w80 vCaseYInput, %CaseY%
+
+AddCtrl("BtnRecCase", 270, 105, 100, 25)
+Gui, Add, Button, x270 y105 w100 h25 gRecordCasePoint, Записать точку
+
+AddCtrl("TxtCaseDelay", 35, 140, 190, 20)
+Gui, Add, Text, x35 y140 w190, Задержка между кликами (мс):
+AddCtrl("EdtCaseDelay", 240, 137, 110, 25)
+Gui, Add, Edit, x240 y137 w110 vCaseDelayInput, %CaseDelay%
+
+AddCtrl("TxtCaseDelayInfo", 35, 165, 320, 20)
+Gui, Add, Text, x35 y165 w320, 1000 мс = 1 клик в сек
+
+; Статус F8
+AddCtrl("GrpCaseControl", 20, 185, 370, 70)
+Gui, Add, GroupBox, x20 y185 w370 h70, Управление
+
+AddCtrl("TxtF8", 35, 210, 220, 20)
+Gui, Add, Text, x35 y210 w220, F8 — Автокейс ВКЛ/ВЫКЛ
+AddCtrl("LblF8Status", 260, 210, 120, 20)
+Gui, Add, Text, x260 y210 w120 Center vLblF8Status cRed, СТОП
+
+AddCtrl("BtnSave2", 100, 270, 220, 30)
+Gui, Add, Button, x100 y270 w220 h30 gSaveSettings, Сохранить настройки
+
 Gui, Tab
 
 Gui, Show, w420 h480 xCenter yCenter, Настройки скрипта
@@ -189,20 +249,41 @@ GuiSize:
 return
 
 ; =========================================================
+; ЗАПИСЬ ТОЧКИ КЕЙСА
+; =========================================================
+
+RecordCasePoint:
+ToolTip, Наведи на кнопку "Открыть за любую сумму" и нажми ЛКМ
+KeyWait, LButton
+KeyWait, LButton, D
+MouseGetPos, x, y
+GuiControl,, CaseXInput, %x%
+GuiControl,, CaseYInput, %y%
+ToolTip
+return
+
+; =========================================================
 ; СОХРАНЕНИЕ
 ; =========================================================
 
 SaveSettings:
 Gui, Submit, NoHide
 
-if (ClickDelayInput < 1 || InsClickDelayInput < 1) {
+if (ClickDelayInput < 1 || InsClickDelayInput < 1 || CaseDelayInput < 1) {
     MsgBox, 48, Ошибка, Проверьте интервалы клика.
     return
 }
 
 ClickDelay := ClickDelayInput
+CaseX := CaseXInput
+CaseY := CaseYInput
+CaseDelay := CaseDelayInput
 
 IniWrite, %ClickDelay%, %IniFile%, Settings, ClickDelay
+
+IniWrite, %CaseX%, %IniFile%, AutoCase, CaseX
+IniWrite, %CaseY%, %IniFile%, AutoCase, CaseY
+IniWrite, %CaseDelay%, %IniFile%, AutoCase, CaseDelay
 
 if (toggle) {
     SetTimer, FarmLoop, Off
@@ -214,6 +295,11 @@ if (toggle) {
 if (insertToggle) {
     SetTimer, InsertClick, Off
     SetTimer, InsertClick, %ClickDelay%
+}
+
+if (caseToggle) {
+    SetTimer, CaseClick, Off
+    SetTimer, CaseClick, %CaseDelay%
 }
 
 MsgBox, 64, Готово, Настройки сохранены.
@@ -316,6 +402,46 @@ if (!mcID)
 
 WinActivate, ahk_id %mcID%
 Click
+return
+
+; =========================================================
+; F8 — АВТОКЕЙС: клик по одной точке с задержкой
+; =========================================================
+
+F8::
+caseToggle := !caseToggle
+
+if (caseToggle) {
+    if (CaseX = 0 && CaseY = 0) {
+        MsgBox, 48, Ошибка, Сначала запиши точку кнопки кейса во вкладке АВТОКЕЙС!
+        caseToggle := false
+        return
+    }
+    SetTimer, CaseClick, %CaseDelay%
+    ToolTip, Автокейс: ВКЛ
+    GuiControl, +cGreen, LblF8Status
+    GuiControl,, LblF8Status, АКТИВНО
+}
+else {
+    SetTimer, CaseClick, Off
+    ToolTip, Автокейс: ВЫКЛ
+    GuiControl, +cRed, LblF8Status
+    GuiControl,, LblF8Status, СТОП
+}
+
+SetTimer, RemoveToolTip, -1000
+return
+
+CaseClick:
+if (!caseToggle)
+    return
+
+mcID := GetMCWindow()
+if (!mcID)
+    return
+
+WinActivate, ahk_id %mcID%
+Click, %CaseX%, %CaseY%
 return
 
 ; =========================================================
