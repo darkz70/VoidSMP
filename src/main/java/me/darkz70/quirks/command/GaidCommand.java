@@ -16,9 +16,11 @@ import org.bukkit.entity.Player;
  * /gaid — гайд VoidSMP. Без аргументов открыт ВСЕМ игрокам: обычные видят только
  * безопасный раздел («Описания», «Предметы» без бесплатной выдачи, «Трейлы частиц»
  * — косметический выбор следа за собой, см. {@link GaidMenus#openRoot}). Все
- * служебные подкоманды (phrase/nick/lore/relic/macecd) и опасные разделы меню
- * (Призыв отрядов, сценические Эффекты, Скалк острова, админ-Политика,
+ * служебные подкоманды (phrase/nick/lore/relic/macecd/grove) и опасные разделы
+ * меню (Призыв отрядов, сценические Эффекты, Зароликобиом, админ-Политика,
  * Админ-панель, Настройки КД) — по-прежнему только для OP/quirks.admin.
+ * {@code /gaid grove} — та же постройка Зароликобиома на месте админа, что и
+ * кнопка в меню «Эффекты» → «Острова и рощи» (см. {@link GaidFx#zaykrolGroveFromCommand}).
  */
 public final class GaidCommand implements CommandExecutor, TabCompleter {
 
@@ -71,6 +73,10 @@ public final class GaidCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length >= 1 && args[0].equalsIgnoreCase("macecd")) {
             handleMaceCooldown(player, args);
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("grove")) {
+            plugin.gaidFx().zaykrolGroveFromCommand(player);
             return true;
         }
         plugin.gaidMenus().openRoot(player);
@@ -249,7 +255,7 @@ public final class GaidCommand implements CommandExecutor, TabCompleter {
         if (!me.darkz70.quirks.util.Perms.isAdmin(sender)) return List.of();
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            for (String sub : new String[]{"phrase", "nick", "lore", "relic", "macecd"}) {
+            for (String sub : new String[]{"phrase", "nick", "lore", "relic", "macecd", "grove"}) {
                 if (sub.startsWith(args[0].toLowerCase())) out.add(sub);
             }
             return out;

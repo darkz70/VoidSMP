@@ -110,6 +110,9 @@ public final class VoidQuirksPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(arcanaMigration, this); // автозамена старых фолиантов на новые (без причуды)
         arcanaMigration.migrateOnline();
         Bukkit.getPluginManager().registerEvents(new PotionListener(this), this);
+        // базовое "поколение" новых жителей-зайцекролов — настраиваемое (раньше было
+        // зашито как 60 навсегда, см. ZayceKrol.residentBaseGen), подтягиваем из config.yml
+        me.darkz70.quirks.mob.ZayceKrol.setBaseGen(getConfig().getInt("zaycekrol.base-gen", 60));
         zayceTask = new me.darkz70.quirks.task.ZayceKrolTask(this);
         Bukkit.getPluginManager().registerEvents(new me.darkz70.quirks.listener.ZayceKrolListener(this), this);
         politics = new me.darkz70.quirks.mechanic.PoliticsStore(this);

@@ -29,6 +29,27 @@ public final class ZayceKrol {
 
     private ZayceKrol() {}
 
+    /**
+     * Базовое поколение, с которого стартуют НОВЫЕ жители (роль RESIDENT) при
+     * конвертации. Раньше было зашито как константа 60 — из-за этого свежеспавненные
+     * жители навсегда показывали «поколение 60», даже когда у давно живущих жителей
+     * оно давным-давно ушло далеко вперёд (растёт на 1 каждый час, см.
+     * {@code ZayceKrolTask#hourlyGrowth}). Теперь значение настраиваемое: меняется
+     * через меню «Команды зайцекролов» (кнопка «Поколение») или командой
+     * {@code /quirk zayce gen <число>}, хранится в config.yml (zaycekrol.base-gen) и
+     * само растёт на 1 каждый час вместе с жителями, чтобы новобранцы не выглядели
+     * «из прошлого».
+     */
+    private static volatile int residentBaseGen = 60;
+
+    public static int baseGen() {
+        return residentBaseGen;
+    }
+
+    public static void setBaseGen(int gen) {
+        residentBaseGen = gen;
+    }
+
     public static boolean isZayce(Rabbit rabbit) {
         return rabbit.getPersistentDataContainer().has(Keys.zkRole, PersistentDataType.STRING);
     }
@@ -57,7 +78,7 @@ public final class ZayceKrol {
 
     public static int genOf(Rabbit rabbit) {
         Integer gen = rabbit.getPersistentDataContainer().get(Keys.zkGen, PersistentDataType.INTEGER);
-        return gen != null ? gen : 60;
+        return gen != null ? gen : residentBaseGen;
     }
 
     public static void genInc(Rabbit rabbit) {
@@ -71,7 +92,7 @@ public final class ZayceKrol {
         rabbit.getPersistentDataContainer().set(Keys.zkHome, PersistentDataType.STRING,
                 loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ());
         if (role == Role.RESIDENT) {
-            rabbit.getPersistentDataContainer().set(Keys.zkGen, PersistentDataType.INTEGER, 60);
+            rabbit.getPersistentDataContainer().set(Keys.zkGen, PersistentDataType.INTEGER, residentBaseGen);
         }
         rabbit.customName(Msg.color("&eЗайцекрол &7· &f" + role.display));
         rabbit.setCustomNameVisible(true);

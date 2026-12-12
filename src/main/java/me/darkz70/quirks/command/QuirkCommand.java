@@ -99,6 +99,24 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             Msg.send(sender, "zayce-purged", "%count%", String.valueOf(killed));
             return;
         }
+        if (sub.equals("gen")) {
+            if (args.length < 3) {
+                sender.sendMessage(Msg.color("&eТекущее поколение новых жителей: &f"
+                        + me.darkz70.quirks.mob.ZayceKrol.baseGen()
+                        + "&e. Использование: &f/quirk zayce gen <число>"));
+                return;
+            }
+            try {
+                int gen = Integer.parseInt(args[2]);
+                me.darkz70.quirks.mob.ZayceKrol.setBaseGen(gen);
+                plugin.getConfig().set("zaycekrol.base-gen", gen);
+                plugin.saveConfig();
+                sender.sendMessage(Msg.color("&aПоколение новых жителей установлено: &f" + gen));
+            } catch (NumberFormatException ex) {
+                sender.sendMessage(Msg.color("&cНужно число, например: /quirk zayce gen 500"));
+            }
+            return;
+        }
         if (!(sender instanceof Player player)) {
             Msg.send(sender, "target-offline");
             return;
@@ -619,7 +637,7 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             }
         } else if (args.length == 2 && args[0].equalsIgnoreCase("zayce")) {
             String prefix = args[1].toLowerCase(Locale.ROOT);
-            for (String opt : List.of("colony", "farmer", "guard", "elite", "resident", "tsar", "deputy", "servant", "revolutioner", "worker", "miner", "scientist", "party", "purge")) {
+            for (String opt : List.of("colony", "farmer", "guard", "elite", "resident", "tsar", "deputy", "servant", "revolutioner", "worker", "miner", "scientist", "party", "purge", "gen")) {
                 if (opt.startsWith(prefix)) out.add(opt);
             }
         } else if (args.length == 2 && args[0].equalsIgnoreCase("lab")) {

@@ -410,30 +410,24 @@ public final class GaidFx implements Listener {
     // ---------- отдельная вкладка: острова и рощи ----------
 
     /**
-     * «Острова и рощи» (скалк-острова + Зароликобиом) — вынесено из общего меню
-     * «Эффекты» в свою вкладку /gaid, чтобы не мешать со сценическими эффектами
-     * (разломы/гроза/демон и т.д.).
+     * «Зароликобиом» — вынесено из общего меню «Эффекты» в свою вкладку /gaid, чтобы
+     * не мешать со сценическими эффектами (разломы/гроза/демон и т.д.). Скалк-острова
+     * убраны из этой вкладки по заявке Лёши (больше не нужны пользователю), но код
+     * построения скалк-островов (sculkIsland/sculkTree/boneTree) не удалён — вдруг
+     * ещё понадобится, просто больше нет кнопки, которая туда ведёт.
      */
     public void openIslands(Player player) {
         Inventory inv = Bukkit.createInventory(new IslandsHolder(), 27,
-                Msg.color("&2Острова и рощи (на месте админа)"));
-        fx(inv, 11, Material.SCULK, "&2&lОстров: &aМаленький",
-                "&7Радиус ~16, растёт из-под земли за пару секунд,",
-                "&73 дерева (скалк- или костяные). Скалк-трава прорастает визер-розами.");
-        fx(inv, 12, Material.SCULK_SENSOR, "&2&lОстров: &aСредний",
-                "&7Радиус ~32, растёт дольше и мощнее трясёт,",
-                "&77 деревьев (скалк-/костяные вперемешку).");
-        fx(inv, 13, Material.SCULK_SHRIEKER, "&2&lОстров: &aБольшой",
-                "&7Радиус ~70, самый долгий и зрелищный рост,",
-                "&716 деревьев, последний всплеск — крик шрайкера.");
-        fx(inv, 14, Material.ECHO_SHARD, "&3&lСкалк-цитадель",
-                "&7Радиус ~45, трава темнее обычного скалк-острова,",
-                "&7свой биом (ещё более мрачные туман/вода/небо).");
-        fx(inv, 15, Material.CHERRY_SAPLING, "&d&lЗароликобиом",
+                Msg.color("&dЗароликобиом (на месте админа)"));
+        // Скалк-острова убраны из меню по заявке Лёши (больше не нужны) — сами методы
+        // sculkIsland()/sculkTree()/boneTree() и датапак-биомы оставлены в коде нетронутыми
+        // (ничего не удалено «с мясом»), просто кнопки сюда больше не ведут.
+        fx(inv, 13, Material.CHERRY_SAPLING, "&d&lЗароликобиом",
                 "&7Радиус ~26, розовая роща из настоящих вишнёвых",
                 "&7деревьев, свой биом (Cherry Grove-тона тумана/воды/неба).",
                 "&aВ отличие от ванильной Вишнёвой рощи — тут СПАВНЯТСЯ",
-                "&aкролики (и сразу же заселяется колония Зайцекролов).");
+                "&aкролики (и сразу же заселяется колония Зайцекролов).",
+                "&8Та же команда: &f/gaid grove");
         inv.setItem(22, btn(Material.ARROW, "&7&lНазад"));
         player.openInventory(inv);
     }
@@ -453,11 +447,7 @@ public final class GaidFx implements Listener {
                 Bukkit.getScheduler().runTask(plugin, () -> player.performCommand("gaid"));
                 return;
             }
-            case 11 -> sculkIslandSmall(player);
-            case 12 -> sculkIslandMedium(player);
-            case 13 -> sculkIslandLarge(player);
-            case 14 -> sculkCitadel(player);
-            case 15 -> zaykrolGrove(player);
+            case 13 -> zaykrolGrove(player);
             default -> { return; }
         }
         // остров растёт — меню остаётся открытым (переоткрываем, чтобы сбросить курсор/слот)
@@ -1730,6 +1720,11 @@ public final class GaidFx implements Listener {
     /** Наш розовый биом Зароликобиома (voidquirks:zaykrol_grove) — та же логика, что и sculkBiome(). */
     private org.bukkit.block.Biome zaykrolBiome() {
         return biomeByKey("voidquirks:zaykrol_grove");
+    }
+
+    /** Вход из команды {@code /gaid grove} — та же постройка, что и кнопка в меню «Острова и рощи». */
+    public void zaykrolGroveFromCommand(Player admin) {
+        zaykrolGrove(admin);
     }
 
     /**

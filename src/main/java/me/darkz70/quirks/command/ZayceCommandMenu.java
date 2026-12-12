@@ -41,6 +41,7 @@ import org.bukkit.inventory.meta.SkullMeta;
 public final class ZayceCommandMenu implements Listener {
 
     private final VoidQuirksPlugin plugin;
+    private final Set<UUID> genPending = new java.util.HashSet<>(); // админы, ожидающие ввода числа в чате
 
     /** mob — конкретный зайцекрол, по которому кликнули (нужен для кнопки «Управлять»). */
     private record Holder(String page, UUID mob) implements InventoryHolder {
@@ -80,6 +81,11 @@ public final class ZayceCommandMenu implements Listener {
         inv.setItem(15, btn(Material.GOLDEN_HELMET, "&bЦарские войска",
                 "&7Назначить цель(и) атаки для охраны и элиты",
                 targetsLine(plugin.zayceTask().loyalistTargets())));
+        inv.setItem(17, btn(Material.EXPERIENCE_BOTTLE, "&dПоколение жителей",
+                "&7Сейчас: &f" + ZayceKrol.baseGen(),
+                "&7С этого поколения стартуют НОВЫЕ жители",
+                "&7(растёт на 1 каждый час вместе со всеми).",
+                "&eКлик — ввести новое число в чате"));
         inv.setItem(22, btn(Material.ARROW, "&7Закрыть"));
         admin.openInventory(inv);
     }
@@ -143,6 +149,12 @@ public final class ZayceCommandMenu implements Listener {
                     }
                 }
                 case 15 -> openFaction(admin, "loy", holder.mob());
+                case 17 -> {
+                    genPending.add(admin.getUniqueId());
+                    admin.closeInventory();
+                    admin.sendMessage(Msg.color("&dВведи в чате число — новое поколение для будущих жителей"
+                            + " (сейчас: &f" + ZayceKrol.baseGen() + "&d):"));
+                }
                 case 22 -> admin.closeInventory();
                 default -> { }
             }
@@ -175,6 +187,26 @@ public final class ZayceCommandMenu implements Listener {
                 ? "&a" + name + " добавлен(а) в цели."
                 : "&7" + name + " убран(а) из целей."));
         openFaction(admin, faction, holder.mob());
+    }
+
+    @EventHandler
+    public void onGenChat(io.papermc.paper.event.player.AsyncChatEvent event) {
+        Player admin = event.getPlayer();
+        if (!genPending.remove(admin.getUniqueId())) return;
+        event.setCancelled(true);
+        String text = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+                .plainText().serialize(event.message()).trim();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            try {
+                int gen = Integer.parseInt(text);
+                ZayceKrol.setBaseGen(gen);
+                plugin.getConfig().set("zaycekrol.base-gen", gen);
+                plugin.saveConfig();
+                admin.sendMessage(Msg.color("&aПоколение новых жителей установлено: &f" + gen));
+            } catch (NumberFormatException ex) {
+                admin.sendMessage(Msg.color("&cНужно просто число, например: 500. Попробуй ещё раз через меню."));
+            }
+        });
     }
 
     private ItemStack btn(Material mat, String name, String... lore) {

@@ -603,6 +603,13 @@ public final class ZayceKrolTask extends BukkitRunnable {
 
 
     private void hourlyGrowth() {
+        // базовое поколение для НОВЫХ жителей растёт вместе со всеми остальными —
+        // иначе новобранцы навсегда стартовали бы со старого фиксированного числа
+        // (раньше — жёстко 60), даже когда у колонии давно пошли сотни поколений.
+        int newBaseGen = ZayceKrol.baseGen() + 1;
+        ZayceKrol.setBaseGen(newBaseGen);
+        plugin.getConfig().set("zaycekrol.base-gen", newBaseGen);
+        plugin.saveConfig();
         for (World world : Bukkit.getWorlds()) {
             var residents = world.getEntitiesByClass(Rabbit.class).stream()
                     .filter(r -> ZayceKrol.isZayce(r) && ZayceKrol.roleOf(r) == Role.RESIDENT && r.isValid())
