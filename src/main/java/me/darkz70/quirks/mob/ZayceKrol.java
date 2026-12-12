@@ -76,6 +76,16 @@ public final class ZayceKrol {
         }
     }
 
+    /**
+     * Переносит «дом» моба (точку, куда он телепортируется/возвращается) в указанное
+     * место. Используется, когда админ переставляет Царя/Учёного на поводке — после
+     * отвязывания новое место ПОВОДКА становится новым домом (см. ZayceKrolListener).
+     */
+    public static void setHome(Rabbit rabbit, Location loc) {
+        rabbit.getPersistentDataContainer().set(Keys.zkHome, PersistentDataType.STRING,
+                loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ());
+    }
+
     public static int genOf(Rabbit rabbit) {
         Integer gen = rabbit.getPersistentDataContainer().get(Keys.zkGen, PersistentDataType.INTEGER);
         return gen != null ? gen : residentBaseGen;
@@ -88,9 +98,7 @@ public final class ZayceKrol {
     /** Превращает кролика в зайцекрола с ролью (дом = текущая позиция). */
     public static void convert(Rabbit rabbit, Role role) {
         rabbit.getPersistentDataContainer().set(Keys.zkRole, PersistentDataType.STRING, role.name().toLowerCase());
-        Location loc = rabbit.getLocation();
-        rabbit.getPersistentDataContainer().set(Keys.zkHome, PersistentDataType.STRING,
-                loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ());
+        setHome(rabbit, rabbit.getLocation());
         if (role == Role.RESIDENT) {
             rabbit.getPersistentDataContainer().set(Keys.zkGen, PersistentDataType.INTEGER, residentBaseGen);
         }

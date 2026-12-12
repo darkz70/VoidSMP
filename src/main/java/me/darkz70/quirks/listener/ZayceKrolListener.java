@@ -3,15 +3,22 @@ package me.darkz70.quirks.listener;
 import me.darkz70.quirks.VoidQuirksPlugin;
 import me.darkz70.quirks.mob.ZayceKrol;
 import me.darkz70.quirks.mob.ZayceKrol.Role;
+import me.darkz70.quirks.util.Msg;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Rabbit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityUnleashEvent;
+import org.bukkit.event.player.PlayerLeashEntityEvent;
+import org.bukkit.event.player.PlayerUnleashEntityEvent;
 
 /**
  * Зайцекролы — САМОСТОЯТЕЛЬНАЯ ворода мобов: ванильные кролики не трогаются,
- * колонии спавнит двигатель (ZayceKrolTask). Здесь — только удар по царю.
+ * колонии спавнит двигатель (ZayceKrolTask). Здесь — удар по царю + перестановка
+ * Царя/Учёного на поводке (по заявке Лёши: они должны стоять там, где админ
+ * оставил их в последний раз, а не всегда телепортироваться на изначальную точку
+ * спавна).
  */
 public final class ZayceKrolListener implements Listener {
 
@@ -27,6 +34,46 @@ public final class ZayceKrolListener implements Listener {
         if (!ZayceKrol.isZayce(rabbit) || ZayceKrol.roleOf(rabbit) != Role.TSAR) return;
         if (event.getDamager() instanceof Player player) {
             plugin.zayceTask().onTsarHit(rabbit, player);
+        }
+    }
+
+    /**
+     * Начало перестановки: Царь и Учёный обычно либо телепортируются домой (Царь),
+     * либо вообще без ИИ (Учёный) — поводок не сможет их тащить. Пока ведём на
+     * поводке, временно включаем ИИ и отключаем принудительный возврат домой (см.
+     * {@code ZayceKrolTask#tsar}/{@code #scientist} — там проверка isLeashed()).
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onLeash(PlayerLeashEntityEvent event) {
+        if (!(event.getEntity() instanceof Rabbit rabbit)) return;
+        if (!ZayceKrol.isZayce(rabbit)) return;
+        Role role = ZayceKrol.roleOf(rabbit);
+        if (role != Role.TSAR && role != Role.SCIENTIST) return;
+        // переставлять Царя/Учёного поводком может только админ — иначе любой
+        // игрок мог бы утащить их куда угодно
+        if (!me.darkz70.quirks.util.Perms.isAdmin(event.getPlayer())) {
+            event.setCancelled(true);
+            return;
+        }
+        if (!rabbit.hasAI()) rabbit.setAI(true);
+    }
+
+    /**
+     * Конец перестановки: где бы его ни отвязали — это и есть новое «последнее место,
+     * где админ его оставил», новый дом. Учёному возвращаем полную заморозку ИИ.
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onUnleash(EntityUnleashEvent event) {
+        if (!(event.getEntity() instanceof Rabbit rabbit)) return;
+        if (!ZayceKrol.isZayce(rabbit)) return;
+        Role role = ZayceKrol.roleOf(rabbit);
+        if (role != Role.TSAR && role != Role.SCIENTIST) return;
+        ZayceKrol.setHome(rabbit, rabbit.getLocation());
+        if (role == Role.SCIENTIST) rabbit.setAI(false);
+        if (event instanceof PlayerUnleashEntityEvent playerEvent) {
+            playerEvent.getPlayer().sendMessage(Msg.color("&a"
+                    + (role == Role.TSAR ? "Царь" : "Учёный зайцекрол")
+                    + " теперь будет стоять здесь."));
         }
     }
 }

@@ -182,6 +182,9 @@ public final class ZayceKrolTask extends BukkitRunnable {
      * если его всё же сдвинуло (толчок, вода, поршень), возвращаем на точку дома.
      */
     private void scientist(Rabbit rabbit) {
+        // админ ведёт его на поводке (см. ZayceKrolListener#onLeash) — не мешаем,
+        // ИИ временно включён специально, чтобы поводок мог тащить моба за собой
+        if (rabbit.isLeashed()) return;
         if (rabbit.hasAI()) rabbit.setAI(false); // подстраховка на случай внешнего сброса ИИ
         Location home = ZayceKrol.homeOf(rabbit);
         if (rabbit.getLocation().distanceSquared(home) > 0.25) {
@@ -511,9 +514,13 @@ public final class ZayceKrolTask extends BukkitRunnable {
     }
 
     private void tsar(Rabbit rabbit) {
-        Location home = ZayceKrol.homeOf(rabbit);
-        if (rabbit.getLocation().distanceSquared(home) > 1) {
-            rabbit.teleport(home); // стоит на месте спавна
+        // админ ведёт царя на поводке (см. ZayceKrolListener#onLeash/onUnleash) — пока
+        // ведёт, не дёргаем его обратно; новое место станет домом после отвязывания
+        if (!rabbit.isLeashed()) {
+            Location home = ZayceKrol.homeOf(rabbit);
+            if (rabbit.getLocation().distanceSquared(home) > 1) {
+                rabbit.teleport(home); // стоит на месте, где его последний раз оставил админ
+            }
         }
         rabbit.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, 220, 1, true, false, false)); // ×2 прыг
         // приветствие императора
