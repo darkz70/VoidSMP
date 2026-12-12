@@ -214,15 +214,19 @@ public final class VoidQuirksPlugin extends JavaPlugin {
     }
 
     /**
-     * Ставит в каждый загруженный мир датапак со скалковым биомом (voidquirks:sculk_island),
-     * если его там ещё нет. Биомы — это worldgen-реестр: он грузится ТОЛЬКО при старте
-     * сервера, поэтому /reload тут не поможет — после первой установки нужен РЕСТАРТ.
+     * Ставит в каждый загруженный мир датапак с нашими кастомными биомами
+     * (voidquirks:sculk_island, voidquirks:sculk_citadel, voidquirks:zaykrol_grove —
+     * Зароликобиом), если их там ещё нет. Биомы — это worldgen-реестр: он грузится
+     * ТОЛЬКО при старте сервера, поэтому /reload тут не поможет — после первой
+     * установки (или после добавления нового биома в более новой версии плагина)
+     * нужен ПОЛНЫЙ РЕСТАРТ.
      */
     private void installSculkDatapack() {
         String[] files = {
             "sculk_datapack/pack.mcmeta",
             "sculk_datapack/data/voidquirks/worldgen/biome/sculk_island.json",
-            "sculk_datapack/data/voidquirks/worldgen/biome/sculk_citadel.json"
+            "sculk_datapack/data/voidquirks/worldgen/biome/sculk_citadel.json",
+            "sculk_datapack/data/voidquirks/worldgen/biome/zaykrol_grove.json"
         };
         boolean installedNew = false;
         for (org.bukkit.World world : Bukkit.getWorlds()) {

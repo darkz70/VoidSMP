@@ -47,6 +47,7 @@ public final class CraftListener implements Listener {
     public static NamespacedKey tridentKey;
     public static NamespacedKey loupeKey;
     public static NamespacedKey superLoupeKey;
+    public static NamespacedKey zaykrolnetKey;
     public static final java.util.List<NamespacedKey> elementBookKeys = new java.util.ArrayList<>();
 
     /** Выдать/забрать видимость рецепта удобрения у игрока. */
@@ -314,13 +315,27 @@ public final class CraftListener implements Listener {
 
         // Закролнет: золотой слиток + бумага + компас — карманный «интернет» зайцекролов
         // (/zayk), открыт всем игрокам сразу, без причуд и дополнительной разблокировки.
-        NamespacedKey zaykrolnetKey = new NamespacedKey(plugin, "zaykrolnet");
+        zaykrolnetKey = new NamespacedKey(plugin, "zaykrolnet");
         ShapelessRecipe zaykrolnet = new ShapelessRecipe(zaykrolnetKey,
                 me.darkz70.quirks.command.ZaykMenu.makeItem());
         zaykrolnet.addIngredient(1, Material.GOLD_INGOT);
         zaykrolnet.addIngredient(1, Material.PAPER);
         zaykrolnet.addIngredient(1, Material.COMPASS);
         add(zaykrolnetKey, zaykrolnet);
+        // рецепт обещан «открытым всем сразу», но раньше никто не вызывал
+        // discoverRecipe — рецепт существовал, но не появлялся в книге рецептов,
+        // из-за чего выглядело, будто предмета вообще не существует. Открываем
+        // его всем, кто уже онлайн (на случай горячей перезагрузки плагина);
+        // новым игрокам — через onJoin ниже.
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            online.discoverRecipe(zaykrolnetKey);
+        }
+    }
+
+    /** Закролнет открыт в книге рецептов любому зашедшему игроку — без причуд и условий. */
+    @EventHandler
+    public void onJoinDiscoverZaykrolnet(org.bukkit.event.player.PlayerJoinEvent event) {
+        if (zaykrolnetKey != null) event.getPlayer().discoverRecipe(zaykrolnetKey);
     }
 
     /** Открыть игроку рецепты лупы и супер лупы (вызывается после первого крафта лупы). */

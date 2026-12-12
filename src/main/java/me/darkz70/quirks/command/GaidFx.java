@@ -407,15 +407,16 @@ public final class GaidFx implements Listener {
     }
 
 
-    // ---------- отдельная вкладка: скалк острова ----------
+    // ---------- отдельная вкладка: острова и рощи ----------
 
     /**
-     * «Скалк острова» — вынесено из общего меню «Эффекты» в свою вкладку /gaid,
-     * чтобы не мешать со сценическими эффектами (разломы/гроза/демон и т.д.).
+     * «Острова и рощи» (скалк-острова + Зароликобиом) — вынесено из общего меню
+     * «Эффекты» в свою вкладку /gaid, чтобы не мешать со сценическими эффектами
+     * (разломы/гроза/демон и т.д.).
      */
     public void openIslands(Player player) {
         Inventory inv = Bukkit.createInventory(new IslandsHolder(), 27,
-                Msg.color("&2Скалк острова (на месте админа)"));
+                Msg.color("&2Острова и рощи (на месте админа)"));
         fx(inv, 11, Material.SCULK, "&2&lОстров: &aМаленький",
                 "&7Радиус ~16, растёт из-под земли за пару секунд,",
                 "&73 дерева (скалк- или костяные). Скалк-трава прорастает визер-розами.");
@@ -428,6 +429,11 @@ public final class GaidFx implements Listener {
         fx(inv, 14, Material.ECHO_SHARD, "&3&lСкалк-цитадель",
                 "&7Радиус ~45, трава темнее обычного скалк-острова,",
                 "&7свой биом (ещё более мрачные туман/вода/небо).");
+        fx(inv, 15, Material.CHERRY_SAPLING, "&d&lЗароликобиом",
+                "&7Радиус ~26, розовая роща из настоящих вишнёвых",
+                "&7деревьев, свой биом (Cherry Grove-тона тумана/воды/неба).",
+                "&aВ отличие от ванильной Вишнёвой рощи — тут СПАВНЯТСЯ",
+                "&aкролики (и сразу же заселяется колония Зайцекролов).");
         inv.setItem(22, btn(Material.ARROW, "&7&lНазад"));
         player.openInventory(inv);
     }
@@ -451,6 +457,7 @@ public final class GaidFx implements Listener {
             case 12 -> sculkIslandMedium(player);
             case 13 -> sculkIslandLarge(player);
             case 14 -> sculkCitadel(player);
+            case 15 -> zaykrolGrove(player);
             default -> { return; }
         }
         // остров растёт — меню остаётся открытым (переоткрываем, чтобы сбросить курсор/слот)
@@ -1718,6 +1725,132 @@ public final class GaidFx implements Listener {
      */
     private org.bukkit.block.Biome sculkBiome() {
         return biomeByKey("voidquirks:sculk_island");
+    }
+
+    /** Наш розовый биом Зароликобиома (voidquirks:zaykrol_grove) — та же логика, что и sculkBiome(). */
+    private org.bukkit.block.Biome zaykrolBiome() {
+        return biomeByKey("voidquirks:zaykrol_grove");
+    }
+
+    /**
+     * Зароликобиом: розовая роща из настоящих вишнёвых деревьев вокруг админа —
+     * НЕ плавучий остров (в отличие от скалковых островов), а обычная наземная
+     * терраформация: земля под рощей выравнивается в травяной блок, сверху
+     * иногда розовые лепестки/трава, по кругу растут вишнёвые деревья. В отличие
+     * от ванильной Вишнёвой рощи (у неё спавны мобов отключены специально) — наш
+     * биом спавнит кроликов (см. zaykrol_grove.json), а сразу после постройки
+     * рощи туда же заселяется колония Зайцекролов.
+     */
+    private void zaykrolGrove(Player admin) {
+        Location at = admin.getLocation();
+        World world = at.getWorld();
+        if (world == null) return;
+        int cx = at.getBlockX();
+        int cz = at.getBlockZ();
+        int radius = 26;
+        org.bukkit.block.Biome biome = zaykrolBiome();
+        if (biome == null) {
+            admin.sendMessage(Msg.color("&eЗароликобиом ещё не активен (нужен рестарт сервера после установки"
+                    + " датапака) — туман/вода/небо будут обычными, но роща и кролики всё равно появятся."));
+        } else {
+            admin.sendMessage(Msg.color("&aЗароликобиом активен — роща в мире &f" + world.getName()
+                    + "&a красится в voidquirks:zaykrol_grove (туман/вода/небо) и спавнит кроликов."));
+        }
+
+        List<int[]> columns = new ArrayList<>();
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                double noise = ThreadLocalRandom.current().nextDouble(-1.2, 1.2);
+                double d = Math.sqrt(dx * dx + dz * dz) + noise * 0.4;
+                if (d > radius) continue;
+                columns.add(new int[]{dx, dz});
+            }
+        }
+        columns.sort((a, b) -> Integer.compare(a[0] * a[0] + a[1] * a[1], b[0] * b[0] + b[1] * b[1]));
+
+        world.playSound(at, Sound.ENTITY_PLAYER_LEVELUP, SoundCategory.BLOCKS, 1.2f, 1.6f);
+
+        int batch = Math.max(1, columns.size() / 40);
+        for (int i = 0; i < columns.size(); i += batch) {
+            int from = i;
+            int to = Math.min(columns.size(), i + batch);
+            int ticks = 5 + i / batch;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                for (int k = from; k < to; k++) {
+                    int[] col = columns.get(k);
+                    buildGroveColumn(world, cx + col[0], cz + col[1], biome);
+                }
+                int[] edge = columns.get(to - 1);
+                int ty = world.getHighestBlockYAt(cx + edge[0], cz + edge[1]);
+                world.spawnParticle(Particle.HAPPY_VILLAGER,
+                        cx + edge[0] + 0.5, ty + 1.3, cz + edge[1] + 0.5, 4, 0.3, 0.3, 0.3, 0.01);
+            }, ticks);
+        }
+
+        int trees = 9;
+        int finishTicks = 5 + columns.size() / batch + 10;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            for (int t = 0; t < trees; t++) {
+                double a = ThreadLocalRandom.current().nextDouble(0, Math.PI * 2);
+                double d = ThreadLocalRandom.current().nextDouble(0, radius * 0.7);
+                int tx = cx + (int) Math.round(Math.cos(a) * d);
+                int tz = cz + (int) Math.round(Math.sin(a) * d);
+                int ty = world.getHighestBlockYAt(tx, tz);
+                cherryTree(world, tx, ty, tz);
+            }
+            world.spawnParticle(Particle.HAPPY_VILLAGER, at.clone().add(0, 1, 0),
+                    60, radius * 0.5, 2, radius * 0.5, 0.02);
+            world.playSound(at, Sound.ENTITY_RABBIT_JUMP, SoundCategory.BLOCKS, 1.5f, 1.0f);
+            // заселяем рощу колонией Зайцекролов — ровно как и планировалось для этого биома
+            plugin.zayceTask().spawnColony(at.clone().add(0, 1, 0));
+            admin.sendMessage(Msg.color("&d✿ &7Роща разрослась, в неё заселена колония Зайцекролов."));
+        }, finishTicks);
+    }
+
+    /** Одна колонка Зароликобиома: земля -> травяной блок, иногда лепестки/трава сверху, красим биом. */
+    private void buildGroveColumn(World world, int x, int z, org.bukkit.block.Biome biome) {
+        // getHighestBlockYAt возвращает Y САМОГО верхнего сплошного блока земли
+        int groundY = world.getHighestBlockYAt(x, z);
+        Block ground = world.getBlockAt(x, groundY, z);
+        if (canBuildOn(ground) && ground.getType() != Material.WATER && !ground.getType().isAir()) {
+            ground.setType(Material.GRASS_BLOCK);
+        }
+        Block above = world.getBlockAt(x, groundY + 1, z);
+        if (canBuildOn(above) && !above.getType().isAir()) {
+            above.setType(Material.AIR);
+        }
+        if (above.getType().isAir() && ThreadLocalRandom.current().nextInt(5) == 0) {
+            above.setType(ThreadLocalRandom.current().nextBoolean() ? Material.PINK_PETALS : Material.SHORT_GRASS);
+        }
+        if (biome != null) {
+            for (int y = groundY - 2; y <= groundY + 4; y++) {
+                world.setBiome(x, y, z, biome);
+            }
+        }
+    }
+
+    /** Настоящее вишнёвое дерево: ствол CHERRY_LOG + крона CHERRY_LEAVES, крона пошире и пониже дуба. */
+    private void cherryTree(World world, int x, int groundY, int z) {
+        int trunkHeight = 4 + ThreadLocalRandom.current().nextInt(3);
+        for (int i = 1; i <= trunkHeight; i++) {
+            Block b = world.getBlockAt(x, groundY + i, z);
+            if (canBuildOn(b)) b.setType(Material.CHERRY_LOG);
+        }
+        int topY = groundY + trunkHeight;
+        for (int dy = -1; dy <= 1; dy++) {
+            int ringRadius = dy == 0 ? 2 : 1;
+            for (int dx = -ringRadius; dx <= ringRadius; dx++) {
+                for (int dz = -ringRadius; dz <= ringRadius; dz++) {
+                    if (dx == 0 && dz == 0 && dy <= 0) continue; // не трогаем ствол
+                    double dist = Math.sqrt(dx * dx + dz * dz);
+                    if (dist > ringRadius + 0.4) continue;
+                    Block b = world.getBlockAt(x + dx, topY + dy, z + dz);
+                    if (b.getType().isAir()) b.setType(Material.CHERRY_LEAVES);
+                }
+            }
+        }
+        world.spawnParticle(Particle.HAPPY_VILLAGER, new Location(world, x + 0.5, topY + 1, z + 0.5),
+                10, 1, 1, 1, 0.02);
     }
 
     /** Биом более тёмной «Скалк-цитадели» (voidquirks:sculk_citadel) — та же логика, что и sculkBiome(). */
