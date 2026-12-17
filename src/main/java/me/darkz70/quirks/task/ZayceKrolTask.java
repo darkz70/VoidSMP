@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import me.darkz70.quirks.Keys;
 import me.darkz70.quirks.Quirk;
 import me.darkz70.quirks.VoidQuirksPlugin;
 import me.darkz70.quirks.mob.ZayceKrol;
@@ -20,6 +21,7 @@ import org.bukkit.entity.Monster;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Rabbit;
 import org.bukkit.entity.Wolf;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -55,6 +57,12 @@ public final class ZayceKrolTask extends BukkitRunnable {
     // включая вновь заспавненных бойцов. Приоритет ниже персональной мести (eliteAggro/guardAggro).
     private final Set<UUID> revolutionerTargets = new HashSet<>(); // революционеры атакуют этих игроков
     private final Set<UUID> loyalistTargets = new HashSet<>();     // охрана+элита атакуют этих игроков
+    // «Ярость»: удар по ЛЮБОМУ зайцекролу — он и все соседи в радиусе 40 блоков на 40 сек
+    // превращаются в «убийцу» (красные глаза) и гонятся за обидчиком, см. onZayceHit().
+    private static final double ANGRY_RADIUS = 40;
+    private static final long ANGRY_DURATION_MS = 40_000L;
+    private final Map<UUID, UUID> angryTarget = new HashMap<>(); // разъярённый зайцекрол -> обидчик
+    private final Map<UUID, Long> angryUntil = new HashMap<>();  // разъярённый зайцекрол -> когда отпустит
     private long lastHourTick = System.currentTimeMillis();
 
     public ZayceKrolTask(VoidQuirksPlugin plugin) {
@@ -122,6 +130,73 @@ public final class ZayceKrolTask extends BukkitRunnable {
         return eliteAggro.containsKey(rabbit.getUniqueId()) || guardAggro.containsKey(rabbit.getUniqueId());
     }
 
+    /**
+     * Удар по ЛЮБОМУ зайцекролу: он сам и все зайцекролы в радиусе {@link #ANGRY_RADIUS}
+     * блоков на {@link #ANGRY_DURATION_MS} превращаются в «убийцу» (красные глаза,
+     * {@code THE_KILLER_BUNNY}, имя остаётся прежним) и гонятся за обидчиком — пока
+     * не истечёт время, они дерутся вместо обычных дел (см. {@link #handleAngry}).
+     */
+    public void onZayceHit(Rabbit victim, Player attacker) {
+        if (plugin.quirks().levelOf(attacker, Quirk.BEDROCK) > 0) return; // «не действует на Бедрока»
+        long until = System.currentTimeMillis() + ANGRY_DURATION_MS;
+        makeAngry(victim, attacker.getUniqueId(), until);
+        for (Entity entity : victim.getNearbyEntities(ANGRY_RADIUS, ANGRY_RADIUS, ANGRY_RADIUS)) {
+            if (entity instanceof Rabbit other && ZayceKrol.isZayce(other)) {
+                makeAngry(other, attacker.getUniqueId(), until);
+            }
+        }
+    }
+
+    private void makeAngry(Rabbit rabbit, UUID attackerId, long until) {
+        var pdc = rabbit.getPersistentDataContainer();
+        if (!pdc.has(Keys.zkOrigType, PersistentDataType.STRING)) {
+            pdc.set(Keys.zkOrigType, PersistentDataType.STRING, rabbit.getRabbitType().name());
+        }
+        rabbit.setRabbitType(Rabbit.Type.THE_KILLER_BUNNY);
+        if (!rabbit.hasAI()) rabbit.setAI(true); // например «Учёный» — ему обычно ИИ выключен
+        angryTarget.put(rabbit.getUniqueId(), attackerId);
+        angryUntil.put(rabbit.getUniqueId(), until);
+    }
+
+    /** true — зайцекрол сейчас в «ярости» и в этот тик уже отработал (погоня/атака); обычное поведение пропускаем. */
+    private boolean handleAngry(Rabbit rabbit, Role role) {
+        UUID id = rabbit.getUniqueId();
+        Long until = angryUntil.get(id);
+        if (until == null) return false;
+        if (System.currentTimeMillis() >= until) {
+            revertAngry(rabbit, role);
+            return false;
+        }
+        if (rabbit.isLeashed()) return true; // админ ведёт на поводке — в бой не лезем, но ярость ещё не истекла
+        UUID attackerId = angryTarget.get(id);
+        Player attacker = attackerId != null ? Bukkit.getPlayer(attackerId) : null;
+        if (attacker == null || !attacker.isOnline() || attacker.getWorld() != rabbit.getWorld()
+                || plugin.quirks().levelOf(attacker, Quirk.BEDROCK) > 0) {
+            revertAngry(rabbit, role);
+            return false;
+        }
+        if (walkTo(rabbit, attacker.getLocation())) {
+            attacker.damage(4.0, rabbit);
+        }
+        return true;
+    }
+
+    /** Истекла «ярость»: возвращаем исходный окрас и (для Учёного) снова глушим ИИ. */
+    private void revertAngry(Rabbit rabbit, Role role) {
+        UUID id = rabbit.getUniqueId();
+        angryTarget.remove(id);
+        angryUntil.remove(id);
+        var pdc = rabbit.getPersistentDataContainer();
+        String orig = pdc.get(Keys.zkOrigType, PersistentDataType.STRING);
+        if (orig != null) {
+            try {
+                rabbit.setRabbitType(Rabbit.Type.valueOf(orig));
+            } catch (IllegalArgumentException ignored) { }
+            pdc.remove(Keys.zkOrigType);
+        }
+        if (role == Role.SCIENTIST) rabbit.setAI(false);
+    }
+
     @Override
     public void run() {
         for (World world : Bukkit.getWorlds()) {
@@ -158,6 +233,7 @@ public final class ZayceKrolTask extends BukkitRunnable {
 
     private void behave(Rabbit rabbit, Role role) {
         selfDefense(rabbit); // #9: минимум — урон хищникам в радиусе 2 блоков, для всех ролей
+        if (handleAngry(rabbit, role)) return; // в «ярости» — гонится за обидчиком вместо обычных дел
         switch (role) {
             case FARMER -> farmer(rabbit);
             case GUARD -> guard(rabbit, 4.0);

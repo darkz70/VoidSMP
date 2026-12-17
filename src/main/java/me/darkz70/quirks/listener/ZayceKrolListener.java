@@ -38,6 +38,21 @@ public final class ZayceKrolListener implements Listener {
     }
 
     /**
+     * Удар по ЛЮБОМУ зайцекролу (любой роли, в т.ч. Царю — вместе с {@link #onTsarHit}
+     * выше): он сам и все зайцекролы в радиусе 40 блоков на 40 секунд превращаются в
+     * «убийцу» (красные глаза, {@code Rabbit.Type.THE_KILLER_BUNNY}, имя не меняется)
+     * и гонятся за обидчиком — раньше зайцекролы вообще никак не отвечали на удары.
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onAnyHit(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Rabbit rabbit)) return;
+        if (!ZayceKrol.isZayce(rabbit)) return;
+        if (event.getDamager() instanceof Player player) {
+            plugin.zayceTask().onZayceHit(rabbit, player);
+        }
+    }
+
+    /**
      * Начало перестановки: Царь и Учёный обычно либо телепортируются домой (Царь),
      * либо вообще без ИИ (Учёный) — поводок не сможет их тащить. Пока ведём на
      * поводке, временно включаем ИИ и отключаем принудительный возврат домой (см.

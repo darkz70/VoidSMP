@@ -114,6 +114,7 @@ public final class VoidQuirksPlugin extends JavaPlugin {
         // зашито как 60 навсегда, см. ZayceKrol.residentBaseGen), подтягиваем из config.yml
         me.darkz70.quirks.mob.ZayceKrol.setBaseGen(getConfig().getInt("zaycekrol.base-gen", 60));
         zayceTask = new me.darkz70.quirks.task.ZayceKrolTask(this);
+        tabHide = new me.darkz70.quirks.mechanic.TabHideManager(this); // /quirk tab hide|show — регистрируется сам
         Bukkit.getPluginManager().registerEvents(new me.darkz70.quirks.listener.ZayceKrolListener(this), this);
         politics = new me.darkz70.quirks.mechanic.PoliticsStore(this);
         gaipolitics = new me.darkz70.quirks.command.PoliticsMenu(this);
@@ -296,6 +297,11 @@ public final class VoidQuirksPlugin extends JavaPlugin {
     private me.darkz70.quirks.command.MageMenu mageMenu;
     private me.darkz70.quirks.task.SkyEffectsTask skyEffects;
     private SleepLockListener sleepLock;
+    private me.darkz70.quirks.mechanic.TabHideManager tabHide;
+
+    public me.darkz70.quirks.mechanic.TabHideManager tabHide() {
+        return tabHide;
+    }
 
     public me.darkz70.quirks.command.MageMenu mageMenu() {
         return mageMenu;

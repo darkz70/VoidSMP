@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
 /** /quirk — управление причудами. Причуд можно несколько на одного игрока. */
 public final class QuirkCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBS = List.of("set", "remove", "remove_admin", "remove_tmp", "info", "list", "reload", "notify", "item", "pack", "lab", "arena", "zayce", "dome", "block");
+    private static final List<String> SUBS = List.of("set", "remove", "remove_admin", "remove_tmp", "info", "list", "reload", "notify", "item", "pack", "lab", "arena", "zayce", "dome", "block", "tab");
     private static final List<String> QUIRKS = List.of(
             "инженер", "кот", "бедрок", "топор", "скалк", "фермер", "земноводный", "паук",
             "engineer", "cat", "bedrock", "axe", "sculk", "farmer", "amphibian", "spider",
@@ -75,6 +75,7 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             case "zayce" -> handleZayce(sender, args);
             case "dome" -> handleDome(sender, args);
             case "block" -> handleBlock(sender, args);
+            case "tab" -> handleTab(sender, args);
             case "acceptsculk" -> {
                 if (sender instanceof Player p) {
                     plugin.sculkLeader().acceptInvite(p);
@@ -88,6 +89,31 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             default -> Msg.send(sender, "usage");
         }
         return true;
+    }
+
+    /** /quirk tab hide|show <игрок> — скрыть/вернуть игрока в табе (и в мире) у ВСЕХ, пока не отменят. */
+    private void handleTab(CommandSender sender, String[] args) {
+        if (!admin(sender)) return;
+        if (args.length < 3) {
+            sender.sendMessage(Msg.color("&eИспользование: /quirk tab <hide|show> <игрок>"));
+            return;
+        }
+        String sub = args[1].toLowerCase(Locale.ROOT);
+        Player target = Bukkit.getPlayerExact(args[2]);
+        if (target == null) {
+            sender.sendMessage(Msg.color("&cИгрок не в сети."));
+            return;
+        }
+        if (sub.equals("hide")) {
+            plugin.tabHide().hide(target);
+            sender.sendMessage(Msg.color("&aИгрок &f" + target.getName()
+                    + " &aскрыт из таба у всех (пока не вернёшь: /quirk tab show " + target.getName() + ")."));
+        } else if (sub.equals("show")) {
+            plugin.tabHide().show(target);
+            sender.sendMessage(Msg.color("&aИгрок &f" + target.getName() + " &aвозвращён в таб."));
+        } else {
+            sender.sendMessage(Msg.color("&cИспользование: /quirk tab <hide|show> <игрок>"));
+        }
     }
 
     /** /quirk zayce — админ-спавн зайцекролов (только командой) и их очистка. */
@@ -653,6 +679,12 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             if ("back".startsWith(args[1].toLowerCase(Locale.ROOT))) out.add("back");
         } else if (args.length == 3 && args[0].equalsIgnoreCase("arena")
                 && (args[1].equalsIgnoreCase("tp") || args[1].equalsIgnoreCase("back"))) {
+            addPlayers(out, args[2]);
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("tab")) {
+            if ("hide".startsWith(args[1].toLowerCase(Locale.ROOT))) out.add("hide");
+            if ("show".startsWith(args[1].toLowerCase(Locale.ROOT))) out.add("show");
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("tab")
+                && (args[1].equalsIgnoreCase("hide") || args[1].equalsIgnoreCase("show"))) {
             addPlayers(out, args[2]);
         } else if (args.length == 2 && args[0].equalsIgnoreCase("pack")) {
             if ("retry".startsWith(args[1].toLowerCase(Locale.ROOT))) out.add("retry");
