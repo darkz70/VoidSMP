@@ -523,9 +523,10 @@ public final class ZayceKrolTask extends BukkitRunnable {
             }
         }
 
-        // волки, лисы и коты — врождённая вражда
+        // волки, лисы и коты — врождённая вражда (ручных питомцев игроков не трогаем,
+        // как и ручных волков ниже — иначе охрана задирала бы даже Кота с причудой «Кот»)
         for (Entity entity : rabbit.getNearbyEntities(10, 5, 10)) {
-            if (entity instanceof org.bukkit.entity.Cat cat) {
+            if (entity instanceof org.bukkit.entity.Cat cat && !cat.isTamed()) {
                 walkTo(rabbit, cat.getLocation());
                 if (rabbit.getLocation().distanceSquared(cat.getLocation()) < 2.5) {
                     cat.damage(damage, rabbit);

@@ -9,6 +9,7 @@ import org.bukkit.entity.Rabbit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityUnleashEvent;
 import org.bukkit.event.entity.PlayerLeashEntityEvent;
 import org.bukkit.event.player.PlayerUnleashEntityEvent;
@@ -50,6 +51,23 @@ public final class ZayceKrolListener implements Listener {
         if (event.getDamager() instanceof Player player) {
             plugin.zayceTask().onZayceHit(rabbit, player);
         }
+    }
+
+    /**
+     * Зайцекролы любят держаться кучкой у своих (см. {@code ZayceKrolTask#guard} —
+     * «держится рядом со своими») и со временем сбиваются в плотную толпу вокруг
+     * Царя. Ванильный лимит «entity cramming» тогда начинает бить ВСЕХ, кто стоит
+     * на одном блоке, каждый тик — и более слабые роли (Охранник — 12 ХП против
+     * 32 у Царя) гибнут за пару секунд без единой ошибки в консоли: именно это
+     * Лёша описал как «охранники просто так пропадают». Зайцекролов от давки
+     * освобождаем полностью — они не монстры и не должны от неё умирать.
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onCramming(EntityDamageEvent event) {
+        if (event.getCause() != EntityDamageEvent.DamageCause.CRAMMING) return;
+        if (!(event.getEntity() instanceof Rabbit rabbit)) return;
+        if (!ZayceKrol.isZayce(rabbit)) return;
+        event.setCancelled(true);
     }
 
     /**
