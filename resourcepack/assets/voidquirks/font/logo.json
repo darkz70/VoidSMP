@@ -1,0 +1,11 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "voidquirks:font/logo.png",
+      "height": 48,
+      "ascent": 38,
+      "chars": ["\uF001"]
+    }
+  ]
+}

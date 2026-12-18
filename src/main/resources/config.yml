@@ -1,0 +1,498 @@
+# ============================================================
+#  VoidQuirks — причуды расколотых душ (VoidSMP) — v0.6.0
+#  Все сообщения поддерживают &-цвета и %prefix%.
+#  "Единицы голода" (drumsticks) считаются в ИКОНКАХ:
+#  1 иконка = 2 очка food level. 3.5 иконки = 7 очков.
+# ============================================================
+
+prefix: "&8[&5Причуды&8]&r "
+
+# Авто-раздача ресурспака игрокам при входе (вместо ручной настройки
+# resource-pack=/resource-pack-sha1= в server.properties, которая легко
+# протухает — клиент Minecraft решает качать пак заново или использовать
+# старый закэшированный ИМЕННО по sha1-хэшу, а ссылка ci-build не меняется
+# между версиями). Плагин сам качает текущий пак при каждом старте сервера,
+# сам считает свежий хэш и шлёт его каждому игроку — рассинхрона быть не может.
+# Используется Player#addResourcePack — он ДОБАВЛЯЕТ наш пак отдельным слотом,
+# а не заменяет основной ресурспак сервера/игрока (тот, что настроен через
+# resource-pack= в server.properties, или личный пак игрока, продолжит работать).
+resourcepack:
+  enabled: true
+  url: "https://github.com/darkz70/VoidSMP/releases/download/ci-build/VoidQuirks-Pack.zip"
+  force: false   # true = отключать игрока, если он отказался/не смог скачать пак
+  prompt: "&bУстанови ресурспак VoidQuirks — иначе причуды будут выглядеть как обычные ванильные блоки!"
+
+scan:
+  # антиспам для всех проверок через шифт
+  cooldown-ms: 2000
+  engineer:
+    radius-1: 5      # зона ~11x11
+    radius-2: 10     # зона ~21x21
+    radius-3: 15     # зона ~31x31
+    tnt-radius: 25   # зона ~51x51 для ТНТ (3 уровень)
+  cat:
+    phantom-fear-radius: 24     # фантомы боятся Кота (1+ ур.)
+    water-radius: 5  # зона ~10x10 для воды (3 уровень)
+
+materials:
+  # Инженер: что считаем "редстоуном"
+  engineer-base: [REDSTONE_WIRE, REDSTONE_BLOCK, PISTON, STICKY_PISTON]
+  engineer-extra: [TRIPWIRE]        # "нитки" = натянутая нить (со 2 уровня)
+  engineer-include-signs: true      # таблички (со 2 уровня)
+  engineer-tnt-blocks: [TNT]        # 3 уровень
+  # Мясо (дебаффы Инженера 2-3 ур., Топора 2-3 ур., Паука)
+  meat: [BEEF, COOKED_BEEF, PORKCHOP, COOKED_PORKCHOP, CHICKEN, COOKED_CHICKEN, MUTTON, COOKED_MUTTON, RABBIT, COOKED_RABBIT, ROTTEN_FLESH, RABBIT_STEW]
+  # Рыба (бафф Кота)
+  fish: [COD, COOKED_COD, SALMON, COOKED_SALMON, TROPICAL_FISH, PUFFERFISH]
+  # Мечи, которые в инвентаре Топора превращаются в палку
+  axe-low-swords-1: [WOODEN_SWORD, GOLDEN_SWORD, STONE_SWORD, IRON_SWORD, DIAMOND_SWORD]  # 1 ур.: всё до незеритового
+  axe-low-swords-2: [WOODEN_SWORD, GOLDEN_SWORD, STONE_SWORD, IRON_SWORD]                  # 2 ур.: всё до алмазного
+  # Что может есть Скалк (обычной едой) на каждом уровне (сырая рыба разрешена!)
+  sculk-food-1: [BEEF, PORKCHOP, CHICKEN, MUTTON, RABBIT, ROTTEN_FLESH, COD, SALMON, TROPICAL_FISH, PUFFERFISH]
+  sculk-food-2: [BEEF, PORKCHOP, CHICKEN, MUTTON, RABBIT, ROTTEN_FLESH, COD, SALMON, TROPICAL_FISH, PUFFERFISH]
+  sculk-food-3: [BEEF, PORKCHOP, CHICKEN, MUTTON, RABBIT, ROTTEN_FLESH, COD, SALMON, TROPICAL_FISH, PUFFERFISH]
+  # Сырая еда, которую Фермер должен пожарить
+  farmer-raw-denied: [BEEF, PORKCHOP, CHICKEN, MUTTON, RABBIT, COD, SALMON, POTATO, KELP]
+
+# Скалк: необычная «еда» через правый клик (кости, порох, слизь).
+# food — очки голода (2 = 1 иконка), saturation — очки насыщения.
+sculk-custom-food:
+  2:
+    BONE: { food: 2, saturation: 1 }
+  3:
+    BONE: { food: 2, saturation: 1 }
+    GUNPOWDER: { food: 2, saturation: 0 }
+    SLIME_BALL: { food: 3, saturation: 1 }
+
+sculk:
+  flicker-minutes: 20   # раз в столько минут ненадолго вспыхивают частицы скалка (2-3 ур.)
+
+bedrock:
+  # голод в иконках (3 = 6 очков, 3.5 = 7, 4 = 8)
+  hunger-threshold-drumsticks:
+    1: 3.0
+    2: 3.5
+    3: 4.0
+  steak-amount:
+    1: 4
+    2: 5
+    3: 16
+  steak-cooldown-minutes: 30
+  # взрыв по мобам (2 уровень)
+  aoe-damage: 8.0
+  aoe-radius: 10.0
+  aoe-cooldown-minutes: 10
+  # «последний оплот»: удар до 1 HP -> неуязвимость (со 2 уровня)
+  laststand-hp: 1.0
+  laststand-seconds: 5
+  laststand-cooldown-minutes: 60
+  max-air: 150          # кислорода в 2 раза меньше (ваниль: 300)
+  # зелёные частицы, когда рядом игрок со Скалком
+  green-radius: 3.0
+  green-count: 50
+
+cat:
+  water-damage-1: 3.0   # полтора сердца
+  water-damage-2: 1.0   # пол сердца
+  levitation-seconds: 2
+  creeper-fear-radius: 7   # криперы боятся кота в этом радиусе (с 1 уровня)
+  fish-saturation-seconds-1: 5
+  fish-saturation-seconds-2: 10
+  arrow-dodge-chance: 25   # % — кошачье уклонение от стрел, с 2 уровня
+
+engineer:
+  hunger-effect-seconds: 10   # эффект голода за попытку съесть мясо (эльфийский желудок, 2-3 ур.)
+  web-speed-multiplier: 2.5   # Инженер в паутине быстрее остальных (4.0 = обычная)
+
+axe:
+  # регенерация II за убийство топором — только 1 уровень
+  regen-chance: 5        # %
+  regen-duration-seconds: 10
+  rage-cooldown-minutes: 30   # режим ярости (2-3 ур.): Shift, затем Ctrl
+  head-chance: 2         # % — головы мобов с 3 уровня
+  head-include-players: true
+  teleport:              # разрыв пространства (3 ур.): Shift + ПКМ топором
+    max-distance: 20.0
+    cooldown-seconds: 2
+    hunger-cost-drumsticks: 4
+
+spider:
+  max-health-1: 18.0     # сердец на 1 уровне меньше
+  webs-needed: 9         # минимум паутины для выстрела
+  web-speed-multiplier: 7.0   # скорость в паутине (4.0 = обычная ходьба)
+  web-shot-cooldown-minutes:
+    2: 10
+    3: 5
+
+amphibian:
+  drowned-aggro-radius-1: 5.0   # утопленники атакуют 1 уровня только вблизи
+  sun-damage: 2.0               # 1 сердце каждые 2 сек под солнцем (1-2 ур.)
+  nether-damage: 2.0            # 1 сердце каждые 2 сек в аду (2-3 ур.)
+
+scientist:
+  nether-damage: 1.0      # пол-сердца раз в 10 сек в аду
+  snowball-damage: 4.0    # урон снежка-замены стрелы (≈ 2 стрелы)
+
+farmer:
+  growth-radius: 10      # в радиусе посевы растут быстрее (~x4)
+  growth-chance-percent: 1  # шанс +1 стадия у посева каждые 2 сек
+  weakness-hp: 5.0       # ниже этого HP — слабость I (2-3 ур.)
+  wolf-radius: 10.0      # дикие волки нападают (3 ур.)
+  boots-growth-radius: 30          # сапоги фермера: радиус ускоренного роста (x10)
+  boots-growth-chance-percent: 10  # сапоги фермера: шанс +1 стадия у посева каждые 2 сек (x10 от базового)
+
+tasks:
+  effects-interval-ticks: 40   # переприменение эффектов / ремонт инвентаря / чистка мечей
+  autosave-minutes: 5
+
+# Мир-преисподняя с лабиринтом душ (/quirk lab create | /quirk lab tp)
+labyrinth:
+  world: void_labyrinth       # имя мира. Если папка мира уже есть (ваш мир со своими структурами) —
+                              # подхватывается КАК ЕСТЬ, генератор/окружение не меняются
+  prebuilt: false             # true = мир уже готов (строить лабиринт НЕ надо),
+                              # плагин сразу считает его доступным для lab tp/back
+  # entrance:                 # точка входа для готового мира (по умолчанию — центр начальной ячейки)
+  #   x: 0.5
+  #   y: 65
+  #   z: 0.5
+  floor-y: 60                 # высота пола лабиринта
+  cells: 57                   # размер лабиринта в ячейках (57 -> ~286x286 блоков)
+  cell-size: 5                # ширина ячейки: 4 блока коридор + 1 стена
+  wall-height: 10             # высота стен
+  max-cages: 16               # сколько клеток с душами (в тупиках)
+  soul-name: "&bЗаточённая душа"
+  wall-block: OBSIDIAN
+  accent-block: CRYING_OBSIDIAN
+  accent-chance: 12           # % плачущего обсидиана в стенах
+  floor-block: OBSIDIAN
+  ceiling-block: OBSIDIAN     # потолок над всем лабиринтом (на высоте стен)
+
+# Арена: ОТДЕЛЬНЫЙ от лабиринта обычный мир (ванильный рельеф/небо, НЕ void),
+# жёстко ограниченный WorldBorder 256×256 по центру (0;0) — за границей ничего
+# не генерируется, фактически пустота. Команды: /quirk arena create|tp|back.
+arena:
+  world: void_arena
+  border-size: 256
+
+zaycekrol:
+  # Зайцекролы — ОТДЕЛЬНЫЙ моб: ванильных кроликов не трогаем, колонии спавнятся сами
+  farmer-home-radius: 30      # фермер не уходит от дома дальше
+  farmer-cooldown-minutes: 5
+  resident-home-radius: 15    # житель не дальше от дома; ночью всегда домой
+  guard-radius: 14
+  guard-scan: 6
+  tsar-call-radius: 30        # радиус приветствия императора
+  deputy-party: "Без партии"  # имя партии в имени депутата (/quirk zayce party <назв>)
+  cap-residents: 30
+  cap-guards: 10
+  cap-elite: 6
+  # #10: «рабочий» (лесоруб) и «шахтёр» (добытчик камня/руды) — по заявке Лёши.
+  worker-home-radius: 30
+  worker-cooldown-minutes: 5
+  miner-home-radius: 20
+  miner-cooldown-minutes: 5
+  miner-depth: 12              # на сколько блоков ниже дома шахтёр готов копать
+
+messages:
+  no-permission: "%prefix%&cНедостаточно прав."
+  usage: "%prefix%&f/quirk set <игрок> <причуда> [уровень] &8| &f/quirk remove <игрок> &8| &f/quirk info [игрок] &8| &f/quirk list &8| &f/quirk reload"
+  target-offline: "%prefix%&cИгрок не найден или не в сети."
+  invalid-quirk: "%prefix%&cНеизвестная причуда. Доступны: инженер, кот, бедрок, топор, скалк, фермер, земноводный, паук."
+  invalid-level: "%prefix%&cУровень должен быть от 1 до 3."
+  set-ok: "%prefix%&aИгроку &f%player% &aназначена причуда &d%quirk% &a(ур. &d%level%&a)."
+  removed: "%prefix%&aПричуда игрока &f%player% &aснята."
+  reload-ok: "%prefix%&aКонфиг перезагружен."
+  you-got-quirk: "%prefix%&dРасколотая душа отозвалась… в ней что-то дрогнуло."
+  you-lost-quirk: "%prefix%&7Твоя причуда угасла…"
+  info-header: "&8&m--------&r &5Причуды %player% &8&m--------"
+  info-line: "&fПричуда: &d%quirk% &7| &fУровень: &d%level%"
+  info-notify: "&fОповещения: &d%state%"
+  info-none: "%prefix%&7У игрока нет причуды."
+  list-header: "&8&m-----&r &5Причуды игроков &8&m-----"
+  list-line: "&f%player% &8— &d%quirks%"
+  list-empty: "%prefix%&7Причуд ни у кого нет."
+  notify-on: "%prefix%&7Оповещения причуд &aвключены&7."
+  notify-off: "%prefix%&7Оповещения причуд &cвыключены&7. Включить обратно: /quirk notify"
+  engineer-meat-denied: "&cЭльфийский желудок не может это переварить!"
+  axe-sword-craft-denied: "&cТвои руки отталкивают мечи. Крафт невозможен."
+  axe-sword-to-stick: "&eМеч в твоём инвентаре рассыпался в палку…"
+  axe-no-meat: "&2Тебя мутит… твоё тело принимает только мясо."
+  axe-hint-2: "&eShift+ЛКМ &fтопором — ярость"
+  axe-hint-3: "&eShift+ПКМ &f— разрыв пространства &8| &eShift+ЛКМ &f— ярость"
+  axe-rage-on: "&4Ярость переполняет тебя!"
+  axe-rage-cooldown: "&cЯрость остывает: &f%time%&c."
+  axe-teleport-cooldown: "&cРывок ещё остывает: &f%time% с."
+  axe-teleport-fail: "&cНекуда телепортироваться."
+  bedrock-steaks: "%prefix%&7Расколотая душа отзывается: &f+%amount% стейка(-ов)!"
+  bedrock-aoe: "%prefix%&8Ударная волна души ранила монстров поблизости!"
+  bedrock-immortal: "%prefix%&8Душа вспыхивает ядром — ты неуязвим!"
+  sculk-denied: "&2Плоть отторгает это…"
+  shard-given: "%prefix%&aОсколок души &d%quirk% &aур. &d%level% &aвыдан игроку &f%player%&a."
+  shard-used: "%prefix%&dОсколок души вливается в тебя… душа отозвалась."
+  shard-weaker: "%prefix%&7Твоя душа уже носит эту причуду (или сильнее). Осколок сохранён."
+  soul-freed: "&d✦ &b%player% &dосвободил душу из клетки лабиринта! Она оставила осколок…"
+  pack-link: "%prefix%&aРесурспак раздаётся игрокам АВТОМАТИЧЕСКИ при входе — ничего прописывать в server.properties не нужно.\n%prefix%&7Прямая ссылка (на всякий случай): &f%link%\n%prefix%&7Если текстуры всё равно старые — зайди заново (полный перезаход, не /reload)."
+  lab-building: "%prefix%&5Начинаю строить лабиринт душ в мире &f%world%&5… не выключай сервер."
+  lab-created: "%prefix%&6Чистый void-мир '%world%' создан. Загрузи туда свой лабиринт!"
+  lab-exists: "%prefix%&eЛабиринт уже построен. Телепорт: /quirk lab tp"
+  lab-no-world: "%prefix%&cЛабиринт ещё не создан. Сначала /quirk lab create"
+  zayce-spawned: "%prefix%&6Зайцекрол (%role%) призван."
+  zayce-colony: "%prefix%&6Колония зайцекролов разбита прямо здесь."
+  zayce-purged: "%prefix%&6Зайцекролов отправлено в морку: &f%count%"
+  info-self-only: "%prefix%&cПро чужие причуды спрашивай у них самих. Ты можешь только про себя: /quirk info"
+  toggle-sleep: "%prefix%&7Причуда &f%quirk% &7уложена спать."
+  toggle-awake: "%prefix%&aПричуда &f%quirk% &aпробудилась."
+  sit-on: "%prefix%&aТы сел. Встать — Shift."
+  lie-on: "%prefix%&aТы прилёг. Встать — Shift."
+  stand: "%prefix%&7Ты встал."
+  leader-offers: "%prefix%&eПредложения: %state%"
+  leader-offers-off: "%prefix%&cСначала включи предложения (кнопка в этом же меню)."
+  leader-offer-sent: "%prefix%&5Приглашение отправлено игроку %player%."
+  leader-invite-accepted: "%prefix%&5Скалк принят: добровольно и навсегда."
+  leader-invite-notify: "%prefix%&5%player% принял Скалка."
+  leader-invite-declined: "%prefix%&7Ты отклонил предложение Скалка."
+  leader-invite-declined-notify: "%prefix%&7%player% отклонил твоё предложение Скалка."
+  leader-punish: "&5−4 сердца на 5 минут: скалечное наказание от главы."
+  leader-punish-done: "%prefix%&5%player% наказан (−4 HP на 5 мин)."
+  leader-punish-effect: "%prefix%&5Глава скалка налагает на тебя наказание: &d%effect%&5."
+  leader-punish-effect-done: "%prefix%&5Наказание &d%effect% &5наложено на &f%player%&5."
+  leader-punish-effect-off: "%prefix%&7С тебя снято наказание: &f%effect%&7."
+  leader-punish-effect-off-done: "%prefix%&7Наказание &f%effect% &7снято с &7%player%."
+  leader-punish-all-off: "%prefix%&aВсе наказания-эффекты с тебя сняты."
+  leader-punish-all-off-done: "%prefix%&aВсе наказания-эффекты сняты с &f%player%&a."
+  leader-upgrade: "&dГлава скалка повышает твой уровень до %level%!"
+  leader-upgrade-done: "%prefix%&dУровень %player% поднят. Следующий — через 24 ч."
+  leader-upgrade-cd: "%prefix%&cПовышать можно раз в 24 часа."
+  leader-upgrade-max: "%prefix%&cУ него уже максимальный уровень."
+  leader-strip-confirm: "%prefix%&4Подтверждение %count%/3 — снять Скалка с игрока?"
+  leader-stripped: "&5У тебя отняли Скалка. Тень покидает тело…"
+  leader-stripped-done: "%prefix%&4Скалк снят с %player%."
+  politics-saved: "%prefix%&aЗаписано."
+  politics-removed: "%prefix%&cУдалено: %name%."
+  zayce-party-set: "%prefix%&eПартия депутатов: &f%party%"
+  lab-prebuilt: "%prefix%&6Готовый мир принят: лабиринт не строим, используем ваш."
+  lab-back: "&6Возврат из недр завершён. Добро пожаловать наверх!"
+  lab-tp: "%prefix%&dТы входишь в лабиринт душ…"
+  arena-created: "%prefix%&bОбычный мир '%world%' создан, граница %size%×%size% блоков. Телепорт: /quirk arena tp"
+  arena-exists: "%prefix%&eМир арены уже создан. Телепорт: /quirk arena tp"
+  arena-no-world: "%prefix%&cАрена ещё не создана. Сначала /quirk arena create"
+  arena-tp: "%prefix%&bТы входишь в арену…"
+  arena-back: "%prefix%&bВозврат из арены завершён."
+  antidote-cured: "%prefix%&2Антидот жжёт вены… чужеродное покидает твоё тело!"
+  antidote-none: "%prefix%&7Горьковато. Но и изгонять нечего."
+  farmer-raw-denied: "&eСырое! Это нужно пожарить."
+  farmer-craft-denied: "&cТвоим рукам этот рецепт не подвластен."
+  farmer-human-meat-eaten: "&4*хрусть* &7Вкус силы..."
+  spider-meat-denied: "&cЭто тело питается только мясом!"
+  spider-webs-hint: "&eShift + ПКМ мечом &f— выстрел паутиной &8(&7нужно 9 паутины&8)"
+  spider-webs-cooldown: "&cПаутинные железы отдыхают: &f%time%&c."
+  spider-webs-none: "&cНужно минимум 9 блоков паутины в инвентаре!"
+  spider-webs-cast: "&8*фшш* &7Паутина выпущена!"
+  amph-armor-denied: "&bНезерит тянет тебя на дно — броня соскальзывает!"
+
+  # Тайтлы (title = верхняя строка, subtitle = нижняя)
+  title-engineer-redstone: "&cРедстоуна поблизости: &f%count%"
+  title-engineer-tnt: "&4ТНТ рядом: &c%count%"
+  title-cat-water: "&bВоды поблизости: &f%count%"
+
+  # v1.0 — магия
+  magic-no-mage: "&7Ты ещё не ощутил стихию. Найди книгу стихии…"
+  magic-bar: "%emoji% %element% &8| &bМана %mana%/%max% &8| &f%spell%"
+  magic-learned: "&dСтихия отозвалась! %emoji% &f%element% &dстала твоей. &7ПКМ — каст, Q/F — смена, Shift+F — меню."
+  magic-already-element: "&7Твоя душа уже слушает: &f%element%&7. Смена — только зельем переквалификации."
+  magic-need-four-books: "&cСвет и тьма смиряются только теми, кто держит &f4 книги&c других стихий."
+  magic-book-weak: "&cЭта книга слишком сильна для тебя. Нужен уровень магии %min%+."
+  magic-level-up: "&b✦ Уровень магии: &f%level%&b!"
+  magic-spell-locked: "&8Заклинание &7%spell% &8откроется на %level% уровне магии."
+  magic-cooldown: "&7Заклинание остывает: &f%time%с&7."
+  magic-no-mana: "&cМаны не хватает — нужно %need%."
+  magic-dome-suppressed: "&3✦ &7Скалк-купол подавляет эту магию. Работают только Тьма и Свет."
+  magic-quirks-back: "&7Отголоски чужих душ рассеялись. Ты снова собой."
+  magic-flight-end: "&7Крылья магии угасают… плавное снижение."
+  magic-menu-title: "%emoji% Заклинания: %element%"
+  magic-menu-item: "%emoji% &f%spell% %state%"
+  magic-usage: "&f/magic &8— меню заклинаний &8| &f/magic book <стихия> [игрок] &8| &f/magic upbook <1-5> [игрок] &8| &f/magic brew <тег> [игрок] &8| &f/magic set <игрок> <element|level|mana> <значение>"
+  magic-bad-element: "&cНеизвестная стихия. Доступны: fire, water, wind, earth, dark, light."
+  magic-book-given: "&aКнига стихии &d%element% &aвыдана игроку &f%player%&a."
+  magic-brew-given: "&aЗелье &d%brew% &aвыдано игроку &f%player%&a."
+  magic-bad-brew: "&cНеизвестный тег зелья. См. таб-комплит."
+  magic-set-ok: "&aМагия игрока &f%player% &aобновлена."
+  magic-cast-fire3: "&cТвоя кожа дышит жаром — огненная аура!"
+  magic-cast-fire4: "&6Огонь больше не тронет тебя (10 минут)."
+  magic-cast-fire5: "&6Ты — огненный профи: жар в крови, удары вдвойне!"
+  magic-cast-fire6: "&4Семь блейзов отвечают на зов!"
+  magic-cast-water3: "&bЛёд стынет вокруг тебя."
+  magic-cast-water4: "&bВода теперь твой дом (10 минут)."
+  magic-cast-water6: "&dГлубины делятся своей силой."
+  magic-cast-wind3: "&fВетер подхватывает твои шаги."
+  magic-cast-wind4: "&fПадение больше не страшно (5 минут)."
+  magic-cast-wind5: "&fБуря удерживает врагов на месте…"
+  magic-cast-wind6: "&fПорабощённая буря несёт тебя к небу!"
+  magic-cast-earth1: "&7Каменный кулак заряжен — следующий удар сокрушит."
+  magic-cast-earth3: "&7Каменная аура окружила тебя."
+  magic-cast-earth4: "&7Ты твёрд, как сама порода (5 минут)."
+  magic-cast-earth6: "&8Земля встаёт стеной!"
+  magic-cast-dark2: "&5Твои руки касаются теней."
+  magic-cast-dark3: "&5Тьма прячет тебя от чужих глаз (10 минут)."
+  magic-cast-dark4: "&5Тени укрывают — четверть ударов пройдёт мимо."
+  magic-cast-dark5: "&5Твои теневые копии дублируют удары!"
+  magic-cast-light3: "&eАура света жжёт нежить вокруг (30 с)."
+  magic-cast-light4: "&eСвет защищает твой разум (5 минут)."
+  magic-cast-light5: "&eСветовой щит: поглощает до 20 урона (30 с)."
+  # v1.0 — зелья
+  potion-quirk-away: "&8Что-то внутри тебя растворилось в тишине…"
+  potion-nothing: "&7Прошло сквозь тебя, ничего не найдя."
+  potion-soul-stir: "&5Что-то вибрирует из глубин… твоя душа отзывается."
+  potion-samogon: "&6Самогон ур. %level% &7— горит, но живёшь."
+  potion-deny: "&8Всё хорошее смыто."
+  potion-confirm: "&fВсё плохое смыто."
+  potion-life: "&cЖизнь пульсирует в тебе!"
+  potion-limit: "&cТело не выдержит ещё одну дозу так скоро."
+  potion-watch: "&8Зелье смотрит, справишься ли ты… (60 с)"
+  potion-noharm-strike: "&4&lТы ослаб — зелье вреда отомстило!"
+  potion-norestore-gift: "&2&lТы выстоял без лечения — восстановление отвечает!"
+  potion-fly: "&fВосемь секунд — и ты птица!"
+  potion-god: "&6&lТы бог. Две минуты."
+  potion-god-price: "&c&lРасплата: −2 максимального здоровья на 7 дней…"
+  potion-berserk: "&4&lЯРОСТЬ БЕЗ БОЛИ!"
+  potion-qp-short: "&dНа десять секунд ты — всё и каждый…"
+  potion-qp-warn: "&4Глоток №%count% за полчаса. Душа рвётся: −2 макс. здоровья на 5 минут!"
+  potion-qp-death: "&4&lДУША ЛОПНУЛА. &c&oСердце навсегда слабее…"
+  potion-qp-ban: "&8&oТвоя душа навсегда безмолвна для этого зелья."
+  potion-return: "&bЧистый лист. Всё, что наслоила магия душ, смыто."
+  potion-retrain: "&eСтихия забыта. Можно начать магию заново."
+  potion-demagic: "&5Волна притупления расходится от тебя…"
+  potion-demagic-hit: "&5Твой уровень магии осыпался на единицу."
+  potion-grandsam: "&6Великий самогон вскипает в жилах!"
+  gaid-summon: "&9Призвано существ: &f%count%"
+  gaid-given: "&aКнига-гайд открыта. Приятного чтения."
+  gaid-player-only: "&cТолько из игры."
+  sleep-locked: "%prefix%&5Что-то могущественное не даёт вам уснуть."
+  foliants-duo: "&dПоследние силы ветки отпущены: фолианты света и тьмы теперь парные!"
+  potion-cd: "&6Зелье остывает: &e%time%&6."
+  potion-wither-dry: "&6Иссушение выжигает руки — лечебные зелья пока не выпить!"
+  potion-nature: "&aПрирода принимает тебя: мобы умиротворены."
+  potion-druid: "&2Друидская мудрость очищает и растит всё вокруг!"
+  potion-naturepoison: "&2Дикая ярость природы обрушена на тебя…"
+  potion-warrior: "&6Кодекс воина: сила и скорость с тобой!"
+  potion-gladiator: "&4АРЕНА ВИДИТ ТЕБЯ! Неуязвимость 10 секунд!"
+  potion-plague: "&2Ты стал разносчиком чумы на 30 секунд!"
+  potion-epidemic: "&2Эпидемия в твоей крови: убийца наследует её."
+  potion-bastion: "&7Бастион непоколебим. Ты врос в землю на 3 секунды."
+  potion-fortress: "&7Крепость возведена вокруг тебя!"
+  potion-weightless: "&bГравитация отпустила: парение без урона падения."
+  potion-angel: "&bКрылья! Полёт 15 секунд — потом земля встретит тебя."
+  potion-witherpot: "&8Иссушение сковывает плоть: 15 секунд без зельевого лечения."
+  potion-necro: "&8Трое упокоенных восстают за тебя на 30 секунд!"
+  potion-nightmare: "&8Кошмар воплощается у всех рядом…"
+  potion-madness: "&dРазум трещит! Мир нарезается на куски…"
+  potion-madness-end: "&dВидения рассеиваются. Ты снова цел."
+  potion-mana: "&b+50 маны врезается в резервуар!"
+  potion-archimage: "&bМана полна; 30 секунд касты вдвое дешевле!"
+  potion-greatarch: "&bВЕЛИКИЙ АРХИМАГ: 30 секунд кастов БЕСПЛАТНО! Потом — истощение…"
+  potion-darkmagic: "&8Тёмная магия: урон заклинаний ×2 на 60 секунд (каждый каст грызёт сердце)."
+  potion-lightmagic: "&bСветлое исцеление: лечебные заклинания ×2 на 60 секунд!"
+  potion-mushroomspirit: "&9Грибной дух кружит: что он затеял?"
+  potion-forestfeast: "&2Лесной пир: тело и аппетит благодарны часу чудес!"
+  potion-newlife: "&fНОВАЯ ЖИЗНЬ: магия перезаписана, тело очищено."
+  magic-no-cast: "&8Истощение архимага: заклинания недоступны %time%!"
+  magic-book-capped: "&6Эта книга больше не поднимет уровень (предел &e%max%&6). Ищи книгу старше."
+  gaid-summon: "&9Призвано существ: &f%count%"
+  gaid-given: "&aПредмет выдан в инвентарь."
+  target-offline: "&cИгрок уже офлайн."
+
+# ---------- v1.0: магия ----------
+magic:
+  # реген маны: сколько маны за тик (тик = 2 сек, с 20+ уровня — 1 сек)
+  mana-per-tick: 5
+  fast-regen-level: 20
+
+# Аркана (12 стихий, без причуды): мана/уровень зеркалят старую магию выше.
+arcana:
+  mana-per-tick: 5
+  # матрицы урона: стихия-заклинания × причуда-жертвы (перемножаются со второй таблицей)
+  elem-vs-quirk:
+    fire:  { axe: 1.2, cat: 1.0, bedrock: 0.5, farmer: 1.0, sculk: 0.6, engineer: 1.0, amphibian: 1.2, spider: 1.3 }
+    water: { axe: 0.9, cat: 0.8, bedrock: 0.7, farmer: 1.0, sculk: 1.0, engineer: 1.0, amphibian: 1.5, spider: 1.1 }
+    wind:  { axe: 0.8, cat: 1.1, bedrock: 0.6, farmer: 1.0, sculk: 1.0, engineer: 1.0, amphibian: 1.0, spider: 0.9 }
+    earth: { axe: 1.0, cat: 1.0, bedrock: 0.4, farmer: 1.2, sculk: 1.2, engineer: 1.2, amphibian: 0.9, spider: 1.1 }
+    dark:  { axe: 1.0, cat: 1.2, bedrock: 0.6, farmer: 1.0, sculk: 0.5, engineer: 1.0, amphibian: 1.0, spider: 0.9 }
+    light: { axe: 1.0, cat: 0.9, bedrock: 0.5, farmer: 1.0, sculk: 1.6, engineer: 1.0, amphibian: 1.0, spider: 1.3 }
+  # матрицы урона: причуда-кастера × стихия-заклинания
+  quirk-vs-elem:
+    axe:       { fire: 1.3, water: 0.9, wind: 1.0, earth: 1.1, dark: 1.1, light: 0.8 }
+    cat:       { fire: 1.0, water: 0.7, wind: 1.2, earth: 0.9, dark: 1.3, light: 1.0 }
+    bedrock:   { fire: 0.8, water: 0.9, wind: 0.7, earth: 1.4, dark: 1.0, light: 1.1 }
+    sculk:     { fire: 0.7, water: 0.8, wind: 0.9, earth: 1.1, dark: 1.5, light: 0.6 }
+    farmer:    { fire: 0.9, water: 1.3, wind: 1.1, earth: 1.3, dark: 0.8, light: 1.1 }
+    engineer:  { fire: 1.2, water: 1.0, wind: 1.1, earth: 1.1, dark: 0.9, light: 1.0 }
+    amphibian: { fire: 0.6, water: 1.5, wind: 1.1, earth: 0.9, dark: 0.9, light: 1.0 }
+    spider:    { fire: 1.1, water: 0.8, wind: 1.0, earth: 1.1, dark: 1.3, light: 0.8 }
+
+# Масштаб кулдаунов (настраивается из /gaid → «Настройки КД»):
+# 1.0 = как задумано, 0.5 = вдвое быстрее, 2.0 = вдвое дольше.
+# Световые мечи: выбор стороны через минуту после захода;
+# меч в инвентаре до конца ноября (таймер в описании)
+saber:
+  enabled: true
+  until-date: "2026-12-01"      # с этой даты мечи сгорают
+  decline-cooldown-hours: 24    # зов тьмы после отказа
+
+# Глобальная блокировка сна (вкл/выкл также в /gaid → Эффекты → Переключатели).
+# Пока disabled: true — НИКТО на сервере не может лечь спать.
+sleep:
+  disabled: false
+
+# Таб-баннер «Лор»: /gaid lore on|off — на время ролевого ивента подменяет
+# шапку и подвал таб-листа у ВСЕХ игроков на стилизованную надпись VOID SMP
+# (НЕ меняет ники — это именно оформление таба, см. me.darkz70.quirks.lore).
+lore:
+  tab-enabled: false
+
+# Демон азарта: редкий пассивный силуэт ДАЛЕКО от игроков (25–50 блоков).
+# Сам по себе, без чата; частицы скалки И ада. Вкл/выкл и интервал также в /gaid → Эффекты.
+demon:
+  enabled: true
+  interval-minutes: 10        # допустимые значения: 5 / 10 / 15 / 20 / 30 / 60
+  chance: 0.6                 # вероятность на игрока за каждый интервал
+  min-distance: 20            # никогда не ближе 20 блоков (жёсткий пол и в коде)
+  max-distance: 50
+  min-lifetime-seconds: 6
+  max-lifetime-seconds: 10
+  manual-lifetime-seconds: 60 # сколько живёт демон, вызванный вручную кнопкой у админа
+
+# Трейлы частиц (/gaid → Эффекты → Трейлы) — настройки админа, не хардкод:
+# как часто и сколько частиц за раз. Кому именно включён трейл решается не
+# тут, а поштучной выдачей через /gaid → Эффекты → «✦ Трейлы» (выбор игрока
+# из списка онлайна) — косметическая награда ОДНОМУ конкретному игроку, а не
+# всем и не только админам.
+particle-trails:
+  interval-ticks: 6     # раз в сколько тиков спавнить частицы (меньше = чаще)
+  count: 3              # сколько частиц за раз на одного игрока
+
+# Глобальные режимы неба — на весь сервер (переключаются в /gaid → Эффекты, слоты 0/1)
+sky:
+  eyes:
+    enabled: false   # 9 гигантских красных глаз по кругу + 1 большой в зените (ItemDisplay, видно всем игрокам)
+  red:
+    enabled: false   # багровое небо + редкий красный пепел (BlockDisplay, видно всем игрокам)
+
+# «Небесное послание»: /gaid phrase <текст> или кнопка в /gaid → Эффекты (слот 35) —
+# гигантская фраза из вечно "скачущих" рун (TextDisplay, шрифт жителей + обфускация)
+# высоко в небе над админом + подпись обычным текстом ниже.
+sky-phrase:
+  last-text: "ОНИ СМОТРЯТ"
+  lifetime-seconds: 14
+
+cooldowns:
+  spells-scale: 0.34
+  potions-scale: 0.34
+  items-scale: 0.34
+
+# Приватность сервер-листа: по наведению на онлайн в клиенте (Multiplayer ->
+# ховер на счётчик игроков) ваниль показывает ники всех, кто сейчас на сервере —
+# так ЛЮБОЙ человек в интернете, даже не заходя на сервер, может проверить,
+# онлайн ли конкретный ник (например, админ). Эта настройка убирает именно
+# список ников из этого всплывающего окна; сам счётчик "1/66" остаётся видимым.
+server-list-ping:
+  hide-player-names: true
