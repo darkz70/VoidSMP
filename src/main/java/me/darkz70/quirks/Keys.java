@@ -32,6 +32,8 @@ public final class Keys {
     public static NamespacedKey zkHome;          // зайцекрол: точка появления "x,y,z"
     public static NamespacedKey zkGen;           // зайцекрол-житель: поколение (с 60)
     public static NamespacedKey zkOrigType;      // зайцекрол: исходный Rabbit.Type до превращения в «убийцу» (ярость)
+    public static NamespacedKey zkRodRole;       // удочка зайцекролов: роль, которую она призывает
+    public static NamespacedKey zkRodCount;      // удочка зайцекролов: сколько призывов осталось
     public static NamespacedKey saberItem;       // световой меч: метка предмета
     public static NamespacedKey saberSide;       // световой меч: сторона игрока ("light"/"dark")
     public static NamespacedKey saberDecline;    // световой меч: зов тьмы отклонён до (мс)
@@ -115,6 +117,8 @@ public final class Keys {
         zkHome = new NamespacedKey(plugin, "zk_home");
         zkGen = new NamespacedKey(plugin, "zk_gen");
         zkOrigType = new NamespacedKey(plugin, "zk_orig_type");
+        zkRodRole = new NamespacedKey(plugin, "zk_rod_role");
+        zkRodCount = new NamespacedKey(plugin, "zk_rod_count");
         saberItem = new NamespacedKey(plugin, "saber_item");
         saberSide = new NamespacedKey(plugin, "saber_side");
         saberDecline = new NamespacedKey(plugin, "saber_decline");

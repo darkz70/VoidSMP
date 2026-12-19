@@ -165,7 +165,7 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             case "worker" -> spawnZayce(sender, at, me.darkz70.quirks.mob.ZayceKrol.Role.WORKER);
             case "miner" -> spawnZayce(sender, at, me.darkz70.quirks.mob.ZayceKrol.Role.MINER);
             case "scientist" -> spawnZayce(sender, at, me.darkz70.quirks.mob.ZayceKrol.Role.SCIENTIST);
-            case "ydochka" -> handleZayceYdochka(sender, at, args);
+            case "ydochka" -> handleZayceYdochka(player, args);
             case "party" -> {
                 if (args.length >= 3) {
                     String party = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length));
@@ -185,10 +185,14 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
         Msg.send(sender, "zayce-spawned", "%role%", role.display);
     }
 
-    /** /quirk zayce ydochka <кол-во> <тип> — призвать рядом с игроком N зайцекролов заданной роли. */
-    private void handleZayceYdochka(CommandSender sender, org.bukkit.Location at, String[] args) {
+    /**
+     * /quirk zayce ydochka <кол-во> <тип> — выдать игроку «Удочку зайцекролов»: обычную
+     * удочку, которая при поклёвке вместо рыбы призывает рядом с игроком зайцекрола
+     * заданного типа. Расходуется "кол-во" раз, потом исчезает. См. {@link me.darkz70.quirks.mob.ZayceRod}.
+     */
+    private void handleZayceYdochka(Player player, String[] args) {
         if (args.length < 4) {
-            sender.sendMessage(Msg.color("&eИспользование: &f/quirk zayce ydochka <количество> <тип>"
+            player.sendMessage(Msg.color("&eИспользование: &f/quirk zayce ydochka <количество> <тип>"
                     + "\n&7Типы: farmer, guard, elite, resident, tsar, deputy, servant, revolutioner, worker, miner, scientist"));
             return;
         }
@@ -196,23 +200,25 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
         try {
             count = Integer.parseInt(args[2]);
         } catch (NumberFormatException ex) {
-            sender.sendMessage(Msg.color("&cНужно число, например: /quirk zayce ydochka 5 guard"));
+            player.sendMessage(Msg.color("&cНужно число, например: /quirk zayce ydochka 5 guard"));
             return;
         }
         if (count < 1 || count > 64) {
-            sender.sendMessage(Msg.color("&cКоличество должно быть от 1 до 64."));
+            player.sendMessage(Msg.color("&cКоличество должно быть от 1 до 64."));
             return;
         }
         me.darkz70.quirks.mob.ZayceKrol.Role role;
         try {
             role = me.darkz70.quirks.mob.ZayceKrol.Role.valueOf(args[3].toUpperCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException ex) {
-            sender.sendMessage(Msg.color("&cНеизвестный тип. Доступно: farmer, guard, elite, resident, tsar, "
+            player.sendMessage(Msg.color("&cНеизвестный тип. Доступно: farmer, guard, elite, resident, tsar, "
                     + "deputy, servant, revolutioner, worker, miner, scientist"));
             return;
         }
-        plugin.zayceTask().spawnMany(at, role, count);
-        Msg.send(sender, "zayce-spawned-many", "%count%", String.valueOf(count), "%role%", role.display);
+        ItemStack rod = me.darkz70.quirks.mob.ZayceRod.make(role, count);
+        var leftover = player.getInventory().addItem(rod);
+        leftover.values().forEach(it -> player.getWorld().dropItemNaturally(player.getLocation(), it));
+        Msg.send(player, "zayce-rod-given", "%count%", String.valueOf(count), "%role%", role.display);
     }
 
     /**
