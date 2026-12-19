@@ -155,4 +155,18 @@ public final class MaterialLists {
         Set<Material> set = sculkFood.getOrDefault(level, sculkFood.get(1));
         return set != null && set.contains(mat);
     }
+
+    /**
+     * Еда/питьё, которые разрешены ВСЕМ причудам всегда, независимо от их диетических
+     * ограничений (мясо-only, сыро-only, скалк-диета и т.д.): золотые яблоки (обычные
+     * и зачарованные), любые зелья (обычные, брызгающие, долгоиграющие) и мутная бутылка.
+     */
+    public static boolean isAlwaysEdible(Material mat) {
+        return mat == Material.GOLDEN_APPLE
+                || mat == Material.ENCHANTED_GOLDEN_APPLE
+                || mat == Material.POTION
+                || mat == Material.SPLASH_POTION
+                || mat == Material.LINGERING_POTION
+                || mat == Material.OMINOUS_BOTTLE;
+    }
 }

@@ -20,6 +20,7 @@ import me.darkz70.quirks.listener.SculkListener;
 import me.darkz70.quirks.listener.SessionListener;
 import me.darkz70.quirks.listener.SleepLockListener;
 import me.darkz70.quirks.listener.SpiderListener;
+import me.darkz70.quirks.listener.SeanListener;
 import me.darkz70.quirks.mechanic.BedrockLogic;
 import me.darkz70.quirks.task.DemonWatcherTask;
 import me.darkz70.quirks.task.EffectsTask;
@@ -97,6 +98,7 @@ public final class VoidQuirksPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new FarmerListener(this), this);
         Bukkit.getPluginManager().registerEvents(new AmphibianListener(this), this);
         Bukkit.getPluginManager().registerEvents(new SpiderListener(this), this);
+        Bukkit.getPluginManager().registerEvents(new SeanListener(this), this);
         Bukkit.getPluginManager().registerEvents(new me.darkz70.quirks.listener.ScientistListener(this), this);
         // приватность: прячет ники из подсказки сервер-листа (см. config.yml: server-list-ping)
         Bukkit.getPluginManager().registerEvents(new me.darkz70.quirks.listener.ServerListPingListener(this), this);

@@ -28,7 +28,8 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             "engineer", "cat", "bedrock", "axe", "sculk", "farmer", "amphibian", "spider",
             "глава скалка", "глава скалков", "sculk_leader",
             "admin", "admin_pro", "админ", "админпро",
-            "demon", "демон", "демон азарта", "азарт");
+            "demon", "демон", "демон азарта", "азарт",
+            "sean", "шон");
 
     private final VoidQuirksPlugin plugin;
 
@@ -164,6 +165,7 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             case "worker" -> spawnZayce(sender, at, me.darkz70.quirks.mob.ZayceKrol.Role.WORKER);
             case "miner" -> spawnZayce(sender, at, me.darkz70.quirks.mob.ZayceKrol.Role.MINER);
             case "scientist" -> spawnZayce(sender, at, me.darkz70.quirks.mob.ZayceKrol.Role.SCIENTIST);
+            case "ydochka" -> handleZayceYdochka(sender, at, args);
             case "party" -> {
                 if (args.length >= 3) {
                     String party = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length));
@@ -181,6 +183,36 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
     private void spawnZayce(CommandSender sender, org.bukkit.Location at, me.darkz70.quirks.mob.ZayceKrol.Role role) {
         plugin.zayceTask().spawnOne(at, role);
         Msg.send(sender, "zayce-spawned", "%role%", role.display);
+    }
+
+    /** /quirk zayce ydochka <кол-во> <тип> — призвать рядом с игроком N зайцекролов заданной роли. */
+    private void handleZayceYdochka(CommandSender sender, org.bukkit.Location at, String[] args) {
+        if (args.length < 4) {
+            sender.sendMessage(Msg.color("&eИспользование: &f/quirk zayce ydochka <количество> <тип>"
+                    + "\n&7Типы: farmer, guard, elite, resident, tsar, deputy, servant, revolutioner, worker, miner, scientist"));
+            return;
+        }
+        int count;
+        try {
+            count = Integer.parseInt(args[2]);
+        } catch (NumberFormatException ex) {
+            sender.sendMessage(Msg.color("&cНужно число, например: /quirk zayce ydochka 5 guard"));
+            return;
+        }
+        if (count < 1 || count > 64) {
+            sender.sendMessage(Msg.color("&cКоличество должно быть от 1 до 64."));
+            return;
+        }
+        me.darkz70.quirks.mob.ZayceKrol.Role role;
+        try {
+            role = me.darkz70.quirks.mob.ZayceKrol.Role.valueOf(args[3].toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            sender.sendMessage(Msg.color("&cНеизвестный тип. Доступно: farmer, guard, elite, resident, tsar, "
+                    + "deputy, servant, revolutioner, worker, miner, scientist"));
+            return;
+        }
+        plugin.zayceTask().spawnMany(at, role, count);
+        Msg.send(sender, "zayce-spawned-many", "%count%", String.valueOf(count), "%role%", role.display);
     }
 
     /**
@@ -663,7 +695,16 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             }
         } else if (args.length == 2 && args[0].equalsIgnoreCase("zayce")) {
             String prefix = args[1].toLowerCase(Locale.ROOT);
-            for (String opt : List.of("colony", "farmer", "guard", "elite", "resident", "tsar", "deputy", "servant", "revolutioner", "worker", "miner", "scientist", "party", "purge", "gen")) {
+            for (String opt : List.of("colony", "farmer", "guard", "elite", "resident", "tsar", "deputy", "servant", "revolutioner", "worker", "miner", "scientist", "party", "purge", "gen", "ydochka")) {
+                if (opt.startsWith(prefix)) out.add(opt);
+            }
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("zayce") && args[1].equalsIgnoreCase("ydochka")) {
+            for (String n : List.of("1", "5", "10")) {
+                if (n.startsWith(args[2])) out.add(n);
+            }
+        } else if (args.length == 4 && args[0].equalsIgnoreCase("zayce") && args[1].equalsIgnoreCase("ydochka")) {
+            String prefix = args[3].toLowerCase(Locale.ROOT);
+            for (String opt : List.of("farmer", "guard", "elite", "resident", "tsar", "deputy", "servant", "revolutioner", "worker", "miner", "scientist")) {
                 if (opt.startsWith(prefix)) out.add(opt);
             }
         } else if (args.length == 2 && args[0].equalsIgnoreCase("lab")) {

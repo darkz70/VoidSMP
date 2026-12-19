@@ -103,18 +103,18 @@ public final class AdminMenu implements Listener {
         // причуды: слоты 9..18 + 20 (клик — цикл 0→1→2→3, кроме Учёного — вкл/выкл)
         Quirk[] quirks = {Quirk.AXE, Quirk.SPIDER, Quirk.BEDROCK, Quirk.SCULK,
             Quirk.FARMER, Quirk.CAT, Quirk.AMPHIBIAN, Quirk.ENGINEER, Quirk.SCULK_LEADER, Quirk.SCIENTIST,
-            Quirk.DEMON};
+            Quirk.DEMON, Quirk.SEAN};
         Material[] icons = {Material.DIAMOND_AXE, Material.COBWEB, Material.BEDROCK, Material.SCULK,
             Material.DIAMOND_HOE, Material.COD, Material.TRIDENT, Material.REDSTONE,
-            Material.SCULK_CATALYST, Material.ICE, Material.WITHER_SKELETON_SKULL};
-        // слот 9 — начало ряда 2, свободен; 10..18 — остальные девять причуд; 20 — Демон Азарта (секретная)
-        int[] slots = {9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20};
+            Material.SCULK_CATALYST, Material.ICE, Material.WITHER_SKELETON_SKULL, Material.FEATHER};
+        // слот 9 — начало ряда 2, свободен; 10..18 — остальные девять причуд; 20 — Демон Азарта (секретная); 21 — Шон
+        int[] slots = {9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21};
         for (int i = 0; i < quirks.length; i++) {
             Quirk quirk = quirks[i];
             int level = data.levelOf(quirk);
             ItemStack icon = button(icons[i], (level > 0 ? "&d" : "&8") + quirk.display()
                     + (level > 0 ? " &7ур. " + level : " &7—"));
-            lore(icon, quirk == Quirk.SCIENTIST ? "&7Клик — вкл/выкл (пока только 1 ур.)"
+            lore(icon, quirk == Quirk.SCIENTIST || quirk == Quirk.SEAN ? "&7Клик — вкл/выкл (пока только 1 ур.)"
                     : quirk == Quirk.DEMON ? "&7Клик — сменить уровень (0→1→2→3). Секретная, только выдача."
                     : "&7Клик — сменить уровень (0→1→2→3)");
             int slot = slots[i];
@@ -220,7 +220,7 @@ public final class AdminMenu implements Listener {
             // MAGE — техническая причуда-переключатель доступа к старой магии,
             // у неё нет смысловых уровней 2/3 — просто вкл/выкл.
             // «Учёный» пока существует только в 1 уровне — тоже просто вкл/выкл.
-            boolean toggleOnly = quirk == Quirk.MAGE || quirk == Quirk.SCIENTIST;
+            boolean toggleOnly = quirk == Quirk.MAGE || quirk == Quirk.SCIENTIST || quirk == Quirk.SEAN;
             int next = toggleOnly ? (level > 0 ? 0 : 1) : (level + 1) % 4;
             if (next == 0) {
                 plugin.quirks().remove(target, quirk);

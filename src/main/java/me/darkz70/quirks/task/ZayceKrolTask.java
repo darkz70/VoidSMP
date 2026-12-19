@@ -86,6 +86,11 @@ public final class ZayceKrolTask extends BukkitRunnable {
         return rabbit;
     }
 
+    /** Админ-спавн: несколько зайцекролов заданной роли рядом с точкой (/quirk zayce ydochka). */
+    public void spawnMany(Location at, Role role, int amount) {
+        spawnPack(at.getWorld(), at, role, amount);
+    }
+
     /** Админ-спавн полной колонии: царь + жители + охрана + фермер + элитный. */
     public void spawnColony(Location at) {
         spawnOne(at, Role.TSAR);

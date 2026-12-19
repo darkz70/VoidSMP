@@ -132,9 +132,9 @@ public final class AxeListener implements Listener {
     public void onEat(PlayerItemConsumeEvent event) {
         Player player = event.getPlayer();
         if (level(player) < 2) return;
-        // зелья — не еда: их пьют все расы без наказаний
+        // зелья, золотые яблоки (и их зачарованные версии) — разрешены всем причудам без исключений
         Material eaten = event.getItem().getType();
-        if (eaten == Material.POTION || eaten == Material.OMINOUS_BOTTLE) return;
+        if (MaterialLists.isAlwaysEdible(eaten)) return;
         if (MaterialLists.isMeat(eaten)) return;
 
         // еда съедается, но тело мстит
