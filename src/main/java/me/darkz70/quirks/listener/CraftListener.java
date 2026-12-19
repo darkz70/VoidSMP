@@ -268,12 +268,14 @@ public final class CraftListener implements Listener {
         heartOfSea.addIngredient(1, Material.GOLD_INGOT);
         add(new NamespacedKey(plugin, "heart_of_the_sea"), heartOfSea);
 
-        // прошивка медных големов: блок редстоуна + блок меди (только Инженер, со 2 ур.)
-        firmwareKey = new NamespacedKey(plugin, "engineer_firmware");
-        ShapelessRecipe firmware = new ShapelessRecipe(firmwareKey, CopperGolemListener.makeFirmware());
-        firmware.addIngredient(1, Material.REDSTONE_BLOCK);
-        firmware.addIngredient(1, Material.COPPER_BLOCK);
-        add(firmwareKey, firmware);
+        // прошивка медных големов есть только в версиях, где сам моб доступен.
+        if (CopperGolemListener.isAvailable()) {
+            firmwareKey = new NamespacedKey(plugin, "engineer_firmware");
+            ShapelessRecipe firmware = new ShapelessRecipe(firmwareKey, CopperGolemListener.makeFirmware());
+            firmware.addIngredient(1, Material.REDSTONE_BLOCK);
+            firmware.addIngredient(1, Material.COPPER_BLOCK);
+            add(firmwareKey, firmware);
+        }
 
         // трезубец глубин: обычный трезубец + незеритовый слиток (только Земноводный)
         tridentKey = new NamespacedKey(plugin, "amphib_trident");

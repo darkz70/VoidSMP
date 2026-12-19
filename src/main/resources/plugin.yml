@@ -1,7 +1,7 @@
 name: VoidQuirks
 version: ${version}
 main: me.darkz70.quirks.VoidQuirksPlugin
-api-version: '26.2'
+api-version: '1.21.4'
 authors: [darkz70, ArenaAgent]
 description: Причуды расколотых душ VoidSMP — способности и дебаффы (3 уровня).
 website: https://github.com/darkz70/VoidSMP

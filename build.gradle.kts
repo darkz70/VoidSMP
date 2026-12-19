@@ -3,12 +3,11 @@ plugins {
 }
 
 group = "me.darkz70"
-    version = "1.10.15"
+version = "1.10.16"
 
 java {
     toolchain {
-        // Paper 26.2 собран на Java 25 — целимся туда же
-        languageVersion.set(JavaLanguageVersion.of(25))
+        languageVersion.set(JavaLanguageVersion.of(21))
     }
 }
 
@@ -18,13 +17,12 @@ repositories {
 }
 
 dependencies {
-    // Paper 26.2 публикует API с версией "26.2.build.<N>-stable"
-    // (актуальный N смотри на https://fill.papermc.io або в панели хостинга)
-    compileOnly("io.papermc.paper:paper-api:26.2.build.129-stable")
+    compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
 }
 
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
+    options.release.set(21)
 }
 
 tasks.processResources {

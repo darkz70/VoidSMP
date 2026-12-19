@@ -44,6 +44,7 @@ public final class CopperGolemListener implements Listener {
     private static final double KILL_RADIUS = 10.0;
     private static final double REACH = 1.6;
     private static final double GOLEM_DAMAGE = 3.0;
+    private static final String COPPER_GOLEM_TYPE = "COPPER_GOLEM";
 
     private final VoidQuirksPlugin plugin;
 
@@ -51,6 +52,13 @@ public final class CopperGolemListener implements Listener {
         this.plugin = plugin;
         Bukkit.getPluginManager().registerEvents(this, plugin);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tickAll, 40L, 40L);
+    }
+
+    public static boolean isAvailable() {
+        for (EntityType type : EntityType.values()) {
+            if (COPPER_GOLEM_TYPE.equals(type.name())) return true;
+        }
+        return false;
     }
 
     private record Holder(UUID golemId) implements InventoryHolder {
@@ -85,7 +93,7 @@ public final class CopperGolemListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onInteract(PlayerInteractEntityEvent event) {
         Entity clicked = event.getRightClicked();
-        if (clicked.getType() != EntityType.COPPER_GOLEM) return;
+        if (!isCopperGolem(clicked)) return;
         Player player = event.getPlayer();
         ItemStack hand = player.getInventory().getItemInMainHand();
         if (!isFirmware(hand)) return;
@@ -134,7 +142,7 @@ public final class CopperGolemListener implements Listener {
         }
 
         Entity entity = Bukkit.getEntity(holder.golemId());
-        if (entity == null || !entity.isValid() || entity.getType() != EntityType.COPPER_GOLEM) {
+        if (entity == null || !entity.isValid() || !isCopperGolem(entity)) {
             Msg.send(player, "engineer-golem-gone");
             player.closeInventory();
             return;
@@ -167,7 +175,7 @@ public final class CopperGolemListener implements Listener {
     private void tickAll() {
         for (World world : Bukkit.getWorlds()) {
             for (LivingEntity entity : world.getLivingEntities()) {
-                if (entity.getType() != EntityType.COPPER_GOLEM) continue;
+                if (!isCopperGolem(entity)) continue;
                 String job = entity.getPersistentDataContainer().get(Keys.golemJob, PersistentDataType.STRING);
                 if (job == null) continue;
                 switch (job) {
@@ -254,6 +262,15 @@ public final class CopperGolemListener implements Listener {
             }
         }
         return best;
+    }
+
+    /**
+     * Медный голем появился после целевой версии 1.21.4. Проверка по имени
+     * сохраняет совместимость с новыми серверами без ссылки на отсутствующий
+     * в API 1.21.4 enum-констант.
+     */
+    private static boolean isCopperGolem(Entity entity) {
+        return COPPER_GOLEM_TYPE.equals(entity.getType().name());
     }
 
     private static boolean isOre(Material material) {
