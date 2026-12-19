@@ -77,6 +77,7 @@ final class ArcanaBlockFx {
             case ICE -> {
                 if (target != null && (target.getType() == Material.WATER)) {
                     target.setType(Material.ICE);
+                    ArcanaEffects.frostFlourish(target.getLocation().add(0.5, 1, 0.5), 0.5, 10);
                     new BukkitRunnable() { @Override public void run() { if (target.getType() == Material.ICE) target.setType(Material.WATER); } }
                             .runTaskLater(plugin, 100L);
                 }
@@ -120,7 +121,11 @@ final class ArcanaBlockFx {
             case EARTH, STONE -> spikes(plugin, caster, element, 6);
             case FIRE -> { igniteNearby(caster, 6, 8); ArcanaEffects.nova(caster, element, 6, 2); }
             case WIND -> { pushBack(caster, 7, 2.0); caster.setVelocity(caster.getVelocity().setY(0.6)); }
-            case ICE -> { freezeNearby(caster, 7, 6); spikes(plugin, caster, Arcana.ICE, 6); }
+            case ICE -> {
+                freezeNearby(caster, 7, 6);
+                spikes(plugin, caster, Arcana.ICE, 6);
+                ArcanaEffects.frostFlourish(caster.getLocation(), 3.5, 36); // метель вокруг — финальный акцент
+            }
             case BLOOD -> drainAura(caster, 6, 3);
             case SOUL -> { scareNearby(caster, 7, 4); caster.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 100, 0, false, true)); }
             case PLANTS -> { growNearby(caster.getLocation(), 7); healAura(caster, 7); }
@@ -228,8 +233,10 @@ final class ArcanaBlockFx {
             if (e instanceof LivingEntity target && e != caster) {
                 target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, seconds * 20, 2, false, true));
                 target.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, seconds * 20, 1, false, true));
+                ArcanaEffects.frostFlourish(target.getLocation(), 0.7, 12);
             }
         }
+        ArcanaEffects.frostFlourish(caster.getLocation(), radius * 0.5, 20);
     }
 
     static void pushBack(Player caster, double radius, double power) {

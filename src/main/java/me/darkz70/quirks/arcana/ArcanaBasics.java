@@ -47,6 +47,7 @@ final class ArcanaBasics {
             case ICE -> {
                 target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 80, 3, false, true));
                 target.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, 80, 2, false, true));
+                ArcanaEffects.frostFlourish(target.getLocation(), 0.6, 12);
             }
             case STONE -> target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 60, 1, false, true));
             case BLOOD -> {
@@ -92,8 +93,11 @@ final class ArcanaBasics {
             case EARTH -> caster.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, seconds * 20, 0, false, true));
             case FIRE -> caster.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, seconds * 20, 0, false, true));
             case WIND -> caster.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, seconds * 20, 1, false, true));
-            case ICE -> debuffNearbyEnemies(caster, 6,
-                    new PotionEffect(PotionEffectType.SLOWNESS, seconds * 20, 1, false, true));
+            case ICE -> {
+                debuffNearbyEnemies(caster, 6,
+                        new PotionEffect(PotionEffectType.SLOWNESS, seconds * 20, 1, false, true));
+                ArcanaEffects.frostFlourishArea(caster, 6);
+            }
             case STONE -> caster.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,
                     seconds * 20, Math.min(2, absorptionAmplifier), false, true));
             case BLOOD -> caster.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, seconds * 20, 0, false, true));
@@ -131,8 +135,11 @@ final class ArcanaBasics {
             case EARTH -> bulldoze(caster, 2, 3);
             case FIRE -> igniteNearby(caster, 2, 60);
             case WIND -> caster.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 100, 0, false, true));
-            case ICE -> debuffNearbyEnemies(caster, 4,
-                    new PotionEffect(PotionEffectType.SLOWNESS, 60, 1, false, true));
+            case ICE -> {
+                debuffNearbyEnemies(caster, 4,
+                        new PotionEffect(PotionEffectType.SLOWNESS, 60, 1, false, true));
+                ArcanaEffects.frostFlourishArea(caster, 4);
+            }
             case STONE -> caster.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 60, 0, false, true));
             case SOUL -> caster.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 40, 0, false, true));
             case PLANTS -> caster.setHealth(Math.min(

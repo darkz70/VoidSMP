@@ -2,6 +2,8 @@ package me.darkz70.quirks.arcana;
 
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -82,6 +84,31 @@ final class ArcanaEffects {
             } else {
                 caster.getWorld().spawnParticle(element.particle(), p, 1, 0, 0, 0, 0);
             }
+        }
+    }
+
+    /**
+     * Доп. «морозный» визуальный акцент стихии Лёд — чисто косметика (снежинки, ледяная
+     * крошка, лёгкая дымка), без новой механики. Используется во всех заклинаниях ICE
+     * поверх обычных {@link #ring}/{@link #bolt}, чтобы лёд выглядел заметнее остальных стихий.
+     */
+    static void frostFlourish(Location center, double radius, int density) {
+        World world = center.getWorld();
+        if (world == null) return;
+        world.spawnParticle(Particle.SNOWFLAKE, center.clone().add(0, 1, 0), density,
+                radius, radius * 0.6, radius, 0.02);
+        world.spawnParticle(Particle.ITEM_SNOWBALL, center.clone().add(0, 0.6, 0), Math.max(3, density / 2),
+                radius * 0.6, 0.4, radius * 0.6, 0.01);
+        world.spawnParticle(Particle.CLOUD, center.clone().add(0, 0.1, 0), Math.max(2, density / 3),
+                radius * 0.5, 0.05, radius * 0.5, 0.0);
+    }
+
+    /** {@link #frostFlourish} вокруг кастера и на каждой задетой сущности в радиусе. */
+    static void frostFlourishArea(Player caster, double radius) {
+        frostFlourish(caster.getLocation(), radius * 0.5, 18);
+        for (Entity e : caster.getNearbyEntities(radius, radius, radius)) {
+            if (!(e instanceof LivingEntity) || e == caster) continue;
+            frostFlourish(e.getLocation(), 0.6, 8);
         }
     }
 
