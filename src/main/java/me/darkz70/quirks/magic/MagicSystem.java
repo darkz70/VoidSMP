@@ -1130,10 +1130,23 @@ public final class MagicSystem {
 
     /** Ауры и свет: жжение нежити возле ауры света, пламя возле огненной ауры. */
     public void tickAuras(Player player) {
-        PlayerData d = data(player);
-        if (d == null || d.magicElement() == null) return; // без магии — никаких шлейфов
         UUID id = player.getUniqueId();
         long now = System.currentTimeMillis();
+        // Эти проверки НЕ должны зависеть от старой магии/выбранной стихии — зелья причуд
+        // («ангел» даёт полёт, «бастион» — корни) доступны ЛЮБОМУ игроку, а раньше весь
+        // этот метод выходил раньше времени для тех, кто не выбрал стихию старой магии:
+        // полёт/корни в таком случае не снимались вообще никогда (до самой смерти).
+        if (flightUntil.containsKey(id) && !flightActive(id)) {
+            endFlight(player);
+            Msg.send(player, "magic-flight-end");
+        }
+        if (isRooted(id)) {
+            player.setVelocity(player.getVelocity().setX(0).setZ(0));
+        }
+        restoreTmpQuirks(player);
+
+        PlayerData d = data(player);
+        if (d == null || d.magicElement() == null) return; // без стихии старой магии — никаких шлейфов/аур/стен
         if (lightAuraActive(id)) {
             for (Entity entity : player.getWorld().getNearbyEntities(player.getLocation(), 4, 4, 4)) {
                 if (entity instanceof LivingEntity victim && isUndead(victim)) {
@@ -1165,17 +1178,6 @@ public final class MagicSystem {
             killBlaze(rec);
             return true;
         });
-        // блок движения корнями
-        if (isRooted(id)) {
-            player.setVelocity(player.getVelocity().setX(0).setZ(0));
-        }
-        // мягкое окончание полёта
-        if (flightUntil.containsKey(id) && !flightActive(id)) {
-            endFlight(player);
-            Msg.send(player, "magic-flight-end");
-        }
-        // возврат причуд
-        restoreTmpQuirks(player);
     }
 
     private void killBlaze(long[] rec) {

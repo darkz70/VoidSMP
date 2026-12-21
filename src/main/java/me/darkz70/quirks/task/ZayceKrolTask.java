@@ -63,10 +63,18 @@ public final class ZayceKrolTask extends BukkitRunnable {
     private static final long ANGRY_DURATION_MS = 40_000L;
     private final Map<UUID, UUID> angryTarget = new HashMap<>(); // разъярённый зайцекрол -> обидчик
     private final Map<UUID, Long> angryUntil = new HashMap<>();  // разъярённый зайцекрол -> когда отпустит
+    private final Map<UUID, Rabbit> angryRabbits = new HashMap<>(); // разъярённый зайцекрол: прямая ссылка (быстрый тик без сканов мира)
+    private final Map<UUID, Long> angryAttackCooldown = new HashMap<>(); // разъярённый зайцекрол -> когда можно ударить снова
+    /** Разъярённые зайцекролы бьют заметно чаще обычного удара раз в 10 сек. */
+    private static final long ANGRY_ATTACK_COOLDOWN_MS = 700;
     private long lastHourTick = System.currentTimeMillis();
 
     public ZayceKrolTask(VoidQuirksPlugin plugin) {
         this.plugin = plugin;
+        // отдельный быстрый тик (каждые 4 тика = 0.2 сек) только для погони/атаки разъярённых
+        // зайцекролов — основной цикл run() крутится раз в 10 сек, и этого слишком редко для
+        // плавной погони (выглядело как телепортация рывками).
+        Bukkit.getScheduler().runTaskTimer(plugin, this::angryTick, 4L, 4L);
     }
 
     /** Живой изменяемый набор целей революционеров (для меню команд). */
@@ -159,11 +167,16 @@ public final class ZayceKrolTask extends BukkitRunnable {
         }
         rabbit.setRabbitType(Rabbit.Type.THE_KILLER_BUNNY);
         if (!rabbit.hasAI()) rabbit.setAI(true); // например «Учёный» — ему обычно ИИ выключен
-        angryTarget.put(rabbit.getUniqueId(), attackerId);
-        angryUntil.put(rabbit.getUniqueId(), until);
+        UUID id = rabbit.getUniqueId();
+        angryTarget.put(id, attackerId);
+        angryUntil.put(id, until);
+        angryRabbits.put(id, rabbit);
+        // двигаются быстрее, пока злые — иначе погоня на фоне редкого тика выглядит вялой
+        int ticks = (int) Math.max(20, (until - System.currentTimeMillis()) / 50 + 20);
+        rabbit.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, ticks, 1, false, false));
     }
 
-    /** true — зайцекрол сейчас в «ярости» и в этот тик уже отработал (погоня/атака); обычное поведение пропускаем. */
+    /** true — зайцекрол сейчас в «ярости»; саму погоню/атаку делает {@link #angryTick()} чаще. */
     private boolean handleAngry(Rabbit rabbit, Role role) {
         UUID id = rabbit.getUniqueId();
         Long until = angryUntil.get(id);
@@ -172,18 +185,51 @@ public final class ZayceKrolTask extends BukkitRunnable {
             revertAngry(rabbit, role);
             return false;
         }
-        if (rabbit.isLeashed()) return true; // админ ведёт на поводке — в бой не лезем, но ярость ещё не истекла
-        UUID attackerId = angryTarget.get(id);
-        Player attacker = attackerId != null ? Bukkit.getPlayer(attackerId) : null;
-        if (attacker == null || !attacker.isOnline() || attacker.getWorld() != rabbit.getWorld()
-                || plugin.quirks().levelOf(attacker, Quirk.BEDROCK) > 0) {
-            revertAngry(rabbit, role);
-            return false;
-        }
-        if (walkTo(rabbit, attacker.getLocation())) {
-            attacker.damage(4.0, rabbit);
-        }
+        angryRabbits.putIfAbsent(id, rabbit); // на случай рестарта/рассинхрона карт
         return true;
+    }
+
+    /**
+     * Быстрый тик (каждые 0.2 сек, см. конструктор) — погоня и атака разъярённых
+     * зайцекролов. Вынесено из основного 10-секундного {@link #run()}, иначе погоня
+     * обновлялась раз в 10 сек и выглядела как рывки телепортом; удар тоже раньше
+     * мог случиться лишь раз в 10 сек. Сейчас бьют с {@link #ANGRY_ATTACK_COOLDOWN_MS}.
+     */
+    private void angryTick() {
+        if (angryRabbits.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        for (UUID id : new java.util.ArrayList<>(angryRabbits.keySet())) {
+            Rabbit rabbit = angryRabbits.get(id);
+            Long until = angryUntil.get(id);
+            if (rabbit == null || !rabbit.isValid() || until == null) {
+                angryRabbits.remove(id);
+                angryAttackCooldown.remove(id);
+                continue;
+            }
+            if (now >= until) continue; // истечение/откат формы — забота run()/handleAngry()
+            if (rabbit.isLeashed()) continue; // админ ведёт на поводке — в бой не лезем
+            UUID attackerId = angryTarget.get(id);
+            Player attacker = attackerId != null ? Bukkit.getPlayer(attackerId) : null;
+            if (attacker == null || !attacker.isOnline() || attacker.getWorld() != rabbit.getWorld()
+                    || plugin.quirks().levelOf(attacker, Quirk.BEDROCK) > 0) {
+                continue;
+            }
+            double distSq = rabbit.getLocation().distanceSquared(attacker.getLocation());
+            if (distSq < 2.5) {
+                Long cd = angryAttackCooldown.get(id);
+                if (cd == null || now >= cd) {
+                    attacker.damage(4.0, rabbit);
+                    angryAttackCooldown.put(id, now + ANGRY_ATTACK_COOLDOWN_MS);
+                }
+            } else if (distSq > 30 * 30) {
+                rabbit.teleport(attacker.getLocation());
+            } else {
+                // вызываем каждый быстрый тик (0.2 сек) — цель живая, путь должен постоянно
+                // обновляться вслед за игроком, а не «протухать» как раньше раз в 10 сек
+                org.bukkit.entity.Mob mob = rabbit;
+                mob.getPathfinder().moveTo(attacker.getLocation(), 1.4);
+            }
+        }
     }
 
     /** Истекла «ярость»: возвращаем исходный окрас и (для Учёного) снова глушим ИИ. */
@@ -191,6 +237,8 @@ public final class ZayceKrolTask extends BukkitRunnable {
         UUID id = rabbit.getUniqueId();
         angryTarget.remove(id);
         angryUntil.remove(id);
+        angryRabbits.remove(id);
+        angryAttackCooldown.remove(id);
         var pdc = rabbit.getPersistentDataContainer();
         String orig = pdc.get(Keys.zkOrigType, PersistentDataType.STRING);
         if (orig != null) {

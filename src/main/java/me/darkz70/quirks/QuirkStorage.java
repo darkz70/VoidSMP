@@ -85,6 +85,7 @@ public final class QuirkStorage {
                 data.tmpUntil(section.getLong("tmpuntil", 0));
                 String nick = section.getString("nickname", null);
                 if (nick != null && !nick.isBlank()) data.nickname(nick);
+                data.tabHidden(section.getBoolean("tab-hidden", false));
                 String trail = section.getString("trail", null);
                 if (trail != null && !trail.isBlank()) data.particleTrail(trail);
 
@@ -152,6 +153,7 @@ public final class QuirkStorage {
             if (data.tmpQuirks() != null) yaml.set(path + ".tmpquirks", data.tmpQuirks());
             yaml.set(path + ".tmpuntil", data.tmpUntil());
             if (data.nickname() != null) yaml.set(path + ".nickname", data.nickname());
+            if (data.tabHidden()) yaml.set(path + ".tab-hidden", true);
             if (data.particleTrail() != null) yaml.set(path + ".trail", data.particleTrail());
             if (data.arcanaActive() != null) yaml.set(path + ".arcana.active", data.arcanaActive());
             if (data.arcanaMana() != 0) yaml.set(path + ".arcana.mana", data.arcanaMana());

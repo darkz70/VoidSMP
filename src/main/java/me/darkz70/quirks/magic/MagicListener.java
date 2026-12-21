@@ -52,6 +52,23 @@ public final class MagicListener implements Listener {
         return plugin.magic();
     }
 
+    /**
+     * Единая книга прокачки (см. {@link me.darkz70.quirks.listener.CraftListener#makeUpgradeBook}):
+     * если игрок состоит в старой магии (есть стихия) — качает её; иначе, если у него
+     * активна стихия Арканы — качает Аркану. Используется и из {@link
+     * me.darkz70.quirks.arcana.ArcanaListener}, чтобы оба тега книги работали одинаково.
+     */
+    static boolean useUpgradeBookEither(VoidQuirksPlugin plugin, Player player, int tier) {
+        if (plugin.magic().elementOf(player) != null) {
+            return plugin.magic().useUpgradeBook(player, tier);
+        }
+        if (plugin.arcana().activeElement(player) != null) {
+            return plugin.arcana().useUpgradeBook(player, tier);
+        }
+        Msg.send(player, "magic-no-mage");
+        return false;
+    }
+
     // ---------- иконки меню ----------
 
     private static final Map<Element, Material[]> ICONS = new EnumMap<>(Element.class);
@@ -103,10 +120,14 @@ public final class MagicListener implements Listener {
             }
             return;
         }
-        if (mark != null && mark.startsWith("upbook-")) {
+        // Книга прокачки — единая для ОБЕИХ систем магии: если игрок состоит в старой
+        // 6-стихийной магии, качает её; иначе, если у него выбрана активная стихия
+        // Арканы, качает её. "arcana-upbook-" оставлен только для старых уже выданных
+        // книг прежнего (раздельного) формата — ведёт себя так же.
+        if (mark != null && (mark.startsWith("upbook-") || mark.startsWith("arcana-upbook-"))) {
             event.setCancelled(true);
-            int tier = Integer.parseInt(mark.substring("upbook-".length()));
-            if (magic().useUpgradeBook(player, tier)) {
+            int tier = Integer.parseInt(mark.substring(mark.lastIndexOf('-') + 1));
+            if (useUpgradeBookEither(plugin, player, tier)) {
                 item.setAmount(item.getAmount() - 1);
             }
             return;

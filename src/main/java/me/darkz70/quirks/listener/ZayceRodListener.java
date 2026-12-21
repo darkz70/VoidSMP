@@ -6,18 +6,19 @@ import me.darkz70.quirks.mob.ZayceRod;
 import me.darkz70.quirks.util.Msg;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.entity.Item;
+import org.bukkit.event.block.Action;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerFishEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.PlayerInventory;
 
 /**
  * «Удочка зайцекролов» (см. {@link ZayceRod}, выдаётся через
- * {@code /quirk zayce ydochka <количество> <тип>}): при поклёвке вместо обычной рыбы/хлама
- * рядом с игроком появляется зайцекрол заданной роли, удочка расходует один заряд.
+ * {@code /quirk zayce ydochka <количество> <тип>}): правый клик — хоть в воде, хоть на
+ * суше — сразу призывает рядом с игроком заданное количество зайцекролов заданной роли,
+ * после чего удочка ломается (одноразовая).
  */
 public final class ZayceRodListener implements Listener {
 
@@ -28,41 +29,30 @@ public final class ZayceRodListener implements Listener {
     }
 
     @EventHandler(ignoreCancelled = true)
-    public void onFish(PlayerFishEvent event) {
-        if (event.getState() != PlayerFishEvent.State.CAUGHT_FISH) return;
+    public void onUse(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND) return; // не дублируем на офф-руку
+        Action action = event.getAction();
+        if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) return;
+
         Player player = event.getPlayer();
-        PlayerInventory inv = player.getInventory();
-        boolean mainHand = ZayceRod.isRod(inv.getItemInMainHand());
-        ItemStack rod = mainHand ? inv.getItemInMainHand() : inv.getItemInOffHand();
+        ItemStack rod = player.getInventory().getItemInMainHand();
         if (!ZayceRod.isRod(rod)) return;
         ZayceKrol.Role role = ZayceRod.roleOf(rod);
         if (role == null) return;
+        int count = Math.max(1, ZayceRod.countOf(rod));
 
-        // убираем обычный улов (рыбу/хлам/сокровище) — вместо него будет зайцекрол
-        if (event.getCaught() instanceof Item loot) {
-            loot.remove();
+        event.setCancelled(true); // не даём закинуть обычный крючок
+
+        for (int i = 0; i < count; i++) {
+            plugin.zayceTask().spawnOne(player.getLocation(), role);
         }
-        event.setExpToDrop(0);
-
-        plugin.zayceTask().spawnOne(player.getLocation(), role);
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_RABBIT_AMBIENT, 1f, 1f);
-        player.getWorld().spawnParticle(Particle.SPLASH, player.getLocation(), 20, 0.4, 0.2, 0.4, 0.05);
+        player.getWorld().spawnParticle(Particle.SPLASH, player.getLocation(), 24, 0.5, 0.3, 0.5, 0.05);
 
-        int left = ZayceRod.decrement(rod);
-        if (left <= 0) {
-            if (mainHand) {
-                inv.setItemInMainHand(null);
-            } else {
-                inv.setItemInOffHand(null);
-            }
-        } else if (mainHand) {
-            inv.setItemInMainHand(rod);
-        } else {
-            inv.setItemInOffHand(rod);
-        }
-        Msg.send(player, "zayce-rod-caught", "%role%", role.display, "%left%", String.valueOf(left));
-        if (left <= 0) {
-            Msg.send(player, "zayce-rod-empty");
-        }
+        // одноразовая — ломается после первого же использования
+        player.getInventory().setItemInMainHand(new ItemStack(org.bukkit.Material.AIR));
+        player.getWorld().playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 1f, 1f);
+
+        Msg.send(player, "zayce-rod-caught", "%role%", role.display, "%count%", String.valueOf(count));
     }
 }

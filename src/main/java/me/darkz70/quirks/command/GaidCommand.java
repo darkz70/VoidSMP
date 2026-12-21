@@ -75,6 +75,10 @@ public final class GaidCommand implements CommandExecutor, TabCompleter {
             handleMaceCooldown(player, args);
             return true;
         }
+        if (args.length >= 1 && args[0].equalsIgnoreCase("hidetab")) {
+            handleHideTab(player, args);
+            return true;
+        }
         if (args[0].equalsIgnoreCase("grove")) {
             plugin.gaidFx().zaykrolGroveFromCommand(player);
             return true;
@@ -196,6 +200,37 @@ public final class GaidCommand implements CommandExecutor, TabCompleter {
      * ник сохраняется в players.yml по UUID (через {@link OfflinePlayer}) и
      * применится автоматически при следующем входе (см. NicknameManager.onJoin).
      */
+    /** /gaid hidetab <игрок> — переключатель: скрыть/показать игрока в таб-листе всем остальным. */
+    private void handleHideTab(Player admin, String[] args) {
+        if (args.length < 2) {
+            admin.sendMessage(me.darkz70.quirks.util.Msg.color("&e/gaid hidetab <игрок> &8— переключить видимость в табе"));
+            return;
+        }
+        Player target = Bukkit.getPlayerExact(args[1]);
+        if (target == null) {
+            me.darkz70.quirks.util.Msg.send(admin, "target-offline");
+            return;
+        }
+        me.darkz70.quirks.PlayerData data = plugin.storage().get(target.getUniqueId());
+        if (data == null) {
+            data = new me.darkz70.quirks.PlayerData();
+            plugin.storage().put(target.getUniqueId(), data);
+        }
+        boolean hidden = !data.tabHidden();
+        data.tabHidden(hidden);
+        plugin.storage().save();
+        if (!target.isOp()) {
+            for (Player other : Bukkit.getOnlinePlayers()) {
+                if (other.equals(target)) continue;
+                if (hidden) other.unlistPlayer(target);
+                else other.listPlayer(target);
+            }
+        }
+        admin.sendMessage(me.darkz70.quirks.util.Msg.color(hidden
+                ? "&aИгрок &f" + target.getName() + " &aтеперь скрыт из таб-листа."
+                : "&aИгрок &f" + target.getName() + " &aснова виден в таб-листе."));
+    }
+
     private void handleNick(Player admin, String[] args) {
         if (args.length < 2) {
             admin.sendMessage(me.darkz70.quirks.util.Msg.color(
@@ -255,8 +290,14 @@ public final class GaidCommand implements CommandExecutor, TabCompleter {
         if (!me.darkz70.quirks.util.Perms.isAdmin(sender)) return List.of();
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            for (String sub : new String[]{"phrase", "nick", "lore", "relic", "macecd", "grove"}) {
+            for (String sub : new String[]{"phrase", "nick", "lore", "relic", "macecd", "grove", "hidetab"}) {
                 if (sub.startsWith(args[0].toLowerCase())) out.add(sub);
+            }
+            return out;
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("hidetab")) {
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                if (online.getName().toLowerCase().startsWith(args[1].toLowerCase())) out.add(online.getName());
             }
             return out;
         }

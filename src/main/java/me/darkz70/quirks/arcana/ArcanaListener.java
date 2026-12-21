@@ -61,19 +61,11 @@ public final class ArcanaListener implements Listener {
             return;
         }
 
-        // книга прокачки Арканы (зеркало старой магии — см. ArcanaSystem#useUpgradeBook)
-        if (item.hasItemMeta()) {
-            String mark = item.getItemMeta().getPersistentDataContainer()
-                    .get(me.darkz70.quirks.Keys.brewMark, org.bukkit.persistence.PersistentDataType.STRING);
-            if (mark != null && mark.startsWith("arcana-upbook-")) {
-                event.setCancelled(true);
-                int tier = Integer.parseInt(mark.substring("arcana-upbook-".length()));
-                if (arcana().useUpgradeBook(player, tier)) {
-                    item.setAmount(item.getAmount() - 1);
-                }
-                return;
-            }
-        }
+        // Книги прокачки теперь полностью единые (см. MagicListener#onInteract /
+        // #useUpgradeBookEither) и для "upbook-", и для старого отдельного формата
+        // "arcana-upbook-" — обрабатываются ТАМ ОДНОЙ веткой, чтобы правый клик не
+        // срабатывал в двух листенерах разом (двойное списание/двойной уровень).
+        // Здесь (Аркана) эти метки больше не трогаем.
 
         if (!ArcanaItems.isFocusStaff(item)) return;
         Block clicked = event.getClickedBlock();

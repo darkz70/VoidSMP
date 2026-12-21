@@ -10,9 +10,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * «Удочка зайцекролов» — обычная удочка (визуально), которую выдаёт
- * {@code /quirk zayce ydochka <количество> <тип>}. При каждой поклёвке вместо рыбы рядом
- * с игроком появляется зайцекрол заданной роли; расходуется заданное количество раз,
- * потом исчезает. См. {@link me.darkz70.quirks.listener.ZayceRodListener}.
+ * {@code /quirk zayce ydochka <количество> <тип>}. Одноразовая: правый клик (не обязательно
+ * в воде) сразу призывает рядом с игроком заданное количество зайцекролов заданной роли,
+ * после чего удочка ломается. См. {@link me.darkz70.quirks.listener.ZayceRodListener}.
  */
 public final class ZayceRod {
 
@@ -22,18 +22,15 @@ public final class ZayceRod {
         ItemStack item = new ItemStack(Material.FISHING_ROD);
         item.editMeta(meta -> {
             meta.displayName(Msg.color("&bУдочка зайцекролов &7(" + role.display + ")"));
-            meta.lore(lore(role, count));
+            meta.lore(List.of(
+                    Msg.color("&7Правый клик — призовёт зайцекролов рядом с тобой и сломается."),
+                    Msg.color("&eТип: &f" + role.display),
+                    Msg.color("&eКоличество: &f" + count),
+                    Msg.color("&8Одноразовая.")));
             meta.getPersistentDataContainer().set(Keys.zkRodRole, PersistentDataType.STRING, role.name());
             meta.getPersistentDataContainer().set(Keys.zkRodCount, PersistentDataType.INTEGER, count);
         });
         return item;
-    }
-
-    private static List<net.kyori.adventure.text.Component> lore(ZayceKrol.Role role, int count) {
-        return List.of(
-                Msg.color("&7Закинь в воду — вместо рыбы приплывёт зайцекрол."),
-                Msg.color("&eТип: &f" + role.display),
-                Msg.color("&eОсталось улова: &f" + count));
     }
 
     public static boolean isRod(@Nullable ItemStack item) {
@@ -53,20 +50,9 @@ public final class ZayceRod {
         }
     }
 
-    public static int remaining(ItemStack item) {
+    public static int countOf(ItemStack item) {
         if (!isRod(item)) return 0;
         Integer n = item.getItemMeta().getPersistentDataContainer().get(Keys.zkRodCount, PersistentDataType.INTEGER);
         return n == null ? 0 : n;
-    }
-
-    /** Уменьшает счётчик улова на 1, обновляет лор предмета. Возвращает новое значение. */
-    public static int decrement(ItemStack item) {
-        int left = Math.max(0, remaining(item) - 1);
-        ZayceKrol.Role role = roleOf(item);
-        item.editMeta(meta -> {
-            meta.getPersistentDataContainer().set(Keys.zkRodCount, PersistentDataType.INTEGER, left);
-            if (role != null) meta.lore(lore(role, left));
-        });
-        return left;
     }
 }

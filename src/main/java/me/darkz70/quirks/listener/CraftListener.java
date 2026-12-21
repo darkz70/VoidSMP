@@ -452,7 +452,13 @@ public final class CraftListener implements Listener {
         return item;
     }
 
-    /** Книга прокачки уровня магии. */
+    /**
+     * Книга прокачки уровня магии — ЕДИНАЯ для ОБЕИХ систем: если игрок состоит в
+     * старой 6-стихийной магии (есть стихия), качает её; иначе, если у него выбрана
+     * активная стихия Арканы, качает её (см. {@link me.darkz70.quirks.magic.MagicListener
+     * #useUpgradeBookEither}). Раньше было два раздельных предмета (обычная книга
+     * прокачки + «книга Арканы») — теперь один и тот же предмет работает для обоих.
+     */
     public static ItemStack makeUpgradeBook(int tier) {
         int min = switch (tier) {
             case 1 -> 1;
@@ -466,7 +472,9 @@ public final class CraftListener implements Listener {
         ItemStack item = new ItemStack(Material.BOOK);
         item.editMeta(meta -> {
             meta.displayName(Msg.color(names[tier] + " &7(от " + min + " ур.)"));
-            meta.lore(List.of(Msg.color("&7ПКМ — +1 уровень магии.")));
+            meta.lore(List.of(
+                    Msg.color("&7ПКМ — +1 уровень магии."),
+                    Msg.color("&8Работает и для старой магии, и для Арканы.")));
             meta.getPersistentDataContainer().set(Keys.brewMark, PersistentDataType.STRING, "upbook-" + tier);
             var cmd = meta.getCustomModelDataComponent();
             cmd.setStrings(List.of("upbook_" + tier));
@@ -476,31 +484,12 @@ public final class CraftListener implements Listener {
     }
 
     /**
-     * Книга прокачки Арканы — зеркалит {@link #makeUpgradeBook} старой магии:
-     * ПКМ тратит книгу и поднимает уровень ТЕКУЩЕЙ активной стихии игрока на 1,
-     * в тех же диапазонах тиров (см. {@link me.darkz70.quirks.arcana.ArcanaSystem
-     * #useUpgradeBook}). Причуда не нужна — доступно любому игроку.
+     * УСТАРЕЛО: раньше была отдельная «книга Арканы», теперь это просто алиас на
+     * {@link #makeUpgradeBook} — один и тот же единый предмет. Метод оставлен ради
+     * существующих мест вызова (крафт-рецепт/каталог), чтобы не ломать совместимость.
      */
     public static ItemStack makeArcanaUpgradeBook(int tier) {
-        int min = switch (tier) {
-            case 1 -> 1;
-            case 2 -> 10;
-            case 3 -> 20;
-            case 4 -> 30;
-            default -> 40;
-        };
-        String[] names = {"", "&dКварцевая книга Арканы", "&9Лазуритовая книга Арканы",
-            "&2Изумрудная книга Арканы", "&5Плачущая книга Арканы", "&8Незеритовая книга Арканы"};
-        ItemStack item = new ItemStack(Material.BOOK);
-        item.editMeta(meta -> {
-            meta.displayName(Msg.color(names[tier] + " &7(от " + min + " ур.)"));
-            meta.lore(List.of(Msg.color("&7ПКМ — +1 уровень Арканы (активной стихии).")));
-            meta.getPersistentDataContainer().set(Keys.brewMark, PersistentDataType.STRING, "arcana-upbook-" + tier);
-            var cmd = meta.getCustomModelDataComponent();
-            cmd.setStrings(List.of("arcana_upbook_" + tier));
-            meta.setCustomModelDataComponent(cmd);
-        });
-        return item;
+        return makeUpgradeBook(tier);
     }
 
     // ---------- Prepare: скрытые рецепты ----------
@@ -572,8 +561,9 @@ public final class CraftListener implements Listener {
             return; // не-фермер (и не Админ, и не носитель Блока пустоты) не видит удобрение
         }
         String tag = BrewTree.markOf(serverResult);
-        if (tag != null && tag.startsWith("upbook-") && !seesSecretBasics(player)) {
-            return; // книги прокачки — только магам и Админам
+        if (tag != null && tag.startsWith("upbook-") && !seesSecretBasics(player)
+                && plugin.arcana().activeElement(player) == null) {
+            return; // книги прокачки — магам, Админам и игрокам с активной стихией Арканы (книга теперь единая)
         }
         if (tag != null && (tag.startsWith("elem-book-") || tag.equals("elem-staff"))
                 && plugin.quirks().levelOf(player, Quirk.MAGE) == 0

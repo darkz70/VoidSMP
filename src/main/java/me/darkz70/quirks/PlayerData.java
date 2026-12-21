@@ -29,6 +29,9 @@ public final class PlayerData {
     /** Ник, назначенный админом через /gaid nick; null — ника нет (настоящее имя). */
     private String nickname = null;
 
+    /** Скрыт ли игрок из таб-листа всем остальным (через /gaid hidetab). */
+    private boolean tabHidden = false;
+
     /** Косметический трейл частиц игрока (id из {@code mechanic.ParticleTrail}); null — выключен. */
     private String particleTrail = null;
 
@@ -230,6 +233,16 @@ public final class PlayerData {
 
     public void nickname(@org.jetbrains.annotations.Nullable String nickname) {
         this.nickname = nickname;
+    }
+
+    // ---------- скрытие из таб-листа ----------
+
+    public boolean tabHidden() {
+        return tabHidden;
+    }
+
+    public void tabHidden(boolean hidden) {
+        this.tabHidden = hidden;
     }
 
     // ---------- трейл частиц (косметика, доступна ЛЮБОМУ игроку) ----------

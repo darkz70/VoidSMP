@@ -188,6 +188,7 @@ public final class ArcanaSystem {
             data.arcanaMana(data.arcanaMana() - spell.mana());
         }
         plugin.storage().save();
+        ArcanaGeo.castSigil(player, element, level); // #18f: геометрическая фигура под кастером на любой каст
         spell.effect().cast(this, player, element, level);
         showBar(player, element, data, idx);
     }

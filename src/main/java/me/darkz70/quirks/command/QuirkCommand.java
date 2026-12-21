@@ -187,8 +187,9 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
 
     /**
      * /quirk zayce ydochka <кол-во> <тип> — выдать игроку «Удочку зайцекролов»: обычную
-     * удочку, которая при поклёвке вместо рыбы призывает рядом с игроком зайцекрола
-     * заданного типа. Расходуется "кол-во" раз, потом исчезает. См. {@link me.darkz70.quirks.mob.ZayceRod}.
+     * удочку, которая ПКМ (в воде или на суше — не важно) мгновенно призывает рядом с
+     * игроком "кол-во" зайцекролов заданного типа и сразу же ломается (одноразовая).
+     * См. {@link me.darkz70.quirks.mob.ZayceRod}/{@link me.darkz70.quirks.listener.ZayceRodListener}.
      */
     private void handleZayceYdochka(Player player, String[] args) {
         if (args.length < 4) {

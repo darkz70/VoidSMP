@@ -149,10 +149,8 @@ public final class GaidMenus implements Listener {
         for (me.darkz70.quirks.arcana.Arcana element : me.darkz70.quirks.arcana.Arcana.values()) {
             items.add(me.darkz70.quirks.arcana.ArcanaItems.makeTome(element));
         }
-        // книги прокачки Арканы (зеркало прокачки старой магии — крафтятся вручную)
-        for (int tier = 1; tier <= 5; tier++) {
-            items.add(CraftListener.makeArcanaUpgradeBook(tier));
-        }
+        // книги прокачки теперь единые для старой магии и Арканы (см. CraftListener#makeUpgradeBook) —
+        // уже добавлены в каталог выше, второй отдельный набор для Арканы больше не нужен
         items.add(new ItemStack(Material.DRAGON_EGG));
         // Лупа / Супер лупа — история взаимодействий с блоком (ПКМ)
         items.add(me.darkz70.quirks.mechanic.LoupeSystem.makeLoupe());
@@ -258,12 +256,9 @@ public final class GaidMenus implements Listener {
             }
             return new String[]{"&7Верстак: книга + 4 аметиста + " + (element == null ? "?" : element.emoji())};
         }
-        if (tag.startsWith("upbook-")) {
-            return new String[]{"&7Верстак: ветка медных→алмазных книг", "&8(только маги ур. 1+)"};
-        }
-        if (tag.startsWith("arcana-upbook-")) {
-            return new String[]{"&7Верстак: ветка кварцевых→незеритовых книг",
-                "&8ПКМ +1 ур. активной стихии Арканы — причуда НЕ нужна"};
+        if (tag.startsWith("upbook-") || tag.startsWith("arcana-upbook-")) {
+            return new String[]{"&7Верстак: ветка медных→алмазных книг",
+                "&8ПКМ +1 ур.: старой магии (маги ур.1+) ИЛИ активной стихии Арканы — единая книга"};
         }
         return switch (tag) {
             case "neutral" -> new String[]{"&6×&8: вред + исцеление + вред + исцеление + редстоун + порох",

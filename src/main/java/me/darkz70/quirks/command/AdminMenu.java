@@ -257,16 +257,15 @@ public final class AdminMenu implements Listener {
             case 32 -> plugin.magic().refillMana(target);
             case 34 -> plugin.magic().resetMagic(target);
             case 37 -> { // стихии Арканы кругом: none → огонь → … → последняя → none
+                // ВАЖНО: тут только выбор АКТИВНОЙ стихии для просмотра/редактирования — простое
+                // пролистывание кругом НЕ должно само по себе выдавать стихию (раньше выдавало
+                // ур.1 каждой стихии, через которую админ пролистал на пути к нужной — баг).
+                // Выдача уровня — только явной кнопкой «+1» (слот 39) ниже.
                 Arcana current = Arcana.byId(data.arcanaActive());
                 Arcana[] order = Arcana.values();
                 Arcana next = current == null ? order[0]
                         : (current.ordinal() + 1 >= order.length ? null : order[current.ordinal() + 1]);
-                if (next == null) {
-                    data.arcanaActive(null);
-                } else {
-                    if (data.arcanaLevelOf(next.id()) <= 0) data.arcanaSetLevel(next.id(), 1);
-                    data.arcanaActive(next.id());
-                }
+                data.arcanaActive(next == null ? null : next.id());
             }
             case 39 -> {
                 Arcana current = Arcana.byId(data.arcanaActive());

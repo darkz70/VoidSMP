@@ -83,6 +83,54 @@ final class ArcanaGeo {
         }
     }
 
+    /** Контур окружности на земле вокруг кастера (заданное число точек). */
+    static void circleOutline(Player caster, Arcana element, double radius, int points) {
+        Location c = caster.getLocation().add(0, 0.08, 0);
+        for (int i = 0; i < points; i++) {
+            double angle = Math.PI * 2 * i / points;
+            dot(caster, element, c.clone().add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius));
+        }
+    }
+
+    /**
+     * Контур правильного n-угольника (3 — треугольник, 4 — квадрат, и т.д.) на земле
+     * вокруг кастера, с произвольным поворотом — рисуется «обходом» по рёбрам, а не
+     * просто вершинами, поэтому получается чёткая геометрическая фигура, а не облако точек.
+     */
+    static void polygon(Player caster, Arcana element, double radius, int sides, double rotationDeg) {
+        Location c = caster.getLocation().add(0, 0.08, 0);
+        double rot = Math.toRadians(rotationDeg);
+        Location[] verts = new Location[sides];
+        for (int i = 0; i < sides; i++) {
+            double angle = rot + Math.PI * 2 * i / sides;
+            verts[i] = c.clone().add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+        }
+        for (int i = 0; i < sides; i++) {
+            Location a = verts[i];
+            Location b = verts[(i + 1) % sides];
+            double dist = a.distance(b);
+            int steps = Math.max(1, (int) (dist / 0.35));
+            for (int s = 0; s <= steps; s++) {
+                double t = (double) s / steps;
+                Location p = a.clone().add(b.toVector().subtract(a.toVector()).multiply(t));
+                dot(caster, element, p);
+            }
+        }
+    }
+
+    /**
+     * #18f — «магический круг» под кастером при каждом каст-заклинании: окружность +
+     * вписанный правильный многоугольник (число сторон растёт с уровнем — 3 → 6),
+     * плавно вращающийся во времени. Чисто косметика (без урона/эффектов), чтобы каст
+     * смотрелся эффектнее. Вызывается централизованно из {@link ArcanaSystem#cast}.
+     */
+    static void castSigil(Player caster, Arcana element, int level) {
+        int sides = level >= 15 ? 6 : level >= 8 ? 5 : level >= 4 ? 4 : 3;
+        double rotation = (System.currentTimeMillis() / 8L) % 360;
+        circleOutline(caster, element, 1.3, 30);
+        polygon(caster, element, 0.95, sides, rotation);
+    }
+
     /** Крестовидный узор на земле (четыре луча) — альтернатива кольцу для разнообразия. */
     static void crossBurst(Player caster, Arcana element, double length) {
         Location c = caster.getLocation().add(0, 0.1, 0);

@@ -2,7 +2,10 @@ package me.darkz70.quirks.listener;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import me.darkz70.quirks.VoidQuirksPlugin;
 import me.darkz70.quirks.mechanic.RelicItems;
@@ -35,6 +38,21 @@ public final class MaceListener implements Listener {
     private static final String CD_KEY = "mace-attack";
     private static final String CD_MSG_KEY = "mace-attack-msg";
 
+    /**
+     * #18i: жертва -> момент последнего удара любой из версий «Булавы из Невергейта»
+     * (обычная реликвия ИЛИ одноразовый двойник). Используется {@link MagicDeathListener},
+     * чтобы при смерти ВСЕГДА показать единое сообщение про булаву — вне зависимости от
+     * того, кто бил (даже если бил ОП, обычно скрываемый как «магия»).
+     */
+    private static final Map<UUID, Long> MACE_HIT = new HashMap<>();
+    private static final long MACE_DEATH_WINDOW_MS = 5_000;
+
+    /** true — жертва недавно получила удар «Булавой из Невергейта» (любой версии). */
+    public static boolean recentlyHitByMace(UUID victimId) {
+        Long until = MACE_HIT.get(victimId);
+        return until != null && System.currentTimeMillis() <= until;
+    }
+
     private final VoidQuirksPlugin plugin;
 
     public MaceListener(VoidQuirksPlugin plugin) {
@@ -66,6 +84,9 @@ public final class MaceListener implements Listener {
         if (!once && !RelicItems.isNevergateMace(weapon)) return;
 
         event.setDamage(event.getDamage() * 5.0);
+        if (event.getEntity() instanceof Player victim) {
+            MACE_HIT.put(victim.getUniqueId(), System.currentTimeMillis() + MACE_DEATH_WINDOW_MS);
+        }
         Location hit = event.getEntity().getLocation();
         shakeScreens(hit, 50);
         // #5: цель — 5..15 блоков за удар (было фактически 2-5 в разрежённой местности,
