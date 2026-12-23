@@ -2,21 +2,31 @@ package me.darkz70.quirks.boss;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 
 /**
  * Активный бой с одним боссом: сущность + боссбар + состояние фаз/способностей.
  * Живёт, пока жив {@link #entity}; {@link BossManager} тикает все активные фаиты.
+ *
+ * <p>Item 19 (кастомная модель): {@link #entity} — невидимый немой моб-носитель
+ * (хитбокс + ИИ/пути), {@link #rig} — отдельная видимая ItemDisplay-сущность
+ * с кастомной 3D-моделью демона, едущая верхом на носителе; её трансформацию
+ * (поворот к игроку, покачивание при ходьбе, рывок при атаке, анимация смерти)
+ * каждые несколько тиков обновляет {@link BossManager#tickVisuals()}.</p>
  */
 public final class BossFight {
 
     public final BossKind kind;
     public final LivingEntity entity;
+    public final Display rig;
     public final BossBar bar;
     public final Location spawnPoint;
     public final List<UUID> minions = new ArrayList<>();
@@ -30,12 +40,30 @@ public final class BossFight {
     /** millis — до какого момента Люцифер отражает часть входящего урона (своя способность). */
     public long reflectUntil = 0;
 
-    public BossFight(BossKind kind, LivingEntity entity, BossBar bar) {
+    /** Морте «останавливает время»: кого заморозил и до какого millis (урон при этом НЕ блокируется). */
+    public final Map<UUID, Long> timeFrozenUntil = new ConcurrentHashMap<>();
+
+    /** Накопленная фаза анимации ходьбы для рига (радианы, растёт пока носитель движется). */
+    public double walkPhase = 0.0;
+    /** millis — до какого момента рига играет анимацию «рывок атаки». */
+    public long attackPulseUntil = 0;
+    /** millis — до какого момента рига играет анимацию «вспышка попадания». */
+    public long hitFlashUntil = 0;
+    /** true, когда уже запущена анимация смерти (не повторять). */
+    public boolean dying = false;
+
+    public BossFight(BossKind kind, LivingEntity entity, Display rig, BossBar bar) {
         this.kind = kind;
         this.entity = entity;
+        this.rig = rig;
         this.bar = bar;
         this.spawnPoint = entity.getLocation();
         this.nextAbilityAt = System.currentTimeMillis() + 4000;
+    }
+
+    public boolean isTimeFrozen(UUID playerId) {
+        Long until = timeFrozenUntil.get(playerId);
+        return until != null && until > System.currentTimeMillis();
     }
 
     public double healthFraction() {

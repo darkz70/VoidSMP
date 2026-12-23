@@ -42,7 +42,8 @@ final class BossAbilities {
         KIT.put(BossKind.ERIS, List.of(BossAbilities::mirrorBlink, BossAbilities::discordPulse, BossAbilities::chaosBurst));
         KIT.put(BossKind.STAGNIS, List.of(BossAbilities::rot, BossAbilities::stasis, BossAbilities::decay));
         KIT.put(BossKind.LUCIFER, List.of(BossAbilities::flameCrown, BossAbilities::prideReflect, BossAbilities::fallenLight));
-        KIT.put(BossKind.MORTE, List.of(BossAbilities::soulReaper, BossAbilities::deathCall, BossAbilities::scytheOfFate));
+        KIT.put(BossKind.MORTE, List.of(BossAbilities::soulReaper, BossAbilities::deathCall,
+                BossAbilities::scytheOfFate, BossAbilities::timeStop));
 
         ULTIMATE.put(BossKind.LUCIFER, BossAbilities::prideUltimate);
         ULTIMATE.put(BossKind.MORTE, BossAbilities::reaperUltimate);
@@ -458,6 +459,70 @@ final class BossAbilities {
         target.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 100, 0, false, true));
         target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 1, false, true));
         burst(target.getLocation().add(0, 1, 0), Particle.SOUL, 16, 0.5, 0.05);
+    }
+
+    /**
+     * Фирменная способность Морте — «остановка времени» (как у причуды «Демон Азарта»,
+     * см. {@link me.darkz70.quirks.mechanic.DemonAzartaSystem}): игроки рядом замирают
+     * на несколько секунд (не двигаются, не бьют, не едят/не строят), но УРОН по ним
+     * не блокируется — Морте тем временем бьёт свободно. В конце замирания — штрафной
+     * удар по ближайшему, кто ещё не отошёл. Подчёркивает лор: он не просто самый
+     * сильный демон, у него есть абсолютно уникальный, не повторяющийся трюк.
+     */
+    private static void timeStop(VoidQuirksPlugin plugin, BossFight fight) {
+        List<Player> targets = fight.playersInRadius(14);
+        if (targets.isEmpty()) return;
+        long durationMillis = 4000;
+        Location at = fight.entity.getLocation();
+        fight.entity.getWorld().playSound(at, Sound.ENTITY_WITHER_SPAWN, 0.8f, 0.8f);
+        ring(at, Particle.SOUL, 5, 30);
+        burst(at.clone().add(0, 1, 0), Particle.REVERSE_PORTAL, 30, 1.2, 0.02);
+
+        net.kyori.adventure.title.Title.Times times = net.kyori.adventure.title.Title.Times.times(
+                java.time.Duration.ofMillis(200), java.time.Duration.ofMillis(durationMillis), java.time.Duration.ofMillis(300));
+        net.kyori.adventure.title.Title title = net.kyori.adventure.title.Title.title(
+                net.kyori.adventure.text.Component.text("ВРЕМЯ ОСТАНОВЛЕНО",
+                        net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY),
+                net.kyori.adventure.text.Component.text("Морте играет со временем, пока ты скован...",
+                        net.kyori.adventure.text.format.NamedTextColor.GRAY),
+                times);
+        for (Player p : targets) {
+            plugin.bossManager().freezeTime(fight, p, durationMillis);
+            p.showTitle(title);
+            p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.5f, 1.4f);
+        }
+
+        new org.bukkit.scheduler.BukkitRunnable() {
+            int ticks = (int) (durationMillis / 1000L * 20L);
+
+            @Override
+            public void run() {
+                ticks -= 5;
+                if (!fight.entity.isValid() || fight.entity.isDead()) {
+                    cancel();
+                    return;
+                }
+                for (Player p : targets) {
+                    if (!p.isOnline() || !fight.isTimeFrozen(p.getUniqueId())) continue;
+                    p.getWorld().spawnParticle(Particle.REVERSE_PORTAL, p.getLocation().add(0, 1, 0), 10, 0.3, 0.6, 0.3, 0.01);
+                    p.getWorld().spawnParticle(Particle.SOUL, p.getLocation(), 4, 0.25, 0.1, 0.25, 0.01);
+                }
+                if (ticks <= 0) {
+                    for (Player p : targets) {
+                        if (p.isOnline()) {
+                            p.sendMessage(net.kyori.adventure.text.Component.text("Время снова идёт...",
+                                    net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY));
+                        }
+                    }
+                    Player punish = fight.nearestPlayer(6);
+                    if (punish != null) {
+                        punish.damage(fight.kind.attackDamage * 0.7, fight.entity);
+                        burst(punish.getLocation().add(0, 1, 0), Particle.SOUL, 14, 0.5, 0.04);
+                    }
+                    cancel();
+                }
+            }
+        }.runTaskTimer(plugin, 5L, 5L);
     }
 
     /** Ультимативка Морте на &lt;=25% ХП: он сбрасывает маску — "на деле сильнейший". */

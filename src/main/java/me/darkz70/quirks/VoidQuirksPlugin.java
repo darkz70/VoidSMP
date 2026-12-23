@@ -149,6 +149,8 @@ public final class VoidQuirksPlugin extends JavaPlugin {
         // Item 19: испытание 9 демонов-грехов (Ашер/Аномия/Гулла/Рагиэль/Мамон/Эрис/Стагнис/Люцифер/Морте)
         bossManager = new me.darkz70.quirks.boss.BossManager(this);
         new me.darkz70.quirks.boss.BossTask(bossManager).runTaskTimer(this, 60L, 20L);
+        // Кастомный риг демона (Item 19) тикается чаще способностей — поворот/покачивание/пульс
+        Bukkit.getScheduler().runTaskTimer(this, bossManager::tickVisuals, 60L, 2L);
         {
             me.darkz70.quirks.boss.BossDemonCommand bossCmd = new me.darkz70.quirks.boss.BossDemonCommand(this, bossManager);
             PluginCommand bossDemon = getCommand("bossdemon");
@@ -404,6 +406,10 @@ public final class VoidQuirksPlugin extends JavaPlugin {
 
     public me.darkz70.quirks.mechanic.SculkDomeManager domes() {
         return domes;
+    }
+
+    public me.darkz70.quirks.boss.BossManager bossManager() {
+        return bossManager;
     }
 
     public me.darkz70.quirks.mechanic.RelicBlocks relicBlocks() {

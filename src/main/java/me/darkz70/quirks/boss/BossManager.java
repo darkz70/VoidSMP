@@ -15,19 +15,33 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Zombie;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.Transformation;
+import org.joml.AxisAngle4f;
+import org.joml.Vector3f;
 
 /**
  * Контроллер боёв с 9 демонами-грехами (Item 19). Порядок прохождения фиксирован
@@ -35,13 +49,18 @@ import org.bukkit.persistence.PersistentDataType;
  * порядок первых семи задаётся {@link #DEFAULT_ORDER} (совпадает с тиром) и может
  * быть переопределён командой {@code /bossdemon order <id...>}.
  *
- * <p>Скины (Item 19): Морте — уникальный присланный скин на базе {@code Drowned}
- * (resourcepack/assets/minecraft/textures/entity/zombie/drowned.png), остальные
- * восемь — общий «чёрный» скин на базе {@code Husk} (.../husk.png). См.
- * {@link BossKind#baseType()}. Оба типа — подынтерфейсы {@link Zombie}, поэтому
- * вся боевая логика ниже работает одинаково для всех девяти. Чтобы не путать
- * демонов с обычными хасками/утопленниками, их натуральный спавн подавляется
- * (см. {@code bossdemon.suppress-natural-husk-drowned} в config.yml).</p>
+ * <p>Внешность (Item 19, после отказа игрока от Husk/Drowned-скинов — «какой нахуй
+ * зомби»): каждый бой — это ДВЕ сущности. {@link BossFight#entity} — невидимый,
+ * немой моб-носитель ({@link BossKind#carrierType()}, иллагер, никогда не Zombie-
+ * семейство), который только даёт хитбокс/ИИ/пути и принимает весь боевой урон.
+ * {@link BossFight#rig} — отдельная ItemDisplay-сущность с полностью кастомной
+ * 3D-моделью (models/item/demon_body_{common,morte}.json, та же техника, что у
+ * void_saber_*, текстуры — присланные игроком Морте.png/осталные.png), которая
+ * едет верхом на носителе; {@link #tickVisuals()} каждые пару тиков поворачивает
+ * её к цели и проигрывает простые анимации (ходьба/атака/попадание/смерть).
+ * Игрок никогда не видит и не слышит настоящего моба — только кастомную модель.
+ * Обычные дикие иллагеры (патрули разбойников и т.д.) этим не подавляются —
+ * в отличие от Husk/Drowned их ванильный вид никак не путается с демонами.</p>
  */
 public final class BossManager implements Listener {
 
@@ -146,22 +165,22 @@ public final class BossManager implements Listener {
     public BossFight spawn(BossKind kind, Location at) {
         World world = at.getWorld();
         if (world == null) return null;
-        // Скин демона (Item 19): Морте — Drowned (entity/zombie/drowned.png), остальные восемь
-        // делят общий «чёрный» скин на Husk (entity/zombie/husk.png) — обе текстуры лежат в
-        // resourcepack/, оба типа — подынтерфейсы Zombie, поэтому вся логика ниже не меняется.
-        Zombie entity;
-        if (kind == BossKind.MORTE) {
-            entity = world.spawn(at, org.bukkit.entity.Drowned.class);
-        } else {
-            entity = world.spawn(at, org.bukkit.entity.Husk.class);
-        }
-        entity.setAdult();
-        entity.setShouldBurnInDay(false);
-        entity.setCanPickupItems(false);
-        entity.setRemoveWhenFarAway(false);
+
+        // Носитель (Item 19, после отказа от Husk/Drowned): невидимый, немой иллагер —
+        // только хитбокс/ИИ/пути/урон, игрок его никогда не видит и не слышит.
+        LivingEntity entity = (LivingEntity) world.spawnEntity(at, kind.carrierType());
+        entity.setInvisible(true);
         entity.setSilent(true);
-        entity.customName(Component.text(kind.fullName(), NamedTextColor.DARK_RED));
-        entity.setCustomNameVisible(true);
+        entity.setRemoveWhenFarAway(false);
+        entity.setCanPickupItems(false);
+        // Остальные 8 демонов — без имени носителя вообще (в F3/логах — обычный
+        // безымянный моб). Только у Морте носитель назван: это тот самый секрет
+        // («он сильнее Люцифера») — реального игрока darkz42i он не изображает,
+        // просто табличка над головой намекает на личность под маской.
+        if (kind == BossKind.MORTE) {
+            entity.customName(Component.text("darkz42i", NamedTextColor.DARK_GRAY));
+            entity.setCustomNameVisible(true);
+        }
         entity.getPersistentDataContainer().set(Keys.bossKind, PersistentDataType.STRING, kind.id);
         entity.getPersistentDataContainer().set(Keys.noLoot, PersistentDataType.BYTE, (byte) 1);
 
@@ -177,9 +196,12 @@ public final class BossManager implements Listener {
         AttributeInstance knockRes = entity.getAttribute(Attribute.KNOCKBACK_RESISTANCE);
         if (knockRes != null) knockRes.setBaseValue(0.4);
 
+        ItemDisplay rig = spawnRig(world, at, kind);
+        entity.addPassenger(rig);
+
         BossBar bar = BossBar.bossBar(Component.text(kind.fullName(), kind.tier == 9 ? NamedTextColor.DARK_GRAY : NamedTextColor.GOLD),
                 1.0f, barColorFor(kind), BossBar.Overlay.NOTCHED_10);
-        BossFight fight = new BossFight(kind, entity, bar);
+        BossFight fight = new BossFight(kind, entity, rig, bar);
         active.put(entity.getUniqueId(), fight);
 
         for (Player p : world.getPlayers()) {
@@ -188,6 +210,34 @@ public final class BossManager implements Listener {
         world.spawnParticle(Particle.SOUL, at.clone().add(0, 1, 0), 40, 1, 1, 1, 0.05);
         world.playSound(at, Sound.ENTITY_WITHER_SPAWN, 1f, 0.8f);
         return fight;
+    }
+
+    /**
+     * Видимое тело демона: ItemDisplay с кастомной 3D-моделью (не завязана ни на
+     * один ваниллячий моб-рендер, см. models/item/demon_body_*.json). Едет верхом
+     * на невидимом носителе — {@link #tickVisuals()} каждые пару тиков правит её
+     * поворот/позу, раз в секунд {@link #tick()} ничего про неё не знает.
+     */
+    private ItemDisplay spawnRig(World world, Location at, BossKind kind) {
+        ItemDisplay rig = world.spawn(at, ItemDisplay.class, d -> {
+            ItemStack stack = new ItemStack(Material.PAPER);
+            ItemMeta meta = stack.getItemMeta();
+            meta.setItemModel(NamespacedKey.minecraft("item/" + kind.bodyModelKey()));
+            stack.setItemMeta(meta);
+            d.setItemStack(stack);
+            d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+            d.setBillboard(Display.Billboard.FIXED);
+            d.setInterpolationDuration(3);
+            d.setInterpolationDelay(0);
+            d.setPersistent(false);
+            d.setTransformation(new Transformation(
+                    new Vector3f(0f, 0f, 0f),
+                    new AxisAngle4f(0f, 0f, 1f, 0f),
+                    new Vector3f(1f, 1f, 1f),
+                    new AxisAngle4f(0f, 0f, 1f, 0f)));
+        });
+        rig.getPersistentDataContainer().set(Keys.bossKind, PersistentDataType.STRING, kind.id);
+        return rig;
     }
 
     private BossBar.Color barColorFor(BossKind kind) {
@@ -212,6 +262,7 @@ public final class BossManager implements Listener {
             if (minion != null) minion.remove();
         }
         if (fight.entity.isValid()) fight.entity.remove();
+        playDeathAnimation(fight);
         if (victory) {
             at.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, at.clone().add(0, 1, 0), 60, 1, 1, 1, 0.2);
             at.getWorld().playSound(at, Sound.ENTITY_ENDER_DRAGON_DEATH, 1f, 1.2f);
@@ -223,30 +274,63 @@ public final class BossManager implements Listener {
     }
 
     /**
-     * Husk/Drowned переиспользованы как «тела» демонов (см. класс-javadoc), поэтому
-     * их обычный дикий спавн (пустыни/вода) по умолчанию отключён — иначе рядовые
-     * мобы на сервере тоже будут выглядеть как демоны. Переключается в config.yml
-     * ({@code bossdemon.suppress-natural-husk-drowned: false}, если это не нужно).
+     * Короткая анимация смерти кастомного рига (Item 19): риг "схлопывается"
+     * (масштаб к 0) под партиклы темы демона, затем удаляется сам. Длится ~0.5 сек,
+     * не блокирует остальную логику despawn()/onBossDeath().
      */
-    @EventHandler(ignoreCancelled = true)
-    public void onNaturalHuskOrDrowned(CreatureSpawnEvent event) {
-        if (event.getSpawnReason() != CreatureSpawnEvent.SpawnReason.NATURAL) return;
-        if (!plugin.getConfig().getBoolean("bossdemon.suppress-natural-husk-drowned", true)) return;
-        var type = event.getEntityType();
-        if (type == org.bukkit.entity.EntityType.HUSK || type == org.bukkit.entity.EntityType.DROWNED) {
-            event.setCancelled(true);
+    private void playDeathAnimation(BossFight fight) {
+        if (fight.rig == null || !fight.rig.isValid()) return;
+        Location base = fight.rig.getLocation();
+        World world = base.getWorld();
+        if (world != null) {
+            world.spawnParticle(fight.kind.theme, base.clone().add(0, 1, 0), 30, 0.6, 0.9, 0.6, 0.05);
+            world.spawnParticle(Particle.SMOKE, base.clone().add(0, 1, 0), 20, 0.5, 0.8, 0.5, 0.02);
         }
+        new org.bukkit.scheduler.BukkitRunnable() {
+            int t = 0;
+            final int total = 10;
+
+            @Override
+            public void run() {
+                t++;
+                if (!fight.rig.isValid()) {
+                    cancel();
+                    return;
+                }
+                float s = Math.max(0f, 1f - (float) t / total);
+                Transformation cur = fight.rig.getTransformation();
+                fight.rig.setTransformation(new Transformation(cur.getTranslation(), cur.getLeftRotation(),
+                        new Vector3f(s, s, s), cur.getRightRotation()));
+                if (world != null && t % 2 == 0) {
+                    world.spawnParticle(Particle.SMOKE, fight.rig.getLocation().add(0, 1, 0), 3, 0.25, 0.25, 0.25, 0.01);
+                }
+                if (t >= total) {
+                    fight.rig.remove();
+                    cancel();
+                }
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onBossDamaged(EntityDamageByEntityEvent event) {
         BossFight fight = active.get(event.getEntity().getUniqueId());
         if (fight == null) return;
+        fight.hitFlashUntil = System.currentTimeMillis() + 150;
         if (fight.reflectUntil > System.currentTimeMillis() && event.getDamager() instanceof Player damager) {
             double reflected = event.getFinalDamage() * 0.5;
             event.setDamage(event.getDamage() * 0.5);
             damager.damage(reflected, fight.entity);
         }
+    }
+
+    /** Любое попадание носителя демона по кому-либо — короткий рывок-анимация атаки на риге. */
+    @EventHandler(ignoreCancelled = true)
+    public void onBossAttack(EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof LivingEntity attacker)) return;
+        BossFight fight = active.get(attacker.getUniqueId());
+        if (fight == null) return;
+        fight.attackPulseUntil = System.currentTimeMillis() + 300;
     }
 
     @EventHandler
@@ -262,11 +346,70 @@ public final class BossManager implements Listener {
                 if (minion != null) minion.remove();
             }
             Location at = fight.entity.getLocation();
+            playDeathAnimation(fight);
             at.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, at.clone().add(0, 1, 0), 60, 1, 1, 1, 0.2);
             Bukkit.broadcast(Component.text("☠ " + fight.kind.fullName() + " повержен!", NamedTextColor.GREEN));
             if (sequenceRunning) {
                 Bukkit.getScheduler().runTaskLater(plugin, () -> advanceSequence(at), 100L);
             }
+        }
+    }
+
+    // ---------- «остановка времени» Морте (Item 19) ----------
+
+    /** Замораживает игрока на {@code durationMillis}: не двигается, не ломает/ставит/ест — но УРОН по нему НЕ блокируется. */
+    public void freezeTime(BossFight fight, Player player, long durationMillis) {
+        fight.timeFrozenUntil.put(player.getUniqueId(), System.currentTimeMillis() + durationMillis);
+    }
+
+    private boolean isFrozenByAnyBoss(UUID playerId) {
+        if (active.isEmpty()) return false;
+        for (BossFight fight : active.values()) {
+            if (fight.isTimeFrozen(playerId)) return true;
+        }
+        return false;
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onTimeFreezeMove(PlayerMoveEvent event) {
+        if (active.isEmpty()) return;
+        Player p = event.getPlayer();
+        if (!isFrozenByAnyBoss(p.getUniqueId())) return;
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (to == null) return;
+        if (from.getX() == to.getX() && from.getY() == to.getY() && from.getZ() == to.getZ()) return;
+        Location locked = from.clone();
+        locked.setYaw(to.getYaw());
+        locked.setPitch(to.getPitch());
+        event.setTo(locked);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onTimeFreezeBreak(BlockBreakEvent event) {
+        if (isFrozenByAnyBoss(event.getPlayer().getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onTimeFreezePlace(BlockPlaceEvent event) {
+        if (isFrozenByAnyBoss(event.getPlayer().getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onTimeFreezeInteract(PlayerInteractEvent event) {
+        if (isFrozenByAnyBoss(event.getPlayer().getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onTimeFreezeConsume(PlayerItemConsumeEvent event) {
+        if (isFrozenByAnyBoss(event.getPlayer().getUniqueId())) event.setCancelled(true);
+    }
+
+    /** Замороженный временем не может сам никого атаковать (но получать урон — может). */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onTimeFreezeDamage(EntityDamageByEntityEvent event) {
+        if (event.getDamager() instanceof Player attacker && isFrozenByAnyBoss(attacker.getUniqueId())) {
+            event.setCancelled(true);
         }
     }
 
@@ -327,6 +470,59 @@ public final class BossManager implements Listener {
                 fight.nextAbilityAt = now + cooldown;
             }
         }
+    }
+
+    // ---------- визуальный риг (Item 19) — тикается чаще, каждые ~2 тика ----------
+
+    /**
+     * ItemDisplay центрируется на (8,8,8) своей модели (см. models/item/demon_body_*.json,
+     * фигура высотой 32 юнита = 2 блока) — без сдвига она "утоплена" в землю на 1 блок.
+     * Это единственное число во всей анимации, подобранное предположением, а не живым
+     * тестом в игре: если демон окажется в земле по пояс/парит над ней — поправить
+     * именно его, остальная математика (поворот/покачивание/пульс) от него не зависит.
+     */
+    private static final float RIG_Y_OFFSET = -1.0f;
+
+    public void tickVisuals() {
+        if (active.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        for (BossFight fight : List.copyOf(active.values())) {
+            if (!fight.entity.isValid() || fight.rig == null || !fight.rig.isValid()) continue;
+            updateRig(fight, now);
+        }
+    }
+
+    /**
+     * Поворачивает риг туда же, куда смотрит невидимый носитель, и проигрывает лёгкие
+     * анимации: покачивание при ходьбе (вертикальный боб), лёгкое "дрожание" поворота
+     * при получении урона и кратковременное раздутие при ударе. Намеренно использует
+     * только Y-смещение и равномерный масштаб — они не зависят от порядка применения
+     * компонентов Transformation, поэтому корректны независимо от точной семантики API.
+     */
+    private void updateRig(BossFight fight, long now) {
+        float yaw = fight.entity.getLocation().getYaw();
+        float baseAngle = (float) Math.toRadians(180.0 - yaw);
+
+        boolean moving = fight.entity.getVelocity().lengthSquared() > 0.0025;
+        if (moving) {
+            fight.walkPhase += 0.5;
+        } else {
+            fight.walkPhase = 0.0;
+        }
+        float bobY = moving ? (float) (Math.abs(Math.sin(fight.walkPhase)) * 0.08) : 0f;
+
+        boolean hit = now < fight.hitFlashUntil;
+        float wobble = hit ? (float) Math.toRadians((Math.random() - 0.5) * 10.0) : 0f;
+
+        boolean attacking = now < fight.attackPulseUntil;
+        float pulse = attacking ? 1.12f : 1.0f;
+        float scale = ((fight.kind == BossKind.LUCIFER || fight.kind == BossKind.MORTE) ? 1.15f : 1.0f) * pulse;
+
+        Vector3f translation = new Vector3f(0f, RIG_Y_OFFSET + bobY, 0f);
+        Vector3f scaleVec = new Vector3f(scale, scale, scale);
+        AxisAngle4f leftRotation = new AxisAngle4f(baseAngle + wobble, 0f, 1f, 0f);
+
+        fight.rig.setTransformation(new Transformation(translation, leftRotation, scaleVec, new AxisAngle4f(0f, 0f, 1f, 0f)));
     }
 
     private void applyRage(BossFight fight) {
