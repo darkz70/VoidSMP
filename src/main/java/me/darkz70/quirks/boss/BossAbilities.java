@@ -33,17 +33,35 @@ final class BossAbilities {
     private static final Map<BossKind, List<BossAbility>> KIT = new EnumMap<>(BossKind.class);
     private static final Map<BossKind, BossAbility> ULTIMATE = new EnumMap<>(BossKind.class);
 
+    /**
+     * Стихийные магии (новое, поверх уникальных способностей): у каждого из 8
+     * "обычных" демонов — ровно одна стихия, закреплённая по порядку тиров
+     * (Ашер→Огонь, Аномия→Тьма, Гулла→Яд, Рагиэль→Молния, Мамон→Земля, Эрис→Воздух,
+     * Стагнис→Вода, Люцифер→Лёд) — не случайный выбор при каждом бою, а фиксированная
+     * «подпись» демона. Морте — хозяин всех восьми сразу (ещё одно подтверждение,
+     * что он, а не Люцифер, истинно сильнейший).
+     */
     static {
-        KIT.put(BossKind.ASHER, List.of(BossAbilities::charmGaze, BossAbilities::heartbreakNova, BossAbilities::bloodBond));
-        KIT.put(BossKind.ANOMIA, List.of(BossAbilities::chaosBlink, BossAbilities::lawlessness, BossAbilities::realityWarp));
-        KIT.put(BossKind.GULLA, List.of(BossAbilities::devour, BossAbilities::bloat, BossAbilities::belch));
-        KIT.put(BossKind.RAGIEL, List.of(BossAbilities::fireLunge, BossAbilities::wrathNova, BossAbilities::flameRoar));
-        KIT.put(BossKind.MAMON, List.of(BossAbilities::goldRush, BossAbilities::greedTouch, BossAbilities::midasTouch));
-        KIT.put(BossKind.ERIS, List.of(BossAbilities::mirrorBlink, BossAbilities::discordPulse, BossAbilities::chaosBurst));
-        KIT.put(BossKind.STAGNIS, List.of(BossAbilities::rot, BossAbilities::stasis, BossAbilities::decay));
-        KIT.put(BossKind.LUCIFER, List.of(BossAbilities::flameCrown, BossAbilities::prideReflect, BossAbilities::fallenLight));
+        KIT.put(BossKind.ASHER, List.of(BossAbilities::charmGaze, BossAbilities::heartbreakNova, BossAbilities::bloodBond,
+                BossAbilities::magicFire));
+        KIT.put(BossKind.ANOMIA, List.of(BossAbilities::chaosBlink, BossAbilities::lawlessness, BossAbilities::realityWarp,
+                BossAbilities::magicShadow));
+        KIT.put(BossKind.GULLA, List.of(BossAbilities::devour, BossAbilities::bloat, BossAbilities::belch,
+                BossAbilities::magicPoison));
+        KIT.put(BossKind.RAGIEL, List.of(BossAbilities::fireLunge, BossAbilities::wrathNova, BossAbilities::flameRoar,
+                BossAbilities::magicLightning));
+        KIT.put(BossKind.MAMON, List.of(BossAbilities::goldRush, BossAbilities::greedTouch, BossAbilities::midasTouch,
+                BossAbilities::magicEarth));
+        KIT.put(BossKind.ERIS, List.of(BossAbilities::mirrorBlink, BossAbilities::discordPulse, BossAbilities::chaosBurst,
+                BossAbilities::magicAir));
+        KIT.put(BossKind.STAGNIS, List.of(BossAbilities::rot, BossAbilities::stasis, BossAbilities::decay,
+                BossAbilities::magicWater));
+        KIT.put(BossKind.LUCIFER, List.of(BossAbilities::flameCrown, BossAbilities::prideReflect, BossAbilities::fallenLight,
+                BossAbilities::magicIce));
         KIT.put(BossKind.MORTE, List.of(BossAbilities::soulReaper, BossAbilities::deathCall,
-                BossAbilities::scytheOfFate, BossAbilities::timeStop));
+                BossAbilities::scytheOfFate, BossAbilities::timeStop,
+                BossAbilities::magicFire, BossAbilities::magicWater, BossAbilities::magicEarth, BossAbilities::magicAir,
+                BossAbilities::magicIce, BossAbilities::magicLightning, BossAbilities::magicPoison, BossAbilities::magicShadow));
 
         ULTIMATE.put(BossKind.LUCIFER, BossAbilities::prideUltimate);
         ULTIMATE.put(BossKind.MORTE, BossAbilities::reaperUltimate);
@@ -543,5 +561,122 @@ final class BossAbilities {
         }
         AttributeInstance dmg = fight.entity.getAttribute(Attribute.ATTACK_DAMAGE);
         if (dmg != null) dmg.setBaseValue(dmg.getBaseValue() + 4.0);
+    }
+
+    // ================= СТИХИЙНЫЕ МАГИИ (Ашер..Люцифер — по одной, Морте — все) =================
+
+    /** Огонь (Ашер): огненный снаряд в ближайшего игрока — урон + поджиг. */
+    private static void magicFire(VoidQuirksPlugin plugin, BossFight fight) {
+        Player target = fight.nearestPlayer(14);
+        if (target == null) return;
+        Location from = fight.entity.getLocation().add(0, 1.3, 0);
+        Location to = target.getLocation().add(0, 1, 0);
+        Vector dir = to.clone().subtract(from).toVector().normalize();
+        double dist = from.distance(to);
+        World world = from.getWorld();
+        for (double d = 0; d < dist; d += 0.5) {
+            world.spawnParticle(Particle.FLAME, from.clone().add(dir.clone().multiply(d)), 1, 0.05, 0.05, 0.05, 0.0);
+        }
+        world.playSound(from, Sound.ENTITY_BLAZE_SHOOT, 1f, 0.9f);
+        target.damage(fight.kind.attackDamage * 0.55, fight.entity);
+        target.setFireTicks(Math.max(target.getFireTicks(), 80));
+        burst(to, Particle.LAVA, 6, 0.3, 0.02);
+    }
+
+    /** Вода (Стагнис): волна воды — толкает и топит/замедляет всех рядом. */
+    private static void magicWater(VoidQuirksPlugin plugin, BossFight fight) {
+        Location at = fight.entity.getLocation();
+        World world = at.getWorld();
+        ring(at, Particle.SPLASH, 4, 24);
+        world.playSound(at, Sound.ENTITY_GENERIC_SPLASH, 1f, 0.8f);
+        for (Player p : fight.playersInRadius(7)) {
+            knockAway(fight.entity, p, 0.9);
+            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 80, 1, false, true));
+            p.damage(1.5, fight.entity);
+        }
+    }
+
+    /** Земля (Мамон): шипы из-под земли — урон + подброс. */
+    private static void magicEarth(VoidQuirksPlugin plugin, BossFight fight) {
+        World world = fight.entity.getWorld();
+        for (Player p : fight.playersInRadius(7)) {
+            Location at = p.getLocation();
+            world.spawnParticle(Particle.BLOCK, at, 30, 0.4, 0.6, 0.4, 0.0,
+                    org.bukkit.Material.STONE.createBlockData());
+            world.playSound(at, Sound.BLOCK_STONE_BREAK, 1f, 0.7f);
+            p.damage(fight.kind.attackDamage * 0.5, fight.entity);
+            Vector up = p.getVelocity().setY(0.55);
+            p.setVelocity(up);
+        }
+    }
+
+    /** Воздух (Эрис): порыв ветра — отбрасывает всех рядом и ненадолго поднимает в воздух. */
+    private static void magicAir(VoidQuirksPlugin plugin, BossFight fight) {
+        Location at = fight.entity.getLocation();
+        World world = at.getWorld();
+        burst(at.clone().add(0, 1, 0), Particle.CLOUD, 30, 1.4, 0.08);
+        world.playSound(at, Sound.ITEM_ELYTRA_FLYING, 1f, 1.2f);
+        for (Player p : fight.playersInRadius(8)) {
+            knockAway(fight.entity, p, 1.5);
+            p.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, 25, 0, false, true));
+        }
+    }
+
+    /** Лёд (Люцифер): ледяной выстрел — урон + заморозка (медленность и слабость). */
+    private static void magicIce(VoidQuirksPlugin plugin, BossFight fight) {
+        Player target = fight.nearestPlayer(14);
+        if (target == null) return;
+        Location from = fight.entity.getLocation().add(0, 1.3, 0);
+        Location to = target.getLocation().add(0, 1, 0);
+        Vector dir = to.clone().subtract(from).toVector().normalize();
+        double dist = from.distance(to);
+        World world = from.getWorld();
+        for (double d = 0; d < dist; d += 0.5) {
+            world.spawnParticle(Particle.SNOWFLAKE, from.clone().add(dir.clone().multiply(d)), 1, 0.05, 0.05, 0.05, 0.0);
+        }
+        world.playSound(from, Sound.BLOCK_GLASS_BREAK, 1f, 0.6f);
+        target.damage(fight.kind.attackDamage * 0.5, fight.entity);
+        target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100, 2, false, true));
+        target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 100, 0, false, true));
+    }
+
+    /** Молния (Рагиэль): удар молнии (только визуальный разряд, без поджога мира) по ближайшему игроку. */
+    private static void magicLightning(VoidQuirksPlugin plugin, BossFight fight) {
+        Player target = fight.nearestPlayer(16);
+        if (target == null) return;
+        World world = target.getWorld();
+        world.strikeLightningEffect(target.getLocation());
+        target.damage(fight.kind.attackDamage * 0.65, fight.entity);
+        target.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 60, 0, false, true));
+        for (Player other : fight.playersInRadius(4)) {
+            if (other.equals(target)) continue;
+            other.damage(fight.kind.attackDamage * 0.3, fight.entity);
+            world.strikeLightningEffect(other.getLocation());
+        }
+    }
+
+    /** Яд (Гулла): облако токсинов под игроками рядом — урон во времени + тошнота. */
+    private static void magicPoison(VoidQuirksPlugin plugin, BossFight fight) {
+        World world = fight.entity.getWorld();
+        for (Player p : fight.playersInRadius(7)) {
+            world.spawnParticle(Particle.DUST, p.getLocation().add(0, 0.2, 0), 25, 0.5, 0.3, 0.5, 0.0,
+                    new Particle.DustOptions(org.bukkit.Color.fromRGB(0x4CAF2E), 1.3f));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.POISON, 100, 1, false, true));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 60, 0, false, true));
+        }
+        world.playSound(fight.entity.getLocation(), Sound.ENTITY_SLIME_SQUISH, 1f, 0.5f);
+    }
+
+    /** Тьма (Аномия): волна тени — слепота + уязвимость, едва заметный силуэт демона во тьме. */
+    private static void magicShadow(VoidQuirksPlugin plugin, BossFight fight) {
+        Location at = fight.entity.getLocation();
+        World world = at.getWorld();
+        ring(at, Particle.SCULK_SOUL, 5, 28);
+        world.playSound(at, Sound.ENTITY_WARDEN_ROAR, 0.5f, 1.5f);
+        for (Player p : fight.playersInRadius(9)) {
+            p.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 80, 0, false, true));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 40, 0, false, true));
+            p.damage(2.0, fight.entity);
+        }
     }
 }
