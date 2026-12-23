@@ -5,6 +5,11 @@ api-version: '26.2'
 authors: [darkz70, ArenaAgent]
 description: Причуды расколотых душ VoidSMP — способности и дебаффы (3 уровня).
 website: https://github.com/darkz70/VoidSMP
+# ProtocolLib — необязательная мягкая зависимость (Item 19): если установлен,
+# маскирует реальный тип моба-носителя демонов (Illusioner/Vindicator) в F3
+# ("Targeted Entity") через BossDisguise. Без ProtocolLib плагин работает как
+# раньше — просто без этой маскировки.
+softdepend: [ProtocolLib]
 commands:
   quirk:
     description: Управление причудами душ

@@ -151,6 +151,15 @@ public final class VoidQuirksPlugin extends JavaPlugin {
         new me.darkz70.quirks.boss.BossTask(bossManager).runTaskTimer(this, 60L, 20L);
         // Кастомный риг демона (Item 19) тикается чаще способностей — поворот/покачивание/пульс
         Bukkit.getScheduler().runTaskTimer(this, bossManager::tickVisuals, 60L, 2L);
+        // Item 19: если на сервере стоит ProtocolLib (мягкая зависимость, см. plugin.yml) —
+        // прячем реальный тип моба-носителя демонов от F3+F6 "Targeted Entity". Без
+        // ProtocolLib просто не активируется, остальное работает как обычно.
+        if (Bukkit.getPluginManager().isPluginEnabled("ProtocolLib")) {
+            me.darkz70.quirks.boss.BossDisguise.register(this, bossManager);
+        } else {
+            getLogger().info("ProtocolLib не найден — тип моба-носителя демонов не маскируется в F3"
+                    + " (это опциональная строка \"Targeted Entity\", по умолчанию выключена у игрока).");
+        }
         {
             me.darkz70.quirks.boss.BossDemonCommand bossCmd = new me.darkz70.quirks.boss.BossDemonCommand(this, bossManager);
             PluginCommand bossDemon = getCommand("bossdemon");

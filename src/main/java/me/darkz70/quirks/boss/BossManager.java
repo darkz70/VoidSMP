@@ -80,6 +80,7 @@ public final class BossManager implements Listener {
     public BossManager(VoidQuirksPlugin plugin) {
         this.plugin = plugin;
         this.spawns = new BossSpawns(plugin);
+        this.rigYOffset = (float) plugin.getConfig().getDouble("bossdemon.rig-y-offset", -1.0);
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
@@ -477,11 +478,24 @@ public final class BossManager implements Listener {
     /**
      * ItemDisplay центрируется на (8,8,8) своей модели (см. models/item/demon_body_*.json,
      * фигура высотой 32 юнита = 2 блока) — без сдвига она "утоплена" в землю на 1 блок.
-     * Это единственное число во всей анимации, подобранное предположением, а не живым
-     * тестом в игре: если демон окажется в земле по пояс/парит над ней — поправить
-     * именно его, остальная математика (поворот/покачивание/пульс) от него не зависит.
+     * Подобрано предположением, а не живым тестом в игре — поэтому вынесено в
+     * конфиг ({@code bossdemon.rig-y-offset}) и доступно для правки на лету командой
+     * {@code /bossdemon rigoffset <число>} без пересборки плагина: если демон окажется
+     * в земле по пояс/парит над ней — админ поправит значение прямо на сервере, новое
+     * значение сразу же подхватят все активные риги (и переживёт рестарт).
      */
-    private static final float RIG_Y_OFFSET = -1.0f;
+    private float rigYOffset = -1.0f;
+
+    public float rigYOffset() {
+        return rigYOffset;
+    }
+
+    /** Правит вертикальное смещение рига на лету и сохраняет в config.yml (переживает рестарт). */
+    public void setRigYOffset(float value) {
+        this.rigYOffset = value;
+        plugin.getConfig().set("bossdemon.rig-y-offset", (double) value);
+        plugin.saveConfig();
+    }
 
     public void tickVisuals() {
         if (active.isEmpty()) return;
@@ -518,7 +532,7 @@ public final class BossManager implements Listener {
         float pulse = attacking ? 1.12f : 1.0f;
         float scale = ((fight.kind == BossKind.LUCIFER || fight.kind == BossKind.MORTE) ? 1.15f : 1.0f) * pulse;
 
-        Vector3f translation = new Vector3f(0f, RIG_Y_OFFSET + bobY, 0f);
+        Vector3f translation = new Vector3f(0f, rigYOffset + bobY, 0f);
         Vector3f scaleVec = new Vector3f(scale, scale, scale);
         AxisAngle4f leftRotation = new AxisAngle4f(baseAngle + wobble, 0f, 1f, 0f);
 

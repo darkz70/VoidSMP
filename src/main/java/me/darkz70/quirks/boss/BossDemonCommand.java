@@ -23,6 +23,9 @@ import org.jetbrains.annotations.NotNull;
  *   /bossdemon sequence stop           — остановить прогон (текущий босс остаётся)
  *   /bossdemon order <7 id без lucifer/morte> — переопределить порядок первых семи демонов
  *   /bossdemon kill                    — снять всех активных демонов (аварийная очистка)
+ *   /bossdemon rigoffset [число]       — правка вертикального смещения кастомного рига
+ *                                         на лету (без рестарта/пересборки), сохраняется
+ *                                         в config.yml (bossdemon.rig-y-offset)
  */
 public final class BossDemonCommand implements CommandExecutor, TabCompleter {
 
@@ -84,6 +87,7 @@ public final class BossDemonCommand implements CommandExecutor, TabCompleter {
                 manager.forceKillAll();
                 sender.sendMessage(Msg.color("&7Все активные демоны сняты."));
             }
+            case "rigoffset" -> handleRigOffset(sender, args);
             default -> sendHelp(sender);
         }
         return true;
@@ -167,6 +171,25 @@ public final class BossDemonCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Msg.color("&aПорядок обновлён. Люцифер — 8-й, Морте — 9-й (финал)."));
     }
 
+    /** /bossdemon rigoffset [число] — без аргумента показывает текущее значение, с аргументом — правит и сохраняет. */
+    private void handleRigOffset(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            sender.sendMessage(Msg.color("&eТекущее смещение рига по Y: &f" + manager.rigYOffset()
+                    + " &7(задать: /bossdemon rigoffset <число>, например -1.2)"));
+            return;
+        }
+        float value;
+        try {
+            value = Float.parseFloat(args[1].replace(',', '.'));
+        } catch (NumberFormatException ex) {
+            sender.sendMessage(Msg.color("&cУкажи число, например: /bossdemon rigoffset -1.2"));
+            return;
+        }
+        manager.setRigYOffset(value);
+        sender.sendMessage(Msg.color("&aСмещение рига по Y установлено: &f" + value
+                + " &7— применится сразу ко всем активным демонам (видно в течение ~2 тиков)."));
+    }
+
     private String idList() {
         return java.util.Arrays.stream(BossKind.values()).map(k -> k.id).collect(Collectors.joining(", "));
     }
@@ -178,6 +201,7 @@ public final class BossDemonCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Msg.color("&4/bossdemon sequence start|stop|next &7— управление прогоном из 9 раундов"));
         sender.sendMessage(Msg.color("&4/bossdemon order <7 id> &7— порядок первых семи (Люцифер/Морте фиксированы)"));
         sender.sendMessage(Msg.color("&4/bossdemon kill &7— снять всех активных демонов"));
+        sender.sendMessage(Msg.color("&4/bossdemon rigoffset [число] &7— правка высоты кастомного рига на лету"));
     }
 
     @Override
@@ -185,7 +209,7 @@ public final class BossDemonCommand implements CommandExecutor, TabCompleter {
                                        @NotNull String alias, @NotNull String[] args) {
         if (!Perms.isAdmin(sender)) return List.of();
         if (args.length == 1) {
-            return filter(List.of("list", "spawn", "sequence", "order", "setloc", "kill"), args[0]);
+            return filter(List.of("list", "spawn", "sequence", "order", "setloc", "kill", "rigoffset"), args[0]);
         }
         if (args.length == 2 && (args[0].equalsIgnoreCase("spawn") || args[0].equalsIgnoreCase("setloc"))) {
             List<String> ids = new ArrayList<>(java.util.Arrays.stream(BossKind.values()).map(k -> k.id).toList());

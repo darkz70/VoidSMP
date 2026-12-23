@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "me.darkz70"
-    version = "1.10.22"
+    version = "1.10.23"
 
 java {
     toolchain {
@@ -21,6 +21,10 @@ dependencies {
     // Paper 26.2 публикует API с версией "26.2.build.<N>-stable"
     // (актуальный N смотри на https://fill.papermc.io або в панели хостинга)
     compileOnly("io.papermc.paper:paper-api:26.2.build.129-stable")
+    // Item 19: мягкая зависимость для BossDisguise (маскировка типа моба-носителя
+    // в F3 "Targeted Entity"). Только compileOnly — на сервере должен стоять свой
+    // ProtocolLib.jar (plugin.yml: softdepend), в наш jar он не зашивается.
+    compileOnly("net.dmulloy2:ProtocolLib:5.4.0")
 }
 
 tasks.withType<JavaCompile> {

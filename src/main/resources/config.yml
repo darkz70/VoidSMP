@@ -508,3 +508,11 @@ server-list-ping:
 # BossManager. Текстуры (присланные игроком Морте.png/осталные.png) лежат в
 # resourcepack/assets/minecraft/textures/item/demon/{morte,common}.png —
 # заменить на финальный арт можно просто подменив эти PNG, без изменений в коде.
+bossdemon:
+  # Вертикальное смещение кастомного рига демона относительно носителя — подобрано
+  # предположением (см. javadoc BossManager#rigYOffset), правится на лету командой
+  # /bossdemon rigoffset <число> прямо на сервере, без рестарта/пересборки.
+  rig-y-offset: -1.0
+  # Маскировка типа моба-носителя (Illusioner/Vindicator) от F3+F6 "Targeted Entity" —
+  # требует установленного ProtocolLib (см. BossDisguise, plugin.yml: softdepend).
+  # Без ProtocolLib просто не активируется, отдельного переключателя не требует.
