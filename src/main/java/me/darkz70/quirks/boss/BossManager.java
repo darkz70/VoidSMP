@@ -13,7 +13,6 @@ import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
-import org.bukkit.DyeColor;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -21,15 +20,13 @@ import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.LeatherArmorMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 /**
@@ -38,11 +35,13 @@ import org.bukkit.persistence.PersistentDataType;
  * порядок первых семи задаётся {@link #DEFAULT_ORDER} (совпадает с тиром) и может
  * быть переопределён командой {@code /bossdemon order <id...>}.
  *
- * <p>Текущая визуализация «временная, как заглушка»: все девять демонов рождаются
- * из одной и той же базовой модели (зомби-гуманоид) в полностью чёрной кожаной
- * броне — это и есть «чёрный скин» из ТЗ. Когда появятся финальные модели/скины,
- * достаточно заменить {@link #dressDemon(LivingEntity, BossKind)} — остальная
- * система (способности/боссбар/очередность) не завязана на внешний вид.</p>
+ * <p>Скины (Item 19): Морте — уникальный присланный скин на базе {@code Drowned}
+ * (resourcepack/assets/minecraft/textures/entity/zombie/drowned.png), остальные
+ * восемь — общий «чёрный» скин на базе {@code Husk} (.../husk.png). См.
+ * {@link BossKind#baseType()}. Оба типа — подынтерфейсы {@link Zombie}, поэтому
+ * вся боевая логика ниже работает одинаково для всех девяти. Чтобы не путать
+ * демонов с обычными хасками/утопленниками, их натуральный спавн подавляется
+ * (см. {@code bossdemon.suppress-natural-husk-drowned} в config.yml).</p>
  */
 public final class BossManager implements Listener {
 
@@ -147,7 +146,15 @@ public final class BossManager implements Listener {
     public BossFight spawn(BossKind kind, Location at) {
         World world = at.getWorld();
         if (world == null) return null;
-        Zombie entity = world.spawn(at, Zombie.class);
+        // Скин демона (Item 19): Морте — Drowned (entity/zombie/drowned.png), остальные восемь
+        // делят общий «чёрный» скин на Husk (entity/zombie/husk.png) — обе текстуры лежат в
+        // resourcepack/, оба типа — подынтерфейсы Zombie, поэтому вся логика ниже не меняется.
+        Zombie entity;
+        if (kind == BossKind.MORTE) {
+            entity = world.spawn(at, org.bukkit.entity.Drowned.class);
+        } else {
+            entity = world.spawn(at, org.bukkit.entity.Husk.class);
+        }
         entity.setAdult();
         entity.setShouldBurnInDay(false);
         entity.setCanPickupItems(false);
@@ -170,8 +177,6 @@ public final class BossManager implements Listener {
         AttributeInstance knockRes = entity.getAttribute(Attribute.KNOCKBACK_RESISTANCE);
         if (knockRes != null) knockRes.setBaseValue(0.4);
 
-        dressDemon(entity, kind);
-
         BossBar bar = BossBar.bossBar(Component.text(kind.fullName(), kind.tier == 9 ? NamedTextColor.DARK_GRAY : NamedTextColor.GOLD),
                 1.0f, barColorFor(kind), BossBar.Overlay.NOTCHED_10);
         BossFight fight = new BossFight(kind, entity, bar);
@@ -183,29 +188,6 @@ public final class BossManager implements Listener {
         world.spawnParticle(Particle.SOUL, at.clone().add(0, 1, 0), 40, 1, 1, 1, 0.05);
         world.playSound(at, Sound.ENTITY_WITHER_SPAWN, 1f, 0.8f);
         return fight;
-    }
-
-    /** «Чёрный скин» (временная заглушка): кожаная броня, окрашенная в чёрный, на базовой гуманоид-модели. */
-    private void dressDemon(LivingEntity entity, BossKind kind) {
-        var equipment = entity.getEquipment();
-        if (equipment == null) return;
-        equipment.setHelmet(blackLeather(org.bukkit.Material.LEATHER_HELMET));
-        equipment.setChestplate(blackLeather(org.bukkit.Material.LEATHER_CHESTPLATE));
-        equipment.setLeggings(blackLeather(org.bukkit.Material.LEATHER_LEGGINGS));
-        equipment.setBoots(blackLeather(org.bukkit.Material.LEATHER_BOOTS));
-        equipment.setHelmetDropChance(0f);
-        equipment.setChestplateDropChance(0f);
-        equipment.setLeggingsDropChance(0f);
-        equipment.setBootsDropChance(0f);
-    }
-
-    private ItemStack blackLeather(org.bukkit.Material material) {
-        ItemStack item = new ItemStack(material);
-        if (item.getItemMeta() instanceof LeatherArmorMeta meta) {
-            meta.setColor(DyeColor.BLACK.getColor());
-            item.setItemMeta(meta);
-        }
-        return item;
     }
 
     private BossBar.Color barColorFor(BossKind kind) {
@@ -237,6 +219,22 @@ public final class BossManager implements Listener {
             if (sequenceRunning) {
                 Bukkit.getScheduler().runTaskLater(plugin, () -> advanceSequence(at), 100L);
             }
+        }
+    }
+
+    /**
+     * Husk/Drowned переиспользованы как «тела» демонов (см. класс-javadoc), поэтому
+     * их обычный дикий спавн (пустыни/вода) по умолчанию отключён — иначе рядовые
+     * мобы на сервере тоже будут выглядеть как демоны. Переключается в config.yml
+     * ({@code bossdemon.suppress-natural-husk-drowned: false}, если это не нужно).
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onNaturalHuskOrDrowned(CreatureSpawnEvent event) {
+        if (event.getSpawnReason() != CreatureSpawnEvent.SpawnReason.NATURAL) return;
+        if (!plugin.getConfig().getBoolean("bossdemon.suppress-natural-husk-drowned", true)) return;
+        var type = event.getEntityType();
+        if (type == org.bukkit.entity.EntityType.HUSK || type == org.bukkit.entity.EntityType.DROWNED) {
+            event.setCancelled(true);
         }
     }
 

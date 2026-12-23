@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "me.darkz70"
-    version = "1.10.19"
+    version = "1.10.20"
 
 java {
     toolchain {

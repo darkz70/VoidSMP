@@ -2,6 +2,7 @@ package me.darkz70.quirks.boss;
 
 import org.bukkit.Color;
 import org.bukkit.Particle;
+import org.bukkit.entity.EntityType;
 
 /**
  * 9 демонов-грехов — боссы VoidSMP. Порядок (tier 1..9) задаёт примерную силу и
@@ -57,6 +58,17 @@ public enum BossKind {
     /** "Ашер, Демон Страсти" — полное имя для чата/логов (без цветов). */
     public String fullName() {
         return shortName + ", " + title;
+    }
+
+    /**
+     * Базовый тип моба для «скина» (Item 19 — присланные игроком текстуры лежат
+     * в resourcepack как entity/zombie/husk.png и entity/zombie/drowned.png).
+     * Морте — единственный, у кого отдельный узнаваемый скин; остальные восемь
+     * делят один и тот же общий «чёрный» скин на другом типе тела, чтобы два
+     * вида текстур не конфликтовали на одной модели.
+     */
+    public EntityType baseType() {
+        return this == MORTE ? EntityType.DROWNED : EntityType.HUSK;
     }
 
     public static BossKind byId(String id) {
