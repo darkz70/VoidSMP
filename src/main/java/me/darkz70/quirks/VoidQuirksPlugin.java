@@ -47,6 +47,7 @@ public final class VoidQuirksPlugin extends JavaPlugin {
     private me.darkz70.quirks.mechanic.SculkDomeManager domes;
     private me.darkz70.quirks.mechanic.RelicBlocks relicBlocks;
     private me.darkz70.quirks.arcana.ArcanaSystem arcana;
+    private me.darkz70.quirks.boss.BossManager bossManager;
 
     @Override
     public void onEnable() {
@@ -145,6 +146,17 @@ public final class VoidQuirksPlugin extends JavaPlugin {
         new me.darkz70.quirks.listener.MaceListener(this); // #99: кулдаун булавы + Nevergate's Mace
         new me.darkz70.quirks.mechanic.LoupeSystem(this); // лупа/супер лупа: история взаимодействий с блоком
         new me.darkz70.quirks.mechanic.DemonAzartaSystem(this); // причуда «Демон Азарта»: Око Азарта, контракты, остановка времени
+        // Item 19: испытание 9 демонов-грехов (Ашер/Аномия/Гулла/Рагиэль/Мамон/Эрис/Стагнис/Люцифер/Морте)
+        bossManager = new me.darkz70.quirks.boss.BossManager(this);
+        new me.darkz70.quirks.boss.BossTask(bossManager).runTaskTimer(this, 60L, 20L);
+        {
+            me.darkz70.quirks.boss.BossDemonCommand bossCmd = new me.darkz70.quirks.boss.BossDemonCommand(this, bossManager);
+            PluginCommand bossDemon = getCommand("bossdemon");
+            if (bossDemon != null) {
+                bossDemon.setExecutor(bossCmd);
+                bossDemon.setTabCompleter(bossCmd);
+            }
+        }
         me.darkz70.quirks.command.DecoyCommand[] decoys = {
             new me.darkz70.quirks.command.DecoyCommand(0), new me.darkz70.quirks.command.DecoyCommand(1),
             new me.darkz70.quirks.command.DecoyCommand(2), new me.darkz70.quirks.command.DecoyCommand(3),

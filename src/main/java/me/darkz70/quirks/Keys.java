@@ -87,6 +87,11 @@ public final class Keys {
     // --- Закролнет: золотой слиток-предмет, открывает /zayk (ПКМ) ---
     public static NamespacedKey zaykrolnet; // метка предмета «Закролнет»
 
+    // ---------- боссы (9 демонов грехов) ----------
+    public static NamespacedKey bossKind;        // сущность-босс: id BossKind
+    public static NamespacedKey bossMinionOwner; // миньон босса: UUID босса-хозяина (строка)
+    public static NamespacedKey bossReflectUntil; // Люцифер: до какого millis отражает урон
+
     private Keys() {}
 
     public static void init(VoidQuirksPlugin plugin) {
@@ -156,5 +161,8 @@ public final class Keys {
         loupeTier = new NamespacedKey(plugin, "loupe_tier");
         demonEye = new NamespacedKey(plugin, "demon_eye");
         zaykrolnet = new NamespacedKey(plugin, "zaykrolnet");
+        bossKind = new NamespacedKey(plugin, "boss_kind");
+        bossMinionOwner = new NamespacedKey(plugin, "boss_minion_owner");
+        bossReflectUntil = new NamespacedKey(plugin, "boss_reflect_until");
     }
 }

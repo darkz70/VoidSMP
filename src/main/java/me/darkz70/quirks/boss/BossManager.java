@@ -1,0 +1,328 @@
+package me.darkz70.quirks.boss;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import me.darkz70.quirks.Keys;
+import me.darkz70.quirks.VoidQuirksPlugin;
+import me.darkz70.quirks.util.Perms;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.DyeColor;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Zombie;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.LeatherArmorMeta;
+import org.bukkit.persistence.PersistentDataType;
+
+/**
+ * Контроллер боёв с 9 демонами-грехами (Item 19). Порядок прохождения фиксирован
+ * требованием: последний — Морте (Смерть), предпоследний — Люцифер (Гордыня);
+ * порядок первых семи задаётся {@link #DEFAULT_ORDER} (совпадает с тиром) и может
+ * быть переопределён командой {@code /bossdemon order <id...>}.
+ *
+ * <p>Текущая визуализация «временная, как заглушка»: все девять демонов рождаются
+ * из одной и той же базовой модели (зомби-гуманоид) в полностью чёрной кожаной
+ * броне — это и есть «чёрный скин» из ТЗ. Когда появятся финальные модели/скины,
+ * достаточно заменить {@link #dressDemon(LivingEntity, BossKind)} — остальная
+ * система (способности/боссбар/очередность) не завязана на внешний вид.</p>
+ */
+public final class BossManager implements Listener {
+
+    public static final List<BossKind> DEFAULT_ORDER = List.of(
+            BossKind.ASHER, BossKind.ANOMIA, BossKind.GULLA, BossKind.RAGIEL,
+            BossKind.MAMON, BossKind.ERIS, BossKind.STAGNIS,
+            BossKind.LUCIFER, BossKind.MORTE);
+
+    private final VoidQuirksPlugin plugin;
+    private final Map<UUID, BossFight> active = new ConcurrentHashMap<>();
+    private List<BossKind> sequence = new ArrayList<>(DEFAULT_ORDER);
+    private int sequenceIndex = -1;
+    private boolean sequenceRunning = false;
+
+    public BossManager(VoidQuirksPlugin plugin) {
+        this.plugin = plugin;
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+    }
+
+    public Map<UUID, BossFight> active() {
+        return active;
+    }
+
+    public List<BossKind> sequence() {
+        return sequence;
+    }
+
+    public boolean isSequenceRunning() {
+        return sequenceRunning;
+    }
+
+    /** Переопределяет порядок первых демонов; хвост (Люцифер, затем Морте) всегда дописывается принудительно. */
+    public boolean setCustomOrder(List<BossKind> firstSeven) {
+        EnumSet<BossKind> given = EnumSet.copyOf(firstSeven);
+        if (given.contains(BossKind.LUCIFER) || given.contains(BossKind.MORTE)) return false;
+        if (given.size() != 7) return false;
+        List<BossKind> order = new ArrayList<>(firstSeven);
+        order.add(BossKind.LUCIFER);
+        order.add(BossKind.MORTE);
+        this.sequence = order;
+        return true;
+    }
+
+    // ---------- управление последовательностью ----------
+
+    public void startSequence(Location at) {
+        sequence = sequence.isEmpty() ? new ArrayList<>(DEFAULT_ORDER) : sequence;
+        sequenceIndex = -1;
+        sequenceRunning = true;
+        advanceSequence(at);
+    }
+
+    public void stopSequence() {
+        sequenceRunning = false;
+        sequenceIndex = -1;
+    }
+
+    /** Вызывается после победы над текущим боссом раунда (или вручную /bossdemon next). */
+    public void advanceSequence(Location at) {
+        if (!sequenceRunning) return;
+        sequenceIndex++;
+        if (sequenceIndex >= sequence.size()) {
+            sequenceRunning = false;
+            Bukkit.broadcast(Component.text("☠ Все девять демонов повержены. Испытание завершено.", NamedTextColor.DARK_RED));
+            return;
+        }
+        BossKind kind = sequence.get(sequenceIndex);
+        Bukkit.broadcast(Component.text("☠ Раунд " + (sequenceIndex + 1) + "/9: " + kind.fullName() + " выходит на арену!",
+                NamedTextColor.DARK_RED));
+        spawn(kind, at);
+    }
+
+    // ---------- спавн/оформление ----------
+
+    public BossFight spawn(BossKind kind, Location at) {
+        World world = at.getWorld();
+        if (world == null) return null;
+        Zombie entity = world.spawn(at, Zombie.class);
+        entity.setAdult();
+        entity.setShouldBurnInDay(false);
+        entity.setCanPickupItems(false);
+        entity.setRemoveWhenFarAway(false);
+        entity.setSilent(true);
+        entity.customName(Component.text(kind.fullName(), NamedTextColor.DARK_RED));
+        entity.setCustomNameVisible(true);
+        entity.getPersistentDataContainer().set(Keys.bossKind, PersistentDataType.STRING, kind.id);
+        entity.getPersistentDataContainer().set(Keys.noLoot, PersistentDataType.BYTE, (byte) 1);
+
+        AttributeInstance maxHp = entity.getAttribute(Attribute.MAX_HEALTH);
+        if (maxHp != null) maxHp.setBaseValue(kind.maxHealth);
+        entity.setHealth(kind.maxHealth);
+        AttributeInstance dmg = entity.getAttribute(Attribute.ATTACK_DAMAGE);
+        if (dmg != null) dmg.setBaseValue(kind.attackDamage);
+        AttributeInstance speed = entity.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (speed != null) speed.setBaseValue(speed.getBaseValue() * kind.speedMultiplier);
+        AttributeInstance scale = entity.getAttribute(Attribute.SCALE);
+        if (scale != null) scale.setBaseValue(1.6);
+        AttributeInstance knockRes = entity.getAttribute(Attribute.KNOCKBACK_RESISTANCE);
+        if (knockRes != null) knockRes.setBaseValue(0.4);
+
+        dressDemon(entity, kind);
+
+        BossBar bar = BossBar.bossBar(Component.text(kind.fullName(), kind.tier == 9 ? NamedTextColor.DARK_GRAY : NamedTextColor.GOLD),
+                1.0f, barColorFor(kind), BossBar.Overlay.NOTCHED_10);
+        BossFight fight = new BossFight(kind, entity, bar);
+        active.put(entity.getUniqueId(), fight);
+
+        for (Player p : world.getPlayers()) {
+            if (p.getGameMode() != GameMode.SPECTATOR) p.showBossBar(bar);
+        }
+        world.spawnParticle(Particle.SOUL, at.clone().add(0, 1, 0), 40, 1, 1, 1, 0.05);
+        world.playSound(at, Sound.ENTITY_WITHER_SPAWN, 1f, 0.8f);
+        return fight;
+    }
+
+    /** «Чёрный скин» (временная заглушка): кожаная броня, окрашенная в чёрный, на базовой гуманоид-модели. */
+    private void dressDemon(LivingEntity entity, BossKind kind) {
+        var equipment = entity.getEquipment();
+        if (equipment == null) return;
+        equipment.setHelmet(blackLeather(org.bukkit.Material.LEATHER_HELMET));
+        equipment.setChestplate(blackLeather(org.bukkit.Material.LEATHER_CHESTPLATE));
+        equipment.setLeggings(blackLeather(org.bukkit.Material.LEATHER_LEGGINGS));
+        equipment.setBoots(blackLeather(org.bukkit.Material.LEATHER_BOOTS));
+        equipment.setHelmetDropChance(0f);
+        equipment.setChestplateDropChance(0f);
+        equipment.setLeggingsDropChance(0f);
+        equipment.setBootsDropChance(0f);
+    }
+
+    private ItemStack blackLeather(org.bukkit.Material material) {
+        ItemStack item = new ItemStack(material);
+        if (item.getItemMeta() instanceof LeatherArmorMeta meta) {
+            meta.setColor(DyeColor.BLACK.getColor());
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    private BossBar.Color barColorFor(BossKind kind) {
+        return switch (kind.tier % 6) {
+            case 0 -> BossBar.Color.PURPLE;
+            case 1 -> BossBar.Color.RED;
+            case 2 -> BossBar.Color.YELLOW;
+            case 3 -> BossBar.Color.GREEN;
+            case 4 -> BossBar.Color.PINK;
+            default -> BossBar.Color.BLUE;
+        };
+    }
+
+    // ---------- завершение боя ----------
+
+    public void despawn(BossFight fight, boolean victory) {
+        active.remove(fight.entity.getUniqueId());
+        for (Player viewer : Bukkit.getOnlinePlayers()) viewer.hideBossBar(fight.bar);
+        for (UUID minionId : fight.minions) {
+            var minion = Bukkit.getEntity(minionId);
+            if (minion != null) minion.remove();
+        }
+        if (fight.entity.isValid()) fight.entity.remove();
+        if (victory) {
+            Location at = fight.entity.getLocation();
+            at.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, at.clone().add(0, 1, 0), 60, 1, 1, 1, 0.2);
+            at.getWorld().playSound(at, Sound.ENTITY_ENDER_DRAGON_DEATH, 1f, 1.2f);
+            Bukkit.broadcast(Component.text("☠ " + fight.kind.fullName() + " повержен!", NamedTextColor.GREEN));
+            if (sequenceRunning) {
+                Bukkit.getScheduler().runTaskLater(plugin, () -> advanceSequence(at), 100L);
+            }
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBossDamaged(EntityDamageByEntityEvent event) {
+        BossFight fight = active.get(event.getEntity().getUniqueId());
+        if (fight == null) return;
+        if (fight.reflectUntil > System.currentTimeMillis() && event.getDamager() instanceof Player damager) {
+            double reflected = event.getFinalDamage() * 0.5;
+            event.setDamage(event.getDamage() * 0.5);
+            damager.damage(reflected, fight.entity);
+        }
+    }
+
+    @EventHandler
+    public void onBossDeath(EntityDeathEvent event) {
+        BossFight fight = active.get(event.getEntity().getUniqueId());
+        if (fight != null) {
+            event.getDrops().clear();
+            event.setDroppedExp(0);
+            active.remove(fight.entity.getUniqueId());
+            for (Player viewer : Bukkit.getOnlinePlayers()) viewer.hideBossBar(fight.bar);
+            for (UUID minionId : fight.minions) {
+                var minion = Bukkit.getEntity(minionId);
+                if (minion != null) minion.remove();
+            }
+            Location at = fight.entity.getLocation();
+            at.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, at.clone().add(0, 1, 0), 60, 1, 1, 1, 0.2);
+            Bukkit.broadcast(Component.text("☠ " + fight.kind.fullName() + " повержен!", NamedTextColor.GREEN));
+            if (sequenceRunning) {
+                Bukkit.getScheduler().runTaskLater(plugin, () -> advanceSequence(at), 100L);
+            }
+        }
+    }
+
+    /** Чистит флаги noLoot/марку хозяина у миньонов, если тех всё же "обычно" убили — дроп не нужен. */
+    @EventHandler
+    public void onMinionDeath(EntityDeathEvent event) {
+        if (event.getEntity().getPersistentDataContainer().has(Keys.bossMinionOwner, PersistentDataType.STRING)) {
+            event.getDrops().clear();
+            event.setDroppedExp(0);
+        }
+    }
+
+    // ---------- тик способностей (вызывается BossTask раз в секунду) ----------
+
+    public void tick() {
+        if (active.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        for (BossFight fight : List.copyOf(active.values())) {
+            if (!fight.entity.isValid() || fight.entity.isDead()) {
+                despawn(fight, false);
+                continue;
+            }
+            List<Player> nearby = fight.playersInRadius(48);
+            if (nearby.isEmpty()) {
+                fight.ticksAbandoned++;
+                if (fight.ticksAbandoned > 180) { // ~3 минуты без игроков рядом — деспавн
+                    despawn(fight, false);
+                }
+                continue;
+            }
+            fight.ticksAbandoned = 0;
+            for (Player p : nearby) {
+                if (p.getGameMode() != GameMode.SPECTATOR) p.showBossBar(fight.bar);
+            }
+            fight.bar.name(Component.text(fight.kind.fullName() + "  " + Math.round(fight.healthFraction() * 100) + "%",
+                    fight.nameColor()));
+            fight.bar.progress((float) fight.healthFraction());
+
+            boolean shouldRage = fight.healthFraction() <= 0.4;
+            if (shouldRage && !fight.raging) {
+                fight.raging = true;
+                applyRage(fight);
+            }
+
+            boolean ultimateReady = fight.healthFraction() <= 0.25
+                    && (fight.kind == BossKind.LUCIFER || fight.kind == BossKind.MORTE);
+
+            if (now >= fight.nextAbilityAt) {
+                List<BossAbility> kit = BossAbilities.kitOf(fight.kind);
+                if (ultimateReady && BossAbilities.ultimateOf(fight.kind) != null
+                        && Math.random() < 0.35) {
+                    BossAbilities.ultimateOf(fight.kind).run(plugin, fight);
+                } else if (!kit.isEmpty()) {
+                    BossAbility ability = kit.get((int) (Math.random() * kit.size()));
+                    ability.run(plugin, fight);
+                }
+                long cooldown = fight.raging ? 2200 : 3800;
+                fight.nextAbilityAt = now + cooldown;
+            }
+        }
+    }
+
+    private void applyRage(BossFight fight) {
+        AttributeInstance speed = fight.entity.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (speed != null) speed.setBaseValue(speed.getBaseValue() * 1.3);
+        AttributeInstance dmg = fight.entity.getAttribute(Attribute.ATTACK_DAMAGE);
+        if (dmg != null) dmg.setBaseValue(dmg.getBaseValue() * 1.2);
+        fight.entity.getWorld().spawnParticle(fight.kind.theme, fight.entity.getLocation().add(0, 1, 0), 40, 1, 1, 1, 0.1);
+        for (Player p : fight.playersInRadius(40)) {
+            p.sendMessage(Component.text("☠ " + fight.kind.shortName + " впадает в ярость!", NamedTextColor.RED));
+        }
+    }
+
+    public void forceKillAll() {
+        for (BossFight fight : List.copyOf(active.values())) {
+            despawn(fight, false);
+        }
+        sequenceRunning = false;
+    }
+
+    public boolean isAdminAllowed(org.bukkit.command.CommandSender sender) {
+        return Perms.isAdmin(sender);
+    }
+}
