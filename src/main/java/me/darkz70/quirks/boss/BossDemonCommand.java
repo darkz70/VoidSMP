@@ -51,8 +51,12 @@ public final class BossDemonCommand implements CommandExecutor, TabCompleter {
                 List<BossKind> seq = manager.sequence();
                 for (int i = 0; i < seq.size(); i++) {
                     BossKind k = seq.get(i);
-                    sender.sendMessage(Msg.color("&7" + (i + 1) + ". &f" + k.id + " &8— &c" + k.fullName()));
+                    boolean hasLoc = manager.spawns().ownSpawn(k) != null;
+                    sender.sendMessage(Msg.color("&7" + (i + 1) + ". &f" + k.id + " &8— &c" + k.fullName()
+                            + (hasLoc ? " &a[точка задана]" : "")));
                 }
+                boolean seqFallback = manager.spawns().sequenceFallback() != null;
+                sender.sendMessage(Msg.color("&8Общая запасная точка «sequence»: " + (seqFallback ? "&aзадана" : "&7не задана")));
             }
             case "spawn" -> {
                 if (!(sender instanceof Player player)) {
@@ -68,11 +72,14 @@ public final class BossDemonCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(Msg.color("&cНеизвестный демон. Доступные: " + idList()));
                     return true;
                 }
-                manager.spawn(kind, player.getLocation());
-                sender.sendMessage(Msg.color("&4" + kind.fullName() + " &7призван."));
+                var loc = manager.resolveSpawn(kind, player.getLocation());
+                manager.spawn(kind, loc);
+                sender.sendMessage(Msg.color("&4" + kind.fullName() + " &7призван"
+                        + (manager.spawns().ownSpawn(kind) != null ? " &8(своя сохранённая точка)" : "") + "."));
             }
             case "sequence" -> handleSequence(sender, args);
             case "order" -> handleOrder(sender, args);
+            case "setloc" -> handleSetLoc(sender, args);
             case "kill" -> {
                 manager.forceKillAll();
                 sender.sendMessage(Msg.color("&7Все активные демоны сняты."));
@@ -115,6 +122,29 @@ public final class BossDemonCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    private void handleSetLoc(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Msg.color("&cТолько из игры."));
+            return;
+        }
+        if (args.length < 2) {
+            sender.sendMessage(Msg.color("&cУкажи: /bossdemon setloc <id|sequence> — встанет точка там, где ты стоишь."));
+            return;
+        }
+        if (args[1].equalsIgnoreCase("sequence")) {
+            manager.spawns().setSequenceFallback(player.getLocation());
+            sender.sendMessage(Msg.color("&aОбщая запасная точка «sequence» сохранена здесь."));
+            return;
+        }
+        BossKind kind = BossKind.byId(args[1]);
+        if (kind == null) {
+            sender.sendMessage(Msg.color("&cНеизвестный id: " + args[1] + ". Доступные: " + idList() + ", sequence"));
+            return;
+        }
+        manager.spawns().setSpawn(kind, player.getLocation());
+        sender.sendMessage(Msg.color("&aТочка призыва для " + kind.fullName() + " &aсохранена здесь."));
+    }
+
     private void handleOrder(CommandSender sender, String[] args) {
         if (args.length != 8) {
             sender.sendMessage(Msg.color("&cНужно ровно 7 id (без lucifer и morte — они всегда предпоследний/последний)."));
@@ -142,8 +172,9 @@ public final class BossDemonCommand implements CommandExecutor, TabCompleter {
     }
 
     private void sendHelp(CommandSender sender) {
-        sender.sendMessage(Msg.color("&4/bossdemon list &7— список демонов и порядок"));
-        sender.sendMessage(Msg.color("&4/bossdemon spawn <id> &7— призвать одного демона у себя"));
+        sender.sendMessage(Msg.color("&4/bossdemon list &7— список демонов, порядок и заданные точки"));
+        sender.sendMessage(Msg.color("&4/bossdemon setloc <id|sequence> &7— сохранить точку призыва там, где стоишь"));
+        sender.sendMessage(Msg.color("&4/bossdemon spawn <id> &7— призвать демона (в сохранённой точке, иначе — у себя)"));
         sender.sendMessage(Msg.color("&4/bossdemon sequence start|stop|next &7— управление прогоном из 9 раундов"));
         sender.sendMessage(Msg.color("&4/bossdemon order <7 id> &7— порядок первых семи (Люцифер/Морте фиксированы)"));
         sender.sendMessage(Msg.color("&4/bossdemon kill &7— снять всех активных демонов"));
@@ -154,10 +185,12 @@ public final class BossDemonCommand implements CommandExecutor, TabCompleter {
                                        @NotNull String alias, @NotNull String[] args) {
         if (!Perms.isAdmin(sender)) return List.of();
         if (args.length == 1) {
-            return filter(List.of("list", "spawn", "sequence", "order", "kill"), args[0]);
+            return filter(List.of("list", "spawn", "sequence", "order", "setloc", "kill"), args[0]);
         }
-        if (args.length == 2 && args[0].equalsIgnoreCase("spawn")) {
-            return filter(java.util.Arrays.stream(BossKind.values()).map(k -> k.id).toList(), args[1]);
+        if (args.length == 2 && (args[0].equalsIgnoreCase("spawn") || args[0].equalsIgnoreCase("setloc"))) {
+            List<String> ids = new ArrayList<>(java.util.Arrays.stream(BossKind.values()).map(k -> k.id).toList());
+            if (args[0].equalsIgnoreCase("setloc")) ids.add("sequence");
+            return filter(ids, args[1]);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("sequence")) {
             return filter(List.of("start", "stop", "next"), args[1]);

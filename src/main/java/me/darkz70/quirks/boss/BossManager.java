@@ -53,13 +53,26 @@ public final class BossManager implements Listener {
 
     private final VoidQuirksPlugin plugin;
     private final Map<UUID, BossFight> active = new ConcurrentHashMap<>();
+    private final BossSpawns spawns;
     private List<BossKind> sequence = new ArrayList<>(DEFAULT_ORDER);
     private int sequenceIndex = -1;
     private boolean sequenceRunning = false;
+    private Location sequenceFallback;
 
     public BossManager(VoidQuirksPlugin plugin) {
         this.plugin = plugin;
+        this.spawns = new BossSpawns(plugin);
         Bukkit.getPluginManager().registerEvents(this, plugin);
+    }
+
+    public BossSpawns spawns() {
+        return spawns;
+    }
+
+    /** Точка призыва для демона: своя сохранённая → общая «sequence» → явно переданная запасная. */
+    public Location resolveSpawn(BossKind kind, Location fallback) {
+        Location saved = spawns.resolve(kind);
+        return saved != null ? saved : fallback;
     }
 
     public Map<UUID, BossFight> active() {
@@ -88,11 +101,12 @@ public final class BossManager implements Listener {
 
     // ---------- управление последовательностью ----------
 
-    public void startSequence(Location at) {
+    public void startSequence(Location fallback) {
         sequence = sequence.isEmpty() ? new ArrayList<>(DEFAULT_ORDER) : sequence;
         sequenceIndex = -1;
         sequenceRunning = true;
-        advanceSequence(at);
+        sequenceFallback = fallback;
+        advanceSequence(fallback);
     }
 
     public void stopSequence() {
@@ -100,9 +114,15 @@ public final class BossManager implements Listener {
         sequenceIndex = -1;
     }
 
-    /** Вызывается после победы над текущим боссом раунда (или вручную /bossdemon next). */
-    public void advanceSequence(Location at) {
+    /**
+     * Вызывается после победы над текущим боссом раунда (или вручную /bossdemon sequence next).
+     * Место призыва: своя сохранённая точка демона (/bossdemon setloc <id>) → общая запасная
+     * «sequence» (/bossdemon setloc sequence) → место, переданное вызывающим (обычно — где
+     * стоит админ в момент команды).
+     */
+    public void advanceSequence(Location fallback) {
         if (!sequenceRunning) return;
+        if (fallback != null) sequenceFallback = fallback;
         sequenceIndex++;
         if (sequenceIndex >= sequence.size()) {
             sequenceRunning = false;
@@ -110,9 +130,16 @@ public final class BossManager implements Listener {
             return;
         }
         BossKind kind = sequence.get(sequenceIndex);
+        Location spawnAt = resolveSpawn(kind, sequenceFallback);
+        if (spawnAt == null) {
+            sequenceRunning = false;
+            Bukkit.broadcast(Component.text("☠ Не задана точка призыва для " + kind.fullName()
+                    + " — поставь /bossdemon setloc " + kind.id + " (или setloc sequence).", NamedTextColor.RED));
+            return;
+        }
         Bukkit.broadcast(Component.text("☠ Раунд " + (sequenceIndex + 1) + "/9: " + kind.fullName() + " выходит на арену!",
                 NamedTextColor.DARK_RED));
-        spawn(kind, at);
+        spawn(kind, spawnAt);
     }
 
     // ---------- спавн/оформление ----------
@@ -195,6 +222,7 @@ public final class BossManager implements Listener {
     // ---------- завершение боя ----------
 
     public void despawn(BossFight fight, boolean victory) {
+        Location at = fight.entity.getLocation();
         active.remove(fight.entity.getUniqueId());
         for (Player viewer : Bukkit.getOnlinePlayers()) viewer.hideBossBar(fight.bar);
         for (UUID minionId : fight.minions) {
@@ -203,7 +231,6 @@ public final class BossManager implements Listener {
         }
         if (fight.entity.isValid()) fight.entity.remove();
         if (victory) {
-            Location at = fight.entity.getLocation();
             at.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, at.clone().add(0, 1, 0), 60, 1, 1, 1, 0.2);
             at.getWorld().playSound(at, Sound.ENTITY_ENDER_DRAGON_DEATH, 1f, 1.2f);
             Bukkit.broadcast(Component.text("☠ " + fight.kind.fullName() + " повержен!", NamedTextColor.GREEN));

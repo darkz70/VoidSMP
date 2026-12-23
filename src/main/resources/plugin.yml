@@ -59,7 +59,7 @@ commands:
   bossdemon:
     description: Испытание 9 демонов — боссы VoidSMP (админ)
     aliases: [демон9, demons]
-    usage: /bossdemon <list|spawn <id>|sequence [start|stop|next]|order <7 id>|kill>
+    usage: /bossdemon <list|setloc <id|sequence>|spawn <id>|sequence [start|stop|next]|order <7 id>|kill>
     # permission намеренно НЕ объявлена (см. ivent выше) — проверка прав идёт
     # через Perms.isAdmin() внутри BossDemonCommand
 permissions:
