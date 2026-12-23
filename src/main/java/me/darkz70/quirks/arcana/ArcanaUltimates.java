@@ -34,8 +34,23 @@ final class ArcanaUltimates {
                 ArcanaBlockFx.will(plugin, caster, Arcana.WIND);
             }
             case ICE -> {
-                ArcanaBlockFx.will(plugin, caster, Arcana.ICE);
+                // «Абсолютный ноль»: не повтор ур.8 (will) — полный стопор (как
+                // ArcanaBlockFx#touch, но на весь радиус и дольше) + урон по площади +
+                // ледяные шипы под ногами у каждой задетой цели + сам кастер получает
+                // сопротивление и ускорение (скольжение по льду, buffB).
+                double radius = 7;
+                for (Entity e : caster.getNearbyEntities(radius, radius, radius)) {
+                    if (e instanceof LivingEntity target && e != caster) {
+                        target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 9, false, true));
+                        target.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, 60, -10, false, true));
+                        target.damage(8, caster);
+                        ArcanaEffects.frostFlourish(target.getLocation(), 0.7, 18);
+                    }
+                }
+                ArcanaBlockFx.spikes(plugin, caster, Arcana.ICE, 7);
+                ArcanaEffects.frostFlourish(caster.getLocation(), 4, 40);
                 ArcanaEffects.buff(caster, element, PotionEffectType.RESISTANCE, 20, 1);
+                ArcanaEffects.buff(caster, element, element.buffB(), 20, 1);
             }
             case STONE -> {
                 ArcanaBlockFx.will(plugin, caster, Arcana.STONE);

@@ -45,9 +45,20 @@ final class ArcanaBasics {
                 target.setVelocity(target.getVelocity().add(knock));
             }
             case ICE -> {
-                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 80, 3, false, true));
-                target.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, 80, 2, false, true));
-                ArcanaEffects.frostFlourish(target.getLocation(), 0.6, 12);
+                // «Раскол»: если цель уже была переохлаждена (замедлена) до этого удара —
+                // наносим бонусный урон и снимаем замедление («раскалываем» лёд на ней).
+                // Иначе — обычная заморозка. Комбо-механика, завязанная на другие
+                // заклинания льда (щит/рывок/прикосновение), а не просто ещё одна слабость.
+                if (target.hasPotionEffect(PotionEffectType.SLOWNESS)) {
+                    target.damage(damage * 0.6, caster);
+                    target.removePotionEffect(PotionEffectType.SLOWNESS);
+                    target.getWorld().spawnParticle(org.bukkit.Particle.ITEM_SNOWBALL,
+                            target.getLocation().add(0, 1, 0), 20, 0.4, 0.4, 0.4, 0.05);
+                    target.getWorld().playSound(target.getLocation(), org.bukkit.Sound.BLOCK_GLASS_BREAK, 1f, 0.8f);
+                } else {
+                    target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 80, 3, false, true));
+                    ArcanaEffects.frostFlourish(target.getLocation(), 0.6, 12);
+                }
             }
             case STONE -> target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 60, 1, false, true));
             case BLOOD -> {
@@ -83,7 +94,7 @@ final class ArcanaBasics {
 
     // ---------- L2: «щит» ----------
 
-    static void castL2(Player caster, Arcana element, int seconds, int absorptionAmplifier) {
+    static void castL2(VoidQuirksPlugin plugin, Player caster, Arcana element, int seconds, int absorptionAmplifier) {
         ArcanaEffects.shield(caster, element, seconds, absorptionAmplifier);
         switch (element) {
             case WATER -> {
@@ -94,9 +105,11 @@ final class ArcanaBasics {
             case FIRE -> caster.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, seconds * 20, 0, false, true));
             case WIND -> caster.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, seconds * 20, 1, false, true));
             case ICE -> {
-                debuffNearbyEnemies(caster, 6,
-                        new PotionEffect(PotionEffectType.SLOWNESS, seconds * 20, 1, false, true));
-                ArcanaEffects.frostFlourishArea(caster, 6);
+                // Не «ещё один замедляющий дебафф по округе» (это уже L3/L1), а защитная
+                // механика: кольцо ледяных шипов вокруг кастера, которое бьёт и
+                // замедляет тех, кто подойдёт вплотную — классический «thorns»-щит.
+                ArcanaBlockFx.spikes(plugin, caster, Arcana.ICE, 3);
+                ArcanaEffects.frostFlourishArea(caster, 3);
             }
             case STONE -> caster.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE,
                     seconds * 20, Math.min(2, absorptionAmplifier), false, true));
@@ -113,7 +126,7 @@ final class ArcanaBasics {
 
     // ---------- L3: «рывок» ----------
 
-    static void castL3(Player caster, Arcana element, double power) {
+    static void castL3(VoidQuirksPlugin plugin, Player caster, Arcana element, double power) {
         if (element == Arcana.BLOOD) {
             // кровавый рывок особенный: не перемещение прочь, а лунж на ближайшего врага
             LivingEntity enemy = nearestEnemy(caster, 10);
@@ -136,9 +149,12 @@ final class ArcanaBasics {
             case FIRE -> igniteNearby(caster, 2, 60);
             case WIND -> caster.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 100, 0, false, true));
             case ICE -> {
-                debuffNearbyEnemies(caster, 4,
-                        new PotionEffect(PotionEffectType.SLOWNESS, 60, 1, false, true));
-                ArcanaEffects.frostFlourishArea(caster, 4);
+                // «Выброс» на старте рывка: нокбэк-волна без замедления (чисто
+                // мобильность/разрыв дистанции) + короткая неуязвимость от урона —
+                // отличается и от удара (одиночный раскол), и от щита (шипы на месте).
+                ArcanaEffects.nova(caster, element, 3, 0);
+                caster.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 20, 1, false, true));
+                ArcanaEffects.frostFlourish(caster.getLocation(), 2, 16);
             }
             case STONE -> caster.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 60, 0, false, true));
             case SOUL -> caster.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 40, 0, false, true));

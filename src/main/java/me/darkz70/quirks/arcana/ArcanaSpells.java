@@ -58,7 +58,7 @@ final class ArcanaSpells {
             new Template("boom", "взрыв", OldGroup.FIRE,
                     (sys, p, el, lvl) -> ArcanaPorted.bigBoom(p, el, lvl)),
             new Template("aura", "ореол", OldGroup.FIRE,
-                    (sys, p, el, lvl) -> ArcanaPorted.elementalAura(p, el, lvl)),
+                    (sys, p, el, lvl) -> ArcanaPorted.elementalAura(sys.plugin(), p, el, lvl)),
             new Template("resist", "резист", OldGroup.FIRE,
                     (sys, p, el, lvl) -> ArcanaPorted.elementalResist(p, el, lvl)),
             new Template("mastery", "профи", OldGroup.FIRE,
@@ -123,9 +123,9 @@ final class ArcanaSpells {
                 (sys, p, el, lvl) -> ArcanaBasics.castL1(sys.plugin(), p, el, lvl, 3 + lvl * 0.4, 20)));
         // L2-3 — защитные
         list.add(new ArcanaSpell(e.id() + ":shield", adj + " щит", ArcanaSpellKind.DEFENSE, 2, 14, 16,
-                (sys, p, el, lvl) -> ArcanaBasics.castL2(p, el, 6 + lvl / 2, Math.min(3, 1 + lvl / 6))));
+                (sys, p, el, lvl) -> ArcanaBasics.castL2(sys.plugin(), p, el, 6 + lvl / 2, Math.min(3, 1 + lvl / 6))));
         list.add(new ArcanaSpell(e.id() + ":dash", adj + " рывок", ArcanaSpellKind.DEFENSE, 3, 10, 10,
-                (sys, p, el, lvl) -> ArcanaBasics.castL3(p, el, 1.3 + lvl * 0.03)));
+                (sys, p, el, lvl) -> ArcanaBasics.castL3(sys.plugin(), p, el, 1.3 + lvl * 0.03)));
         // L4-5 — временные способности
         list.add(new ArcanaSpell(e.id() + ":blessing", "Благословение " + adj.toLowerCase(), ArcanaSpellKind.ABILITY, 4, 16, 20,
                 (sys, p, el, lvl) -> ArcanaEffects.buff(p, el, el.buffA(), 12 + lvl / 2, Math.min(2, lvl / 8))));

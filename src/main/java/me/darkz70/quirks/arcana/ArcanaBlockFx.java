@@ -81,7 +81,9 @@ final class ArcanaBlockFx {
                     new BukkitRunnable() { @Override public void run() { if (target.getType() == Material.ICE) target.setType(Material.WATER); } }
                             .runTaskLater(plugin, 100L);
                 }
-                freezeNearby(caster, 3, 2);
+                // «Мгновенная заморозка»: короткий, но ПОЛНЫЙ стопор (не просто
+                // замедление, как wave/will) — компактный радиус в упор.
+                flashFreeze(caster, 3, 12);
             }
             case BLOOD -> lifeSteal(caster, 2.5);
             case SOUL -> {
@@ -103,7 +105,16 @@ final class ArcanaBlockFx {
             case EARTH, STONE -> wall(plugin, caster, element, 4);
             case FIRE -> igniteNearby(caster, 4, 5);
             case WIND -> pushBack(caster, 5, 1.4);
-            case ICE -> freezeNearby(caster, 5, 4);
+            case ICE -> {
+                // «Морозная волна»: тушит огонь рядом (лёд — противоположность пламени)
+                // и лишь слегка холодит — утилитарная механика, не хард-CC
+                // (тот уже есть в touch) и не поле боя (то — в will).
+                extinguishAround(caster.getLocation().getBlock(), 4);
+                for (Entity e : caster.getNearbyEntities(5, 5, 5)) {
+                    if (e instanceof LivingEntity target && e != caster) target.setFireTicks(0);
+                }
+                freezeNearby(caster, 5, 2);
+            }
             case BLOOD -> drainAura(caster, 4, 1.5);
             case SOUL -> scareNearby(caster, 5, 2);
             case PLANTS -> { growNearby(caster.getLocation(), 5); entangleNearby(caster, 5); }
@@ -156,7 +167,11 @@ final class ArcanaBlockFx {
     static void wall(VoidQuirksPlugin plugin, Player caster, Arcana element, int radius) {
         List<Block> blocks = new ArrayList<>();
         List<BlockData> originals = new ArrayList<>();
-        Material mat = element == Arcana.STONE ? Material.COBBLESTONE : Material.DIRT;
+        Material mat = switch (element) {
+            case STONE -> Material.COBBLESTONE;
+            case ICE -> Material.PACKED_ICE; // ледяная баррикада, а не земляная — тематически уместнее
+            default -> Material.DIRT;
+        };
         Location c = caster.getLocation();
         for (int i = 0; i < 16; i++) {
             double angle = Math.PI * 2 * i / 16;
@@ -225,6 +240,21 @@ final class ArcanaBlockFx {
     private static void igniteNearby(Player caster, double radius, int seconds) {
         for (Entity e : caster.getNearbyEntities(radius, radius, radius)) {
             if (e instanceof LivingEntity target && e != caster) target.setFireTicks(seconds * 20);
+        }
+    }
+
+    /**
+     * «Жёсткая» заморозка: очень высокий амплификатор замедления на КОРОТКОЕ время —
+     * фактически полная остановка цели на мгновение, в отличие от {@link
+     * #freezeNearby}, который даёт долгий, но мягкий дебафф.
+     */
+    private static void flashFreeze(Player caster, double radius, int ticks) {
+        for (Entity e : caster.getNearbyEntities(radius, radius, radius)) {
+            if (e instanceof LivingEntity target && e != caster) {
+                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, ticks, 9, false, true));
+                target.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, ticks, -10, false, true));
+                ArcanaEffects.frostFlourish(target.getLocation(), 0.5, 14);
+            }
         }
     }
 

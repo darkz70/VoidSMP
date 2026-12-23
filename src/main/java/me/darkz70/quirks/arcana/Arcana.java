@@ -26,9 +26,12 @@ public enum Arcana {
     WIND("wind", "Ветер", "Ветряной", "🌪", Material.FEATHER,
             Particle.CLOUD, null, Sound.ITEM_ELYTRA_FLYING, Sound.ENTITY_ENDER_DRAGON_FLAP,
             PotionEffectType.SPEED, PotionEffectType.JUMP_BOOST),
+    // buffB было SLOWNESS — баг: «Дар Ледяной» (L5, позитивная способность) вешал
+    // замедление на САМОГО кастера. Заменено на SPEED («скольжение по льду» —
+    // тематически уместный и действительно полезный бафф).
     ICE("ice", "Лёд", "Ледяной", "❄", Material.ICE,
             Particle.DUST, Color.fromRGB(190, 225, 255), Sound.BLOCK_WATER_AMBIENT, Sound.ENTITY_GUARDIAN_ATTACK,
-            PotionEffectType.RESISTANCE, PotionEffectType.SLOWNESS),
+            PotionEffectType.RESISTANCE, PotionEffectType.SPEED),
     STONE("stone", "Камень", "Каменный", "⛰", Material.STONE,
             Particle.CRIT, null, Sound.BLOCK_STONE_BREAK, Sound.BLOCK_BASALT_BREAK,
             PotionEffectType.STRENGTH, PotionEffectType.RESISTANCE),

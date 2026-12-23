@@ -54,19 +54,23 @@ public final class MagicListener implements Listener {
 
     /**
      * Единая книга прокачки (см. {@link me.darkz70.quirks.listener.CraftListener#makeUpgradeBook}):
-     * если игрок состоит в старой магии (есть стихия) — качает её; иначе, если у него
-     * активна стихия Арканы — качает Аркану. Используется и из {@link
-     * me.darkz70.quirks.arcana.ArcanaListener}, чтобы оба тега книги работали одинаково.
+     * по заявке Лёши прокачивает ОБЕ системы сразу одной книгой — и старую магию
+     * (если у игрока есть стихия), и Аркану (если у игрока активна стихия Арканы).
+     * Если у игрока есть только одна из систем — качается только она, как раньше.
+     * Книга считается потраченной, если прокачалась хотя бы одна система.
+     * Используется и из {@link me.darkz70.quirks.arcana.ArcanaListener}, чтобы оба
+     * тега книги работали одинаково.
      */
     static boolean useUpgradeBookEither(VoidQuirksPlugin plugin, Player player, int tier) {
-        if (plugin.magic().elementOf(player) != null) {
-            return plugin.magic().useUpgradeBook(player, tier);
+        boolean hasOld = plugin.magic().elementOf(player) != null;
+        boolean hasArcana = plugin.arcana().activeElement(player) != null;
+        if (!hasOld && !hasArcana) {
+            Msg.send(player, "magic-no-mage");
+            return false;
         }
-        if (plugin.arcana().activeElement(player) != null) {
-            return plugin.arcana().useUpgradeBook(player, tier);
-        }
-        Msg.send(player, "magic-no-mage");
-        return false;
+        boolean usedOld = hasOld && plugin.magic().useUpgradeBook(player, tier);
+        boolean usedArcana = hasArcana && plugin.arcana().useUpgradeBook(player, tier);
+        return usedOld || usedArcana;
     }
 
     // ---------- иконки меню ----------
@@ -120,10 +124,10 @@ public final class MagicListener implements Listener {
             }
             return;
         }
-        // Книга прокачки — единая для ОБЕИХ систем магии: если игрок состоит в старой
-        // 6-стихийной магии, качает её; иначе, если у него выбрана активная стихия
-        // Арканы, качает её. "arcana-upbook-" оставлен только для старых уже выданных
-        // книг прежнего (раздельного) формата — ведёт себя так же.
+        // Книга прокачки — единая для ОБЕИХ систем магии: качает СРАЗУ и старую
+        // 6-стихийную магию (если у игрока есть стихия), и Аркану (если активна
+        // стихия Арканы) одной книгой. "arcana-upbook-" оставлен только для старых
+        // уже выданных книг прежнего (раздельного) формата — ведёт себя так же.
         if (mark != null && (mark.startsWith("upbook-") || mark.startsWith("arcana-upbook-"))) {
             event.setCancelled(true);
             int tier = Integer.parseInt(mark.substring(mark.lastIndexOf('-') + 1));
