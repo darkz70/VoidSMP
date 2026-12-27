@@ -1,0 +1,26 @@
+# Сборка
+.gradle/
+build/
+out/
+bin/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Промежуточные файлы обработки ассетов (не нужны в репозитории)
+assets_src/
+
+# Промежуточные файлы поиска картинок (не нужны в репозитории)
+image-search/
+
+# Server/game logs attached for debugging — not project source, shouldn't be versioned
+*.log
