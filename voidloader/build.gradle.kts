@@ -24,8 +24,8 @@ repositories {
 
 dependencies {
     minecraft("com.mojang:minecraft:26.4")
-    modImplementation("net.fabricmc:fabric-loader:0.20.1")
-    modImplementation("net.fabricmc.fabric-api:fabric-api:0.169.4+26.4")
+    implementation("net.fabricmc:fabric-loader:0.20.1")
+    implementation("net.fabricmc.fabric-api:fabric-api:0.169.4+26.4")
 }
 
 tasks.withType<JavaCompile> {
