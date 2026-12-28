@@ -83,6 +83,7 @@ public final class ContentPackApplier {
         }
 
         try {
+            repository.removePack(PACK_ID);
             repository.reload();
             client.reloadResourcePacks();
             VoidLoaderMod.LOGGER.info("VoidLoader: removed session content pack");

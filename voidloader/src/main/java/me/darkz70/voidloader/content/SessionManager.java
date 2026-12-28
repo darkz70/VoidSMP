@@ -127,6 +127,7 @@ public final class SessionManager {
         private final String host;
         private final int id;
         private volatile boolean cancelled;
+        private volatile Thread thread;
 
         private ContentSession(Minecraft client, String host, int id) {
             this.client = client;
@@ -136,15 +137,29 @@ public final class SessionManager {
 
         private void cancel() {
             cancelled = true;
+            Thread currentThread = thread;
+            if (currentThread != null) {
+                currentThread.interrupt();
+            }
         }
 
         private void start() {
-            Thread thread = new Thread(this::run, "VoidLoader-fetch-" + id);
-            thread.setDaemon(true);
-            thread.start();
+            if (cancelled) {
+                return;
+            }
+            Thread newThread = new Thread(this::run, "VoidLoader-fetch-" + id);
+            newThread.setDaemon(true);
+            thread = newThread;
+            newThread.start();
+            if (cancelled) {
+                newThread.interrupt();
+            }
         }
 
         private void run() {
+            if (cancelled) {
+                return;
+            }
             try {
                 ContentPackData content = new PackDownloader(host).downloadContent();
                 onLoaded(this, content);
