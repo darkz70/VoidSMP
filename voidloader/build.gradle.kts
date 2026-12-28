@@ -1,6 +1,7 @@
 plugins {
     java
-    id("fabric-loom") version "1.19.7"
+    // 26.4 uses Loom's non-remapped (official-name) setup, as Fabric API does.
+    id("net.fabricmc.fabric-loom") version "1.19.7"
 }
 
 group = "me.darkz70"
