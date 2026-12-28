@@ -30,6 +30,23 @@ jobs:
           test -f vdsloader/server/build/libs/VDSLoader-Server-Fabric-1.0.0.jar
           test -f vdsloader/client/build/libs/VDSLoader-Client-Fabric-1.0.0.jar
 
+      - name: Verify client asset packaging
+        run: |
+          python3 - <<'PY'
+          from zipfile import ZipFile
+
+          path = "vdsloader/client/build/libs/VDSLoader-Client-Fabric-1.0.0.jar"
+          with ZipFile(path) as jar:
+              names = set(jar.namelist())
+              assert "vdsloader/encryption.key" in names
+              assert "vdsloader.mixins.json" in names
+              assert jar.read("assets/vdsloader/lang/en_us.json").lstrip().startswith(b"{")
+              for name in names:
+                  if name.startswith("assets/") and "/lang/" not in name and not name.endswith("/icon.png"):
+                      assert jar.read(name).startswith(b"VDSENC01"), name
+          print("Client asset packaging checks passed")
+          PY
+
       - uses: actions/upload-artifact@v4
         with:
           name: VDSLoader
