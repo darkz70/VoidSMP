@@ -21,14 +21,19 @@ jobs:
           sudo unzip -q gradle.zip -d /opt
           echo "/opt/gradle-9.9.2/bin" >> "$GITHUB_PATH"
 
-      - name: Build
+      - name: Build server and client mods
         working-directory: vdsloader
-        run: gradle build --no-daemon --stacktrace --console=plain
+        run: gradle :server:build :client:build --no-daemon --stacktrace --console=plain
+
+      - name: Verify both mod JARs
+        run: |
+          test -f vdsloader/server/build/libs/VDSLoader-Server-Fabric-1.0.0.jar
+          test -f vdsloader/client/build/libs/VDSLoader-Client-Fabric-1.0.0.jar
 
       - uses: actions/upload-artifact@v4
         with:
           name: VDSLoader
           path: |
-            vdsloader/build/libs/*.jar
-            vdsloader/build/distributables/*.zip
-          if-no-files-found: warn
+            vdsloader/server/build/libs/*.jar
+            vdsloader/client/build/libs/*.jar
+          if-no-files-found: error

@@ -1,7 +1,0 @@
-{
-  "pack": {
-    "description": "VoidSMP server content (auto-delivered by VDSLoader)",
-    "min_format": 71,
-    "max_format": 2048
-  }
-}

@@ -6,4 +6,7 @@ pluginManagement {
     }
 }
 
-rootProject.name = "vdsloader"
+rootProject.name = "VDSLoader"
+
+include("server")
+include("client")
