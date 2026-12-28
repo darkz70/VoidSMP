@@ -1,6 +1,6 @@
 plugins {
     java
-    id("net.fabricmc.fabric-loom") version "1.19.7"
+    id("fabric-loom") version "1.19.7"
 }
 
 group = "me.darkz70"
