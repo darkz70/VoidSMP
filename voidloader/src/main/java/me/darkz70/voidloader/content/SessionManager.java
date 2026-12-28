@@ -1,7 +1,6 @@
 package me.darkz70.voidloader.content;
 
 import java.util.concurrent.atomic.AtomicInteger;
-import me.darkz70.voidloader.VoidLoaderMod;
 import me.darkz70.voidloader.config.VoidLoaderConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;

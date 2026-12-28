@@ -75,8 +75,15 @@ public final class VoidLoaderConfig {
             return false;
         }
         String normalized = normalize(host);
+        if (normalized.isEmpty()) {
+            return false;
+        }
         for (String allowed : allowedServers) {
-            if (allowed != null && normalized.equals(normalize(allowed))) {
+            if (allowed == null) {
+                continue;
+            }
+            String normalizedAllowed = normalize(allowed);
+            if (!normalizedAllowed.isEmpty() && normalized.equals(normalizedAllowed)) {
                 return true;
             }
         }

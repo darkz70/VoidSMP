@@ -63,7 +63,9 @@ public final class ContentPackApplier {
             VoidLoaderMod.LOGGER.info("VoidLoader: applied {} in-memory content file(s)", content.files().size());
             return true;
         } catch (Exception e) {
-            ContentPackSource.clear();
+            // Also covers a failure after the source was installed or a reload
+            // failed halfway through, so no stale pack is left selected.
+            clear(client);
             VoidLoaderMod.LOGGER.warn("VoidLoader: could not apply content pack", e);
             return false;
         }
@@ -71,14 +73,17 @@ public final class ContentPackApplier {
 
     /** Removes the pack and reloads resources when leaving the server. */
     public static void clear(Minecraft client) {
-        boolean hadPack = ContentPackSource.currentPack() != null;
+        PackRepository repository = client.getResourcePackRepository();
+        boolean hadPack = ContentPackSource.currentPack() != null
+                || repository.getAvailableIds().contains(PACK_ID)
+                || repository.getSelectedIds().contains(PACK_ID);
         ContentPackSource.clear();
         if (!hadPack) {
             return;
         }
 
         try {
-            client.getResourcePackRepository().reload();
+            repository.reload();
             client.reloadResourcePacks();
             VoidLoaderMod.LOGGER.info("VoidLoader: removed session content pack");
         } catch (Exception e) {
