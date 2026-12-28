@@ -42,6 +42,8 @@ jobs:
               assert "vdsloader.mixins.json" in names
               assert jar.read("assets/vdsloader/lang/en_us.json").lstrip().startswith(b"{")
               for name in names:
+                  if name.endswith("/"):
+                      continue
                   if name.startswith("assets/") and "/lang/" not in name and not name.endswith("/icon.png"):
                       assert jar.read(name).startswith(b"VDSENC01"), name
           print("Client asset packaging checks passed")
