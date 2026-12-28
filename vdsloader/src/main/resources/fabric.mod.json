@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "vdsloader",
+  "version": "${version}",
+  "name": "VDSLoader",
+  "description": "Session-only, in-memory server content delivery for Fabric 26.4. No mod files or persistent content packs are written to the client.",
+  "authors": ["darkz70", "ArenaAgent"],
+  "contact": {
+    "homepage": "https://github.com/darkz70/VoidSMP"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "main": [
+      "me.darkz70.vdsloader.VDSLoaderMod"
+    ],
+    "client": [
+      "me.darkz70.vdsloader.VDSLoaderClient"
+    ]
+  },
+  "mixins": [
+    "vdsloader.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "26.4",
+    "fabric-api": "*"
+  }
+}

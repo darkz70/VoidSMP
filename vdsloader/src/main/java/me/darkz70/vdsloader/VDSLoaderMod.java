@@ -1,0 +1,28 @@
+package me.darkz70.vdsloader;
+
+import me.darkz70.vdsloader.config.VDSLoaderConfig;
+import net.fabricmc.api.ModInitializer;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+/**
+ * VDSLoader — Fabric-мод (только клиент): автодоставка контента сервера.
+ * <p>
+ * Сам мод не содержит ни текстур, ни моделей, ни данных «модов» — это только
+ * загрузчик. При входе на сервер из белого списка он забирает по сети
+ * контент-пак (ресурспак: текстуры/модели/звуки/языки), применяет его в текущем
+ * сеансе и убирает при выходе. В одиночной игре и на чужих серверах контент не
+ * загружается вообще.
+ */
+public final class VDSLoaderMod implements ModInitializer {
+
+    public static final String MOD_ID = "vdsloader";
+
+    public static final Logger LOGGER = LogManager.getLogger("VDSLoader");
+
+    @Override
+    public void onInitialize() {
+        VDSLoaderConfig.load();
+        LOGGER.info("VDSLoader инициализирован. Контент будет загружаться только на серверах из белого списка.");
+    }
+}
