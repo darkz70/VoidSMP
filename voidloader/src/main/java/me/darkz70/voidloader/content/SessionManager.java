@@ -135,6 +135,10 @@ public final class SessionManager {
             this.id = id;
         }
 
+        private void cancel() {
+            cancelled = true;
+        }
+
         private void start() {
             Thread thread = new Thread(this::run, "VoidLoader-fetch-" + id);
             thread.setDaemon(true);

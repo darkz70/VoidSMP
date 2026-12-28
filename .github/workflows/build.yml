@@ -29,7 +29,7 @@ jobs:
           gradle build --no-daemon --stacktrace --console=plain 2>&1 | tee /tmp/voidloader-build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            grep -Ei 'error|exception|failed|could not|cannot|what went wrong|caused by|plugin' /tmp/voidloader-build.log \
+            grep -Ei 'error|exception|failed|could not|cannot|what went wrong|caused by|plugin|symbol|location:' /tmp/voidloader-build.log \
               | head -n 80 | sed 's/^/::error::/' || true
           fi
           exit "$status"
