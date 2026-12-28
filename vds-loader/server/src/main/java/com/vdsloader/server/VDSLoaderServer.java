@@ -3,10 +3,9 @@ package com.vdsloader.server;
 import com.vdsloader.server.block.LoaderBlock;
 
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.entity.event.ServerPlayerEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.MapColor;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
 import net.minecraft.registry.Registries;
@@ -43,7 +42,6 @@ public class VDSLoaderServer implements ModInitializer {
 	/** Серверный блок. Клиент рисует его по модели/текстуре из клиентского мода. */
 	public static final Block LOADER_BLOCK = registerBlock("loader_block",
 			new LoaderBlock(Block.Settings.create()
-					.mapColor(MapColor.STONE)
 					.strength(3.5f, 3.5f)
 					.sounds(BlockSoundGroup.METAL)));
 

@@ -9,7 +9,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.vdsloader.client.VDSLoaderClient;
 
-import net.minecraft.client.resource.DefaultClientResourcePackProvider;
+import net.fabricmc.loader.api.FabricLoader;
+
 import net.minecraft.resource.ResourcePackProfile;
 import net.minecraft.resource.VanillaResourcePackProvider;
 
@@ -17,7 +18,7 @@ import net.minecraft.resource.VanillaResourcePackProvider;
  * Внедряет кастомный зашифрованный пак в список клиентских ресурс-паков.
  *
  * <p>Эффективно работает только на клиентской стороне (проверка
- * {@code instanceof DefaultClientResourcePackProvider}). Это не доставка пака по сети и
+ * {@code FabricLoader.getEnvironmentType() == CLIENT}). Это не доставка пака по сети и
  * не {@code registerBuiltinResourcePack} — это внутренний механизм клиентского мода,
  * который даёт ванильной системе ресурсов расшифрованные bytes вместо шифртекста.
  */
@@ -25,7 +26,7 @@ import net.minecraft.resource.VanillaResourcePackProvider;
 public class VanillaResourcePackProviderMixin {
 	@Inject(method = "register", at = @At("RETURN"))
 	private void vdsloader$injectEncryptedPack(Consumer<ResourcePackProfile> consumer, CallbackInfo ci) {
-		if (this instanceof DefaultClientResourcePackProvider) {
+		if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.loader.api.EnvType.CLIENT) {
 			VDSLoaderClient.registerEncryptedPack(consumer);
 		}
 	}
