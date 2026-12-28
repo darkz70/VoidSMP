@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "voidloader",
+  "version": "${version}",
+  "name": "VoidLoader",
+  "description": "Автодоставка контента сервера: при входе на разрешённый сервер забирает контент-пак (текстуры/модели/звуки) по сети, применяет его в сеансе и не оставляет у игрока файлы модов. В одиночной игре и на чужих серверах ничего не загружается.",
+  "authors": ["darkz70", "ArenaAgent"],
+  "contact": {
+    "homepage": "https://github.com/darkz70/VoidSMP"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "main": [
+      "me.darkz70.voidloader.VoidLoaderMod"
+    ],
+    "client": [
+      "me.darkz70.voidloader.VoidLoaderClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "26.4",
+    "fabric-api": "*"
+  }
+}
