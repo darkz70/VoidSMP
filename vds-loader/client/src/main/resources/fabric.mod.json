@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "vdsloader-client",
+  "version": "1.0.0",
+  "name": "VDSLoader — Клиент",
+  "description": "Клиентская часть VDSLoader: только модели, текстуры, звуки, партиклы, GUI (зашифрованные). Без серверной части ничего не работает.",
+  "authors": [
+    "Лёша"
+  ],
+  "license": "MIT",
+  "icon": "assets/vdsloader/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.vdsloader.client.VDSLoaderClient"
+    ]
+  },
+  "mixins": [
+    "vdsloader-client.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.15.11",
+    "fabric": "*",
+    "minecraft": "1.21.1",
+    "java": "[21,)"
+  }
+}

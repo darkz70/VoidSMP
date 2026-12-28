@@ -1,0 +1,29 @@
+plugins {
+	id 'fabric-loom' version '0.12.12'
+}
+
+version = mod_version
+
+repositories {
+	maven { url = 'https://maven.fabricmc.net' }
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${minecraft_version}"
+	mappings "net.fabricmc:yarn:${yarn_mappings}:v2"
+
+	modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+	modImplementation "net.fabricmc:fabric-api:${fabric_api_version}"
+}
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+}
+
+// Клиентский JAR: содержит только контент (assets). Игровой логики здесь нет.

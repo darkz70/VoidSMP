@@ -1,0 +1,4 @@
+// Многомодульная сборка VDSLoader: два отдельных JAR.
+//   - server/  -> серверная часть (игровая логика), environment: server
+//   - client/  -> клиентская часть (контент: модели/текстуры/звуки/GUI), environment: client
+// Конфигурация каждого модуля в server/build.gradle и client/build.gradle.

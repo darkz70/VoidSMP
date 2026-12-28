@@ -1,0 +1,13 @@
+pluginManagement {
+	repositories {
+		maven { url = 'https://maven.fabricmc.net' }
+		gradlePluginPortal()
+		mavenCentral()
+	}
+}
+
+rootProject.name = 'vds-loader'
+
+// Два отдельных JAR: серверная часть (логика) + клиентская часть (контент)
+include 'server'
+include 'client'
