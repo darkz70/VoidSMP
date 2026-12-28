@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.vdsloader.client.VDSLoaderClient;
 
+import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 
 import net.minecraft.resource.ResourcePackProfile;
@@ -26,7 +27,7 @@ import net.minecraft.resource.VanillaResourcePackProvider;
 public class VanillaResourcePackProviderMixin {
 	@Inject(method = "register", at = @At("RETURN"))
 	private void vdsloader$injectEncryptedPack(Consumer<ResourcePackProfile> consumer, CallbackInfo ci) {
-		if (FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.loader.api.EnvType.CLIENT) {
+		if (FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT) {
 			VDSLoaderClient.registerEncryptedPack(consumer);
 		}
 	}
