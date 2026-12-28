@@ -1,24 +1,35 @@
 package me.darkz70.voidloader.content;
 
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.RepositorySource;
 
 /**
- * Источник паков клиента, который отдаёт ровно один наш контент-пак — тот,
- * что был доставлен с сервера. Нужен, чтобы ванильный {@code PackRepository}
- * увидел пак и применил его при перезагрузке ресурсов.
+ * Repository source whose pack exists only while a allowed server session is
+ * active. The source itself is installed by the client PackRepository mixin.
  */
 public final class ContentPackSource implements RepositorySource {
 
-    private final Pack pack;
+    private static final AtomicReference<Pack> CURRENT_PACK = new AtomicReference<>();
 
-    public ContentPackSource(Pack pack) {
-        this.pack = pack;
+    public static void setPack(Pack pack) {
+        CURRENT_PACK.set(pack);
+    }
+
+    public static Pack currentPack() {
+        return CURRENT_PACK.get();
+    }
+
+    public static void clear() {
+        CURRENT_PACK.set(null);
     }
 
     @Override
     public void loadPacks(Consumer<Pack> consumer) {
-        consumer.accept(pack);
+        Pack pack = CURRENT_PACK.get();
+        if (pack != null) {
+            consumer.accept(pack);
+        }
     }
 }

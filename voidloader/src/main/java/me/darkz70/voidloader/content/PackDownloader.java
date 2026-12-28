@@ -1,6 +1,8 @@
 package me.darkz70.voidloader.content;
 
 import com.google.gson.Gson;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -8,35 +10,32 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import me.darkz70.voidloader.VoidLoaderMod;
 import me.darkz70.voidloader.config.VoidLoaderConfig;
-import net.fabricmc.loader.api.FabricLoader;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 /**
- * Скачивает контент-пак с сервера: читает JSON-манифест, при необходимости
- * качает zip, сверяет SHA-1 и распаковывает во временный кэш клиента.
- * <p>
- * Это именно «доставка по сети»: у игрока нет ни модов, ни файлов с кодом —
- * только временные ресурсы (текстуры/модели/звуки) в кэше VoidLoader.
+ * Downloads a manifest and a zip archive into memory, verifies SHA-1, and
+ * unpacks the archive without creating any files on the player's disk.
  */
 public final class PackDownloader {
 
-    private static final Logger LOGGER = LogManager.getLogger("VoidLoader");
-
     private static final Gson GSON = new Gson();
+    private static final int MAX_MANIFEST_BYTES = 1024 * 1024;
+    private static final int MAX_ZIP_BYTES = 64 * 1024 * 1024;
+    private static final int MAX_UNPACKED_BYTES = 128 * 1024 * 1024;
+    private static final int MAX_ENTRIES = 10_000;
 
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NORMAL)
-            .connectTimeout(java.time.Duration.ofSeconds(20))
+            .connectTimeout(Duration.ofSeconds(20))
             .build();
 
     private final String host;
@@ -45,149 +44,180 @@ public final class PackDownloader {
         this.host = host;
     }
 
-    /** Манифест контент-пака. */
     private record Manifest(String version, String url, String sha1) {
     }
 
-    /**
-     * Загружает и распаковывает контент, возвращая путь к корневой папке пака
-     * (там лежат {@code pack.mcmeta} и {@code assets/}).
-     */
-    public Path downloadContent() throws IOException, InterruptedException {
+    /** Downloads and unpacks the pack, returning only an in-memory representation. */
+    public ContentPackData downloadContent() throws IOException, InterruptedException {
         VoidLoaderConfig config = VoidLoaderConfig.get();
         if (config.manifestUrl == null || config.manifestUrl.isBlank()) {
-            throw new IOException("В config/voidloader.json не задан manifestUrl — доставка контента невозможна");
+            throw new IOException("config/voidloader.json has no manifestUrl");
         }
 
         Manifest manifest = fetchManifest(config.manifestUrl);
         if (manifest.url == null || manifest.url.isBlank()) {
-            throw new IOException("Манифест не содержит url контент-пака");
+            throw new IOException("The manifest does not contain a content url");
         }
-        String expectedSha1 = manifest.sha1 == null ? "" : manifest.sha1.trim().toLowerCase(Locale.ROOT);
+        String expectedSha1 = normalizeSha1(manifest.sha1);
+        byte[] archive = downloadBytes(
+                manifest.url,
+                Duration.ofMinutes(5),
+                MAX_ZIP_BYTES,
+                expectedSha1);
 
-        Path cacheDir = cacheDir();
-        Files.createDirectories(cacheDir);
-        Path zipFile = cacheDir.resolve("content.zip");
-        Path contentDir = cacheDir.resolve("content");
-
-        boolean needDownload = expectedSha1.isEmpty()
-                || !Files.isRegularFile(zipFile)
-                || !expectedSha1.equals(sha1OfFile(zipFile));
-
-        if (needDownload) {
-            LOGGER.info("VoidLoader: скачиваю контент-пак для сервера \"{}\" (version={}, url={})",
-                    host, manifest.version, manifest.url);
-            Path tmpFile = cacheDir.resolve("content.zip.tmp");
-            downloadToFile(manifest.url, tmpFile, expectedSha1);
-            Files.deleteIfExists(zipFile);
-            Files.move(tmpFile, zipFile, StandardCopyOption.REPLACE_EXISTING);
-        } else {
-            LOGGER.info("VoidLoader: контент-пак уже в кэше и совпадает по SHA-1 — скачивание не требуется");
+        if (VoidLoaderConfig.get().verbose) {
+            VoidLoaderMod.LOGGER.info("VoidLoader: downloaded content for \"{}\" (version={})", host, manifest.version);
         }
-
-        unpack(zipFile, contentDir);
-        return contentDir;
+        return unpack(archive);
     }
 
     private Manifest fetchManifest(String url) throws IOException, InterruptedException {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                .timeout(java.time.Duration.ofSeconds(60))
-                .header("User-Agent", "VoidLoader-ContentFetcher/1.0 (+https://github.com/darkz70/VoidSMP)")
-                .GET()
-                .build();
-        HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        if (response.statusCode() / 100 != 2) {
-            throw new IOException("Манифест недоступен: HTTP " + response.statusCode() + " для " + url);
+        byte[] body = downloadBytes(url, Duration.ofSeconds(60), MAX_MANIFEST_BYTES, null);
+        try {
+            Manifest manifest = GSON.fromJson(new String(body, StandardCharsets.UTF_8), Manifest.class);
+            if (manifest == null) {
+                throw new IOException("The manifest is empty");
+            }
+            return manifest;
+        } catch (RuntimeException e) {
+            throw new IOException("Cannot parse the content manifest", e);
         }
-        Manifest manifest = GSON.fromJson(response.body(), Manifest.class);
-        if (manifest == null) {
-            throw new IOException("Манифест пуст или не парсится: " + url);
-        }
-        return manifest;
     }
 
-    private void downloadToFile(String url, Path target, String expectedSha1)
+    /** Reads a response with a hard size limit and optionally verifies its SHA-1. */
+    private static byte[] downloadBytes(String url, Duration timeout, int maxBytes, String expectedSha1)
             throws IOException, InterruptedException {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                .timeout(java.time.Duration.ofMinutes(5))
-                .header("User-Agent", "VoidLoader-ContentFetcher/1.0 (+https://github.com/darkz70/VoidSMP)")
+        HttpRequest request = HttpRequest.newBuilder(parseHttpUri(url))
+                .timeout(timeout)
+                .header("User-Agent", "VoidLoader-ContentFetcher/1.0")
                 .GET()
                 .build();
         HttpResponse<InputStream> response = HTTP.send(request, HttpResponse.BodyHandlers.ofInputStream());
-        if (response.statusCode() / 100 != 2) {
-            throw new IOException("Контент-пак недоступен: HTTP " + response.statusCode() + " для " + url);
-        }
-        Files.deleteIfExists(target);
         try (InputStream in = response.body()) {
-            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
-        }
-        if (!expectedSha1.isEmpty()) {
-            String actual = sha1OfFile(target);
-            if (!expectedSha1.equals(actual)) {
-                Files.deleteIfExists(target);
-                throw new IOException("SHA-1 контент-пака не совпал (ожидался " + expectedSha1 + ", получен " + actual + ")");
+            if (response.statusCode() / 100 != 2) {
+                throw new IOException("HTTP " + response.statusCode() + " while downloading " + url);
             }
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            MessageDigest digest = expectedSha1 == null ? null : newSha1();
+            byte[] buffer = new byte[8192];
+            long total = 0;
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                if (read == 0) {
+                    continue;
+                }
+                total += read;
+                if (total > maxBytes) {
+                    throw new IOException("Downloaded content exceeds the " + maxBytes + " byte limit");
+                }
+                if (digest != null) {
+                    digest.update(buffer, 0, read);
+                }
+                output.write(buffer, 0, read);
+            }
+
+            if (digest != null) {
+                String actualSha1 = hex(digest.digest());
+                if (!expectedSha1.equals(actualSha1)) {
+                    throw new IOException("SHA-1 mismatch: expected " + expectedSha1 + ", got " + actualSha1);
+                }
+            }
+            return output.toByteArray();
         }
     }
 
-    /** Распаковывает zip в папку, предварительно её очистив. Защищено от zip-slip. */
-    private void unpack(Path zipFile, Path targetDir) throws IOException {
-        if (Files.exists(targetDir)) {
-            deleteRecursively(targetDir);
-        }
-        Files.createDirectories(targetDir);
-        try (ZipInputStream zip = new ZipInputStream(Files.newInputStream(zipFile), StandardCharsets.UTF_8)) {
+    /** Unpacks a zip into byte arrays with zip-slip, duplicate, and size checks. */
+    private static ContentPackData unpack(byte[] archive) throws IOException {
+        Map<String, byte[]> files = new LinkedHashMap<>();
+        long totalUnpacked = 0;
+        int entries = 0;
+
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(archive))) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
                 if (entry.isDirectory()) {
                     continue;
                 }
-                Path out = targetDir.resolve(entry.getName()).normalize();
-                if (!out.startsWith(targetDir)) {
-                    throw new IOException("Подозрительный путь в архиве: " + entry.getName());
+                if (++entries > MAX_ENTRIES) {
+                    throw new IOException("The content archive contains too many entries");
                 }
-                Files.createDirectories(out.getParent());
-                Files.copy(zip, out, StandardCopyOption.REPLACE_EXISTING);
-            }
-        }
-    }
-
-    private static void deleteRecursively(Path path) throws IOException {
-        if (!Files.exists(path)) {
-            return;
-        }
-        try (var walk = Files.walk(path)) {
-            walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
-                try {
-                    Files.deleteIfExists(p);
-                } catch (IOException e) {
-                    throw new RuntimeException(e);
+                String name = validateEntryName(entry.getName());
+                if (files.containsKey(name)) {
+                    throw new IOException("Duplicate content archive entry: " + name);
                 }
-            });
-        }
-    }
 
-    private static String sha1OfFile(Path file) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-1");
-            try (InputStream in = Files.newInputStream(file)) {
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
                 byte[] buffer = new byte[8192];
                 int read;
-                while ((read = in.read(buffer)) >= 0) {
-                    digest.update(buffer, 0, read);
+                while ((read = zip.read(buffer)) != -1) {
+                    if (read == 0) {
+                        continue;
+                    }
+                    totalUnpacked += read;
+                    if (totalUnpacked > MAX_UNPACKED_BYTES) {
+                        throw new IOException("Unpacked content exceeds the size limit");
+                    }
+                    output.write(buffer, 0, read);
                 }
+                files.put(name, output.toByteArray());
+                zip.closeEntry();
             }
-            StringBuilder sb = new StringBuilder();
-            for (byte b : digest.digest()) {
-                sb.append(String.format("%02x", b));
+        }
+
+        if (!files.containsKey("pack.mcmeta")) {
+            throw new IOException("The content archive has no root pack.mcmeta");
+        }
+        return new ContentPackData(files);
+    }
+
+    private static String validateEntryName(String name) throws IOException {
+        if (name == null || name.isEmpty() || name.startsWith("/") || name.indexOf('\\') >= 0
+                || name.indexOf('\0') >= 0) {
+            throw new IOException("Unsafe content archive entry: " + name);
+        }
+        String[] segments = name.split("/", -1);
+        for (String segment : segments) {
+            if (segment.isEmpty() || segment.equals(".") || segment.equals("..")) {
+                throw new IOException("Unsafe content archive entry: " + name);
             }
-            return sb.toString();
-        } catch (Exception e) {
-            return "";
+        }
+        return name;
+    }
+
+    private static URI parseHttpUri(String url) throws IOException {
+        try {
+            URI uri = URI.create(url);
+            String scheme = uri.getScheme();
+            if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme)) {
+                throw new IOException("Only HTTP(S) content URLs are supported");
+            }
+            return uri;
+        } catch (IllegalArgumentException e) {
+            throw new IOException("Invalid content URL: " + url, e);
         }
     }
 
-    private static Path cacheDir() {
-        return FabricLoader.getInstance().getGameDir().resolve("voidloader").resolve("cache");
+    private static String normalizeSha1(String value) throws IOException {
+        if (value == null || !value.trim().matches("(?i)[0-9a-f]{40}")) {
+            throw new IOException("The manifest must contain a 40-character SHA-1");
+        }
+        return value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static MessageDigest newSha1() {
+        try {
+            return MessageDigest.getInstance("SHA-1");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-1 is not available", e);
+        }
+    }
+
+    private static String hex(byte[] bytes) {
+        StringBuilder result = new StringBuilder(bytes.length * 2);
+        for (byte value : bytes) {
+            result.append(String.format(Locale.ROOT, "%02x", value));
+        }
+        return result.toString();
     }
 }

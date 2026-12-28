@@ -1,15 +1,12 @@
 package me.darkz70.voidloader.content;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackLocationInfo;
@@ -19,57 +16,58 @@ import net.minecraft.server.packs.metadata.MetadataSectionType;
 import net.minecraft.server.packs.resources.IoSupplier;
 import net.minecraft.server.packs.resources.ResourceMetadata;
 import net.minecraft.util.FileUtil;
-import org.jetbrains.annotations.Nullable;
 
 /**
- * Читает ресурсы контент-пака прямо из распакованной папки в кэше VoidLoader.
- * Это обычный {@link PackResources}, но без привязки к мод-контейнеру — папка
- * появляется только на время сеанса на разрешённом сервере.
+ * A vanilla {@link PackResources} backed only by byte arrays in client memory.
+ * No downloaded file is written to disk, so there is no content pack left in
+ * resourcepacks/ or in a cache directory after the session ends.
  */
 public final class ContentPackResources implements PackResources {
 
     private final PackLocationInfo location;
-    private final Path root;
+    private final Map<String, byte[]> files;
+    private final String prefix;
     private final Map<PackType, Set<String>> namespaces;
 
-    public ContentPackResources(PackLocationInfo location, Path root) {
+    public ContentPackResources(PackLocationInfo location, ContentPackData data) {
+        this(location, data, "");
+    }
+
+    /** Creates a view of the primary pack or of one overlay inside the same data. */
+    public ContentPackResources(PackLocationInfo location, ContentPackData data, String prefix) {
         this.location = location;
-        this.root = root.toAbsolutePath().normalize();
-        this.namespaces = scanNamespaces(this.root);
+        this.files = data.files();
+        this.prefix = prefix.isEmpty() || prefix.endsWith("/") ? prefix : prefix + "/";
+        this.namespaces = scanNamespaces(this.files, this.prefix);
     }
 
     @Override
-    public @Nullable IoSupplier<InputStream> getRootResource(String... pathSegments) {
+    public IoSupplier<InputStream> getRootResource(String... pathSegments) {
         FileUtil.validatePath(pathSegments);
-        Path path = resolve(String.join("/", pathSegments));
-        return path == null ? null : IoSupplier.create(path);
+        return supplier(files.get(prefix + String.join("/", pathSegments)));
     }
 
     @Override
-    public @Nullable IoSupplier<InputStream> getResource(PackType type, Identifier id) {
-        Path path = resolve(type.getDirectory() + "/" + id.getNamespace() + "/" + id.getPath());
-        return path == null ? null : IoSupplier.create(path);
+    public IoSupplier<InputStream> getResource(PackType type, Identifier id) {
+        String path = type.getDirectory() + "/" + id.getNamespace() + "/" + id.getPath();
+        return supplier(files.get(prefix + path));
     }
 
     @Override
-    public void listResources(PackType type, String namespace, String path, ResourceOutput visitor) {
-        if (!namespaces.getOrDefault(type, Collections.emptySet()).contains(namespace)) {
-            return;
-        }
-        Path dir = root.resolve(type.getDirectory()).resolve(namespace).resolve(path).normalize();
-        if (!dir.startsWith(root) || !Files.isDirectory(dir)) {
-            return;
-        }
-        try (var walk = Files.walk(dir)) {
-            walk.filter(Files::isRegularFile).forEach(file -> {
-                String filename = dir.relativize(file).toString().replace(root.getFileSystem().getSeparator(), "/");
-                Identifier identifier = Identifier.tryBuild(namespace, filename);
-                if (identifier != null) {
-                    visitor.accept(identifier, IoSupplier.create(file));
-                }
-            });
-        } catch (IOException e) {
-            // Тихо пропускаем — пак всё равно уже частично применён.
+    public void listResources(PackType type, String namespace, String path, PackResources.ResourceOutput visitor) {
+        String namespaceRoot = prefix + type.getDirectory() + "/" + namespace + "/";
+        String requestedRoot = namespaceRoot + (path.isEmpty() || path.endsWith("/") ? path : path + "/");
+
+        for (Map.Entry<String, byte[]> entry : files.entrySet()) {
+            String key = entry.getKey();
+            if (!key.startsWith(requestedRoot)) {
+                continue;
+            }
+            String resourcePath = key.substring(namespaceRoot.length());
+            Identifier identifier = Identifier.tryBuild(namespace, resourcePath);
+            if (identifier != null) {
+                visitor.accept(identifier, supplier(entry.getValue()));
+            }
         }
     }
 
@@ -80,14 +78,13 @@ public final class ContentPackResources implements PackResources {
 
     @Override
     public <T> T getMetadataSection(MetadataSectionType<T> metaReader) throws IOException {
-        Path metaFile = root.resolve("pack.mcmeta");
-        if (!Files.isRegularFile(metaFile)) {
+        byte[] metadataBytes = files.get(prefix + PackResources.PACK_META);
+        if (metadataBytes == null) {
             return null;
         }
-        try (InputStream in = Files.newInputStream(metaFile)) {
+        try (InputStream in = new ByteArrayInputStream(metadataBytes)) {
             ResourceMetadata metadata = ResourceMetadata.fromJsonStream(in);
-            Optional<T> section = metadata.getSection(metaReader);
-            return section.orElse(null);
+            return metadata.getSection(metaReader).orElse(null);
         }
     }
 
@@ -103,31 +100,32 @@ public final class ContentPackResources implements PackResources {
 
     @Override
     public void close() {
-        // Ничего не делаем: папку кэша чистит SessionManager при выходе.
+        // Byte arrays need no explicit resource cleanup.
     }
 
-    /** Путь внутри пака или null, если он выходит за пределы папки (защита от path traversal). */
-    private @Nullable Path resolve(String relative) {
-        Path path = root.resolve(relative).normalize();
-        if (!path.startsWith(root) || !Files.isRegularFile(path)) {
+    private static IoSupplier<InputStream> supplier(byte[] bytes) {
+        if (bytes == null) {
             return null;
         }
-        return path;
+        return () -> new ByteArrayInputStream(bytes);
     }
 
-    private static Map<PackType, Set<String>> scanNamespaces(Path root) {
+    private static Map<PackType, Set<String>> scanNamespaces(Map<String, byte[]> files, String prefix) {
         Map<PackType, Set<String>> result = new EnumMap<>(PackType.class);
         for (PackType type : PackType.values()) {
             Set<String> namespaces = new HashSet<>();
-            Path dir = root.resolve(type.getDirectory());
-            if (Files.isDirectory(dir)) {
-                try (var stream = Files.list(dir)) {
-                    stream.filter(Files::isDirectory).forEach(p -> namespaces.add(p.getFileName().toString()));
-                } catch (IOException e) {
-                    // Тихо пропускаем — пак с некорректной структурой просто не даст этих ресурсов.
+            String typePrefix = prefix + type.getDirectory() + "/";
+            for (String key : files.keySet()) {
+                if (!key.startsWith(typePrefix)) {
+                    continue;
+                }
+                String remainder = key.substring(typePrefix.length());
+                int slash = remainder.indexOf('/');
+                if (slash > 0) {
+                    namespaces.add(remainder.substring(0, slash));
                 }
             }
-            result.put(type, namespaces);
+            result.put(type, Collections.unmodifiableSet(namespaces));
         }
         return result;
     }

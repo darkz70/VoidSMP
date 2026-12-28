@@ -12,7 +12,7 @@ base {
 
 java {
     toolchain {
-        // Minecraft 26.4 / Fabric Loom 1.19.x требуют JDK 25
+        // Minecraft 26.4 / Fabric Loom 1.19.x require JDK 25.
         languageVersion.set(JavaLanguageVersion.of(25))
     }
 }
@@ -23,10 +23,9 @@ repositories {
 }
 
 dependencies {
-    // Minecraft 26.4 распространяется без обфускации — маппинги не нужны, Loom работает напрямую.
     minecraft("com.mojang:minecraft:26.4")
-    implementation("net.fabricmc:fabric-loader:0.20.1")
-    implementation("net.fabricmc.fabric-api:fabric-api:0.169.4+26.4")
+    modImplementation("net.fabricmc:fabric-loader:0.20.1")
+    modImplementation("net.fabricmc.fabric-api:fabric-api:0.169.4+26.4")
 }
 
 tasks.withType<JavaCompile> {
@@ -40,12 +39,15 @@ tasks.processResources {
     }
 }
 
-// Собирает пример контент-пака (content/) в zip для раздачи игрокам.
+// The zip is hosted by the server. The client reads it into memory and never
+// writes it to resourcepacks/, mods/, or a cache directory.
 val packageContent = tasks.register<Zip>("packageContent") {
     group = "build"
     archiveFileName.set("voidloader-content-${project.version}.zip")
     destinationDirectory.set(layout.buildDirectory.dir("distributables"))
-    from(layout.projectDirectory.dir("content"))
+    from(layout.projectDirectory.dir("content")) {
+        exclude("manifest.example.json")
+    }
 }
 
 tasks.assemble {

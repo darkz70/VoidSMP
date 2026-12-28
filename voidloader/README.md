@@ -1,105 +1,102 @@
-# VoidLoader (Fabric 26.4)
+# VoidLoader — Fabric 26.4
 
-**Мод-загрузчик, который доставляет контент сервера игрокам по сети — и не отдаёт им файлы модов.**
+VoidLoader is a **client-side Fabric mod**, not a Paper plugin. It delivers a
+server content pack over the network when a player joins an allowed server.
+The delivered bytes are kept **in memory only**: VoidLoader does not write the
+zip, unpack it into `resourcepacks/`, or create a content cache on the player's
+disk. The pack is removed when the player disconnects.
 
-Идея простая: у нас на сервере есть моды с контентом (текстуры, модели, звуки,
-языки, данные отображения). Игрок заходит на сервер — и контент автоматически
-появляется у него, **без ручного скачивания модов и без установки чего-либо в
-`mods/`**. При этом:
+The loader itself contains no game content and no mod code. The downloadable
+content is a resource pack (textures, models, sounds, languages, etc.), not a
+client mod JAR. A client cannot receive new Java mod code through this mod.
 
-- у игрока **нет файлов модов** — только временный кэш ресурсов в
-  `.minecraft/voidloader/`;
-- в **одиночной игре** контент не загружается вообще (игрок не может создать
-  мир и «потестить возможности мода»);
-- на **чужих серверах** контент тоже не загружается — работает только на
-  адресах из белого списка.
+## Safety model
 
-Сам `VoidLoader` весит десятки килобайт и не содержит игрового контента — это
-только загрузчик. Контент-пак собирается отдельно (`content/`) и раздаётся с
-вашего хостинга/GitHub.
+- `allowedServers` is empty by default, so nothing is downloaded anywhere until
+  it is configured.
+- Singleplayer/local worlds and servers outside the allowlist do not load the
+  content.
+- A new connection clears the previous session's pack before checking the new
+  server.
+- Disconnecting clears the pack and reloads client resources.
+- The manifest must contain the SHA-1 of the zip. The client verifies it before
+  using the content, and limits archive sizes and entry paths.
 
-## Как это работает
+This is session isolation, not a claim that a determined user can never copy
+bytes from memory or network traffic. There is no persistent player-owned mod
+file for them to install and test in another world.
 
-1. Игрок заходит на сервер. Мод проверяет адрес сервера по белому списку
-   (`config/voidloader.json` → `allowedServers`).
-2. Если сервер разрешён — мод в фоне читает **манифест** (`manifestUrl`), качает
-   контент-пак (zip) со ссылкой из манифеста и сверяет **SHA-1**.
-3. Пак распаковывается в `.minecraft/voidloader/cache/content/` и
-   регистририруется в клиенте как обычный ресурспак (required, вверху списка),
-   после чего ресурсы перезагружаются.
-4. При выходе с сервера пак убирается, ресурсы перезагружаются обратно.
+## Build
 
-Всё, что меняется на сервере (новые текстуры/модели/звуки), доезжает до игроков
-само — без пересборки и перевыдачи мода.
-
-## Сборка
-
-Нужны JDK 25 и Gradle 9.x:
+Requirements: JDK 25 and Gradle 9.9.2 (the repository CI uses both).
 
 ```bash
 cd voidloader
 gradle build
 ```
 
-На выходе:
-- `voidloader/build/libs/VoidLoader-Fabric-1.0.0.jar` — сам мод (клиент);
-- `voidloader/build/distributables/voidloader-content-1.0.0.zip` — пример
-  контент-пака, который нужно раздавать игрокам.
+Outputs:
 
-## Раздача контента игрокам
+- `build/libs/VoidLoader-Fabric-1.0.0.jar` — the client mod;
+- `build/distributables/voidloader-content-1.0.0.zip` — an example content pack
+  for hosting on the server side.
 
-1. Соберите контент-пак: `gradle packageContent` (или пересоберите `content/`
-   вручную в zip: внутри архива должны быть `pack.mcmeta` и `assets/`).
-2. Положите zip на хостинг, где он доступен по прямой ссылке (GitHub Releases,
-   CDN, ваш сайт).
-3. Создайте манифест `voidloader-manifest.json`:
+The zip is for the server/hosting side. Players do not need to download or
+install it manually.
+
+## Host the content
+
+1. Put the real pack in `content/` (`pack.mcmeta` plus `assets/`), then run
+   `gradle packageContent` or `gradle build`.
+2. Host the resulting zip at a direct HTTPS URL.
+3. Create a manifest next to it:
+
    ```json
    {
      "version": "1.0.0",
-     "url": "https://ваш-хостинг/voidloader-content-1.0.0.zip",
-     "sha1": "<SHA-1 файла zip>"
+     "url": "https://example.com/voidloader-content-1.0.0.zip",
+     "sha1": "<40-character SHA-1 of the zip>"
    }
    ```
-   и положите его по той же ссылке.
-4. В `config/voidloader.json` на клиенте укажите URL манифеста и разрешённые
-   серверы:
+
+   `sha1` is required. See `content/manifest.example.json` for the shape (its
+   zero hash is only a placeholder).
+4. On each player client, edit `config/voidloader.json`:
+
    ```json
    {
      "enabled": true,
-     "allowedServers": ["mc.voidsmp.net"],
-     "manifestUrl": "https://ваш-хостинг/voidloader-manifest.json",
-     "verbose": true,
-     "clearContentOnExit": false
+     "allowedServers": ["mc.example.net"],
+     "manifestUrl": "https://example.com/voidloader-manifest.json",
+     "verbose": true
    }
    ```
 
-> По умолчанию `allowedServers` пуст — контент не загружается нигде. Это
-> защита от случайной утечки контента на чужие серверы.
+The allowlist contains hosts, not ports. Ports, case, IPv6 brackets, and a
+trailing dot are normalized for comparison.
 
-## Настройки (`config/voidloader.json`)
+## Configuration
 
-| Поле | Смысл |
-|---|---|
-| `enabled` | включить/выключить загрузчик |
-| `allowedServers` | белый список адресов серверов (хост без порта) |
-| `manifestUrl` | URL JSON-манифеста контент-пака |
-| `verbose` | подробный лог в консоль клиента |
-| `clearContentOnExit` | удалять распакованный контент при выходе (zip-кэш остаётся) |
+| Field | Meaning |
+| --- | --- |
+| `enabled` | Enables or disables the loader. |
+| `allowedServers` | Allowlist of multiplayer server hosts. Empty means nowhere. |
+| `manifestUrl` | URL of the JSON manifest. Required for delivery. |
+| `verbose` | Enables informational messages in the client log. |
 
-## Ограничения (честно)
-
-- Доставляется **ресурспак** (текстуры/модели/звуки/языки), а не код мода:
-  клиентский датапак к удалённому серверу применить нельзя — данные мира идут
-  от самого сервера. Если нужны новые блоки/предметы — это уже отдельный мод
-  на клиенте.
-- Контент-пак кэшируется на клиенте (иначе его нельзя применить). Это ресурсы,
-  а не мод: в одиночной игре он не подхватывается и не даёт «возможностей
-  мода».
-- Адрес сервера — простая проверка (хост из белого списка). Для более строгой
-  привязки можно добавить проверку токена от сервера.
-
-## Стек
+## Implementation notes
 
 - Minecraft **26.4**, Fabric Loader **0.20.1**, Fabric API **0.169.4+26.4**,
   Loom **1.19.7**, JDK **25**.
-- Только клиентская часть (`environment: "client"`), миксины не используются.
+- `ClientPlayConnectionEvents.JOIN` / `DISCONNECT` delimit a session.
+- A small client `PackRepository` mixin installs one dynamic repository source.
+  The source exposes a pack only while `ContentPackSource` has an active pack.
+- `ContentPackResources` implements the vanilla 26.4 `PackResources` API over
+  byte arrays. `ContentPackApplier` uses the 26.4 `reloadResourcePacks()` method.
+- The example `pack.mcmeta` uses the 26.x `min_format` / `max_format` fields.
+
+## Current limitation
+
+This delivers **resources**, not server-side Java mods or datapacks. New blocks,
+items, or behavior that require client code still need an appropriate client
+mod; that code is deliberately not delivered by VoidLoader.

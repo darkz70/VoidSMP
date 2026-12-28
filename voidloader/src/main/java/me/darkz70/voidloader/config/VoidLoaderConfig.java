@@ -12,33 +12,19 @@ import java.util.Locale;
 import me.darkz70.voidloader.VoidLoaderMod;
 import net.fabricmc.loader.api.FabricLoader;
 
-/**
- * Настройки VoidLoader — {@code .minecraft/config/voidloader.json}.
- * <p>
- * Главное поле — {@link #allowedServers}: белый список адресов серверов, на
- * которых контент вообще загружается. Список пуст = контент не загружается
- * нигде (безопасный вариант по умолчанию).
- */
+/** Settings stored in .minecraft/config/voidloader.json. */
 public final class VoidLoaderConfig {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-
     private static volatile VoidLoaderConfig instance = new VoidLoaderConfig();
 
-    /** Включён ли загрузчик вообще. */
     public boolean enabled = true;
 
-    /** Белый список адресов серверов (хост, без порта). Пустой = никуда не загружаем. */
+    /** Empty by default: content is not loaded on any server. */
     public List<String> allowedServers = new ArrayList<>();
 
-    /** URL JSON-манифеста контент-пака (версия + ссылка на zip + sha1). */
     public String manifestUrl = "";
-
-    /** Подробный лог в консоль. */
     public boolean verbose = true;
-
-    /** Удалять распакованный контент при выходе с сервера (zip-кэш остаётся). */
-    public boolean clearContentOnExit = false;
 
     public static VoidLoaderConfig get() {
         return instance;
@@ -55,17 +41,22 @@ public final class VoidLoaderConfig {
             try {
                 loaded = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), VoidLoaderConfig.class);
             } catch (Exception e) {
-                VoidLoaderMod.LOGGER.warn("Не удалось прочитать {}, используются значения по умолчанию", file, e);
+                VoidLoaderMod.LOGGER.warn("Could not read {}; using defaults", file, e);
             }
         }
         if (loaded == null) {
             loaded = new VoidLoaderConfig();
         }
+        if (loaded.allowedServers == null) {
+            loaded.allowedServers = new ArrayList<>();
+        }
+        if (loaded.manifestUrl == null) {
+            loaded.manifestUrl = "";
+        }
         instance = loaded;
-        // Первый запуск (или битый файл) — сохраняем аккуратно распарсенный конфиг.
         save();
-        VoidLoaderMod.LOGGER.info("VoidLoader: конфиг {}. Разрешённые серверы: {}",
-                file, loaded.allowedServers.isEmpty() ? "<ни один>" : loaded.allowedServers);
+        VoidLoaderMod.LOGGER.info("VoidLoader: config {}; allowed servers: {}",
+                file, loaded.allowedServers.isEmpty() ? "<none>" : loaded.allowedServers);
     }
 
     public static void save() {
@@ -74,38 +65,42 @@ public final class VoidLoaderConfig {
             Files.createDirectories(file.getParent());
             Files.writeString(file, GSON.toJson(instance), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            VoidLoaderMod.LOGGER.warn("Не удалось сохранить {}", file, e);
+            VoidLoaderMod.LOGGER.warn("Could not save {}", file, e);
         }
     }
 
-    /**
-     * Разрешён ли этот адрес сервера. Сравнивается хост без порта, регистр и
-     * завершающие точки игнорируются, чтобы {@code MC.Example.NET:} и
-     * {@code mc.example.net} считались одним и тем же адресом.
-     */
+    /** Compares hosts without ports, case, brackets, or a trailing dot. */
     public boolean isAllowed(String host) {
         if (allowedServers == null || allowedServers.isEmpty() || host == null || host.isBlank()) {
             return false;
         }
         String normalized = normalize(host);
         for (String allowed : allowedServers) {
-            if (normalized.equals(normalize(allowed))) {
+            if (allowed != null && normalized.equals(normalize(allowed))) {
                 return true;
             }
         }
         return false;
     }
 
-    /** Базовая нормализация адреса: низкий регистр, без порта и завершающей точки. */
     public static String normalize(String host) {
-        String h = host.trim().toLowerCase(Locale.ROOT);
-        int colon = h.indexOf(':');
-        if (colon >= 0) {
-            h = h.substring(0, colon);
+        String value = host.trim().toLowerCase(Locale.ROOT);
+        if (value.startsWith("[")) {
+            int closingBracket = value.indexOf(']');
+            if (closingBracket > 0) {
+                value = value.substring(1, closingBracket);
+            }
+        } else {
+            int firstColon = value.indexOf(':');
+            int lastColon = value.lastIndexOf(':');
+            if (firstColon >= 0 && firstColon == lastColon
+                    && value.substring(firstColon + 1).chars().allMatch(Character::isDigit)) {
+                value = value.substring(0, firstColon);
+            }
         }
-        if (h.endsWith(".")) {
-            h = h.substring(0, h.length() - 1);
+        while (value.endsWith(".")) {
+            value = value.substring(0, value.length() - 1);
         }
-        return h;
+        return value;
     }
 }
