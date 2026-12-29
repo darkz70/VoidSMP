@@ -79,7 +79,7 @@ public final class VDSLoaderServerMod implements ModInitializer {
             return false;
         }
         // Use the immutable game-profile name, not a mutable display name.
-        return config.canManage(player.getGameProfile().getName());
+        return config.canManage(player.getGameProfile().name());
     }
 
     private static int reloadConfig(CommandContext<CommandSourceStack> context) {
