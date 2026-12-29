@@ -71,6 +71,20 @@ public final class ZayceKrolListener implements Listener {
     }
 
     /**
+     * Зайцекролы — обычные ванильные кролики по механике, а значит получают урон
+     * от падения как и настоящий Rabbit (в т.ч. со скал/построек колонии), хотя
+     * по задумке они должны прыгать свободно. По заявке Лёши урон от падения
+     * зайцекролам убран полностью — как и с давкой (onCramming) выше.
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onFall(EntityDamageEvent event) {
+        if (event.getCause() != EntityDamageEvent.DamageCause.FALL) return;
+        if (!(event.getEntity() instanceof Rabbit rabbit)) return;
+        if (!ZayceKrol.isZayce(rabbit)) return;
+        event.setCancelled(true);
+    }
+
+    /**
      * Начало перестановки: Царь и Учёный обычно либо телепортируются домой (Царь),
      * либо вообще без ИИ (Учёный) — поводок не сможет их тащить. Пока ведём на
      * поводке, временно включаем ИИ и отключаем принудительный возврат домой (см.
