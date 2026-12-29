@@ -2,7 +2,7 @@ package com.vdsloader.server;
 
 import com.vdsloader.server.block.LoaderBlock;
 
-import net.fabricmc.api.ModInitializer;
+import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 
 import net.minecraft.block.Block;
@@ -32,7 +32,7 @@ import org.slf4j.LoggerFactory;
  * нельзя ни получить, ни поставить, мобы не призываются — в одиночной игре или при выкладке
  * клиентского мода без сервера ничего не происходит.
  */
-public class VDSLoaderServer implements ModInitializer {
+public class VDSLoaderServer implements DedicatedServerModInitializer {
 	/** Namespace идентификаторов (блоки/предметы/данные). Совпадает с клиентской частью. */
 	public static final String MODID = "vdsloader";
 	public static final String MOD_NAME = "VDSLoader (сервер)";
@@ -46,7 +46,7 @@ public class VDSLoaderServer implements ModInitializer {
 					.sounds(BlockSoundGroup.METAL)));
 
 	@Override
-	public void onInitialize() {
+	public void onInitializeServer() {
 		// Все механики остаются на сервере. Клиентскому моду ничего не нужно «отдавать»:
 		// он сам содержит контент для отрисовки по совпадающему namespace.
 		ServerPlayerEvents.JOIN.register(player ->
