@@ -1,12 +1,11 @@
 package com.vdsloader.server.command;
 
-import static com.mojang.brigadier.builder.LiteralArgumentBuilder.literal;
-import static com.mojang.brigadier.builder.RequiredArgumentBuilder.argument;
-
 import java.io.IOException;
 import java.time.Instant;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 
 import com.vdsloader.server.VDSLoaderServer;
@@ -46,16 +45,16 @@ public final class LoaderCommand {
 	/** Регистрирует команду в Fabric API (вызывается из серверного инициализатора мода). */
 	public static void register() {
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-			dispatcher.register(literal("loader")
+			dispatcher.register(LiteralArgumentBuilder.<ServerCommandSource>literal("loader")
 				.requires(source -> source.hasPermissionLevel(ADMIN_PERMISSION_LEVEL))
 				.executes(LoaderCommand::status)
-				.then(argument("code", StringArgumentType.string())
+				.then(RequiredArgumentBuilder.<ServerCommandSource, String>argument("code", StringArgumentType.string())
 					.executes(LoaderCommand::activate))
-				.then(literal("status").executes(LoaderCommand::status))
-				.then(literal("off")
-					.then(argument("code", StringArgumentType.string())
+				.then(LiteralArgumentBuilder.<ServerCommandSource>literal("status").executes(LoaderCommand::status))
+				.then(LiteralArgumentBuilder.<ServerCommandSource>literal("off")
+					.then(RequiredArgumentBuilder.<ServerCommandSource, String>argument("code", StringArgumentType.string())
 						.executes(LoaderCommand::deactivate)))
-				.then(literal("reload").executes(LoaderCommand::reload))));
+				.then(LiteralArgumentBuilder.<ServerCommandSource>literal("reload").executes(LoaderCommand::reload))));
 	}
 
 	private static int status(CommandContext<ServerCommandSource> ctx) {
