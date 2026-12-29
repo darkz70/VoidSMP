@@ -11,8 +11,9 @@ import org.jetbrains.annotations.Nullable;
 /**
  * «Удочка зайцекролов» — обычная удочка (визуально), которую выдаёт
  * {@code /quirk zayce ydochka <количество> <тип>}. Одноразовая: правый клик (не обязательно
- * в воде) сразу призывает рядом с игроком заданное количество зайцекролов заданной роли,
- * после чего удочка ломается. См. {@link me.darkz70.quirks.listener.ZayceRodListener}.
+ * в воде) сразу призывает в области 3x3 блока вокруг игрока заданное количество (до 100)
+ * зайцекролов заданной роли, после чего удочка ломается. См.
+ * {@link me.darkz70.quirks.listener.ZayceRodListener}.
  */
 public final class ZayceRod {
 
@@ -23,7 +24,7 @@ public final class ZayceRod {
         item.editMeta(meta -> {
             meta.displayName(Msg.color("&bУдочка зайцекролов &7(" + role.display + ")"));
             meta.lore(List.of(
-                    Msg.color("&7Правый клик — призовёт зайцекролов рядом с тобой и сломается."),
+                    Msg.color("&7Правый клик — призовёт зайцекролов в области 3x3 рядом с тобой и сломается."),
                     Msg.color("&eТип: &f" + role.display),
                     Msg.color("&eКоличество: &f" + count),
                     Msg.color("&8Одноразовая.")));

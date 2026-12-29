@@ -187,13 +187,14 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
 
     /**
      * /quirk zayce ydochka <кол-во> <тип> — выдать игроку «Удочку зайцекролов»: обычную
-     * удочку, которая ПКМ (в воде или на суше — не важно) мгновенно призывает рядом с
-     * игроком "кол-во" зайцекролов заданного типа и сразу же ломается (одноразовая).
+     * удочку, которая ПКМ (в воде или на суше — не важно) мгновенно призывает в области
+     * 3x3 блока рядом с игроком "кол-во" (до 100) зайцекролов заданного типа и сразу же
+     * ломается (одноразовая).
      * См. {@link me.darkz70.quirks.mob.ZayceRod}/{@link me.darkz70.quirks.listener.ZayceRodListener}.
      */
     private void handleZayceYdochka(Player player, String[] args) {
         if (args.length < 4) {
-            player.sendMessage(Msg.color("&eИспользование: &f/quirk zayce ydochka <количество> <тип>"
+            player.sendMessage(Msg.color("&eИспользование: &f/quirk zayce ydochka <количество до 100> <тип>"
                     + "\n&7Типы: farmer, guard, elite, resident, tsar, deputy, servant, revolutioner, worker, miner, scientist"));
             return;
         }
@@ -204,8 +205,8 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             player.sendMessage(Msg.color("&cНужно число, например: /quirk zayce ydochka 5 guard"));
             return;
         }
-        if (count < 1 || count > 64) {
-            player.sendMessage(Msg.color("&cКоличество должно быть от 1 до 64."));
+        if (count < 1 || count > 100) {
+            player.sendMessage(Msg.color("&cКоличество должно быть от 1 до 100."));
             return;
         }
         me.darkz70.quirks.mob.ZayceKrol.Role role;

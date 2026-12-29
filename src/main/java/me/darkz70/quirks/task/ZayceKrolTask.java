@@ -99,6 +99,20 @@ public final class ZayceKrolTask extends BukkitRunnable {
         spawnPack(at.getWorld(), at, role, amount);
     }
 
+    /**
+     * Призыв удочкой зайцекролов (/quirk zayce ydochka): разбрасывает "amount" зайцекролов
+     * заданной роли в области 3x3 блока вокруг точки (не всех в одну клетку), чтобы они
+     * не давили друг друга и не застревали на одном блоке.
+     */
+    public void spawnManyInArea(Location at, Role role, int amount) {
+        World world = at.getWorld();
+        for (int i = 0; i < amount; i++) {
+            Location spawnAt = at.clone().add((Math.random() - 0.5) * 3.0, 0.5, (Math.random() - 0.5) * 3.0);
+            Rabbit rabbit = world.spawn(spawnAt, Rabbit.class);
+            ZayceKrol.convert(rabbit, role);
+        }
+    }
+
     /** Админ-спавн полной колонии: царь + жители + охрана + фермер + элитный. */
     public void spawnColony(Location at) {
         spawnOne(at, Role.TSAR);
