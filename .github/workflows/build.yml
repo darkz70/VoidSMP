@@ -21,6 +21,17 @@ jobs:
           sudo unzip -q gradle.zip -d /opt
           echo "/opt/gradle-9.9.2/bin" >> "$GITHUB_PATH"
 
+      - name: Debug server build
+        working-directory: vdsloader
+        run: |
+          set +e
+          gradle :server:build --no-daemon --console=plain > /tmp/vdsloader-server-build.log 2>&1
+          status=$?
+          if [ $status -ne 0 ]; then
+            echo "::error::$(tail -120 /tmp/vdsloader-server-build.log | tr '\n' ' ')"
+          fi
+          exit $status
+
       - name: Build server and client mods
         working-directory: vdsloader
         run: gradle :server:build :client:build --no-daemon --stacktrace --console=plain
