@@ -7,3 +7,7 @@ run/
 .vscode/
 logs/
 versions/
+
+# Серверные конфиги VDSLoader: код активации и состояние, не коммитить и не публиковать
+config/vdsloader-server.properties
+config/vdsloader-state.properties

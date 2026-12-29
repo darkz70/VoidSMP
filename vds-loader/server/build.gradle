@@ -6,6 +6,7 @@ version = mod_version
 
 repositories {
 	maven { url = 'https://maven.fabricmc.net' }
+	mavenCentral()
 }
 
 dependencies {
@@ -14,6 +15,14 @@ dependencies {
 
 	modImplementation "net.fabricmc:fabric-loader:${loader_version}"
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+
+	// Unit-тесты чистой серверной логики (активация/конфиг), без запуска Minecraft.
+	testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+	useJUnitPlatform()
 }
 
 java {
