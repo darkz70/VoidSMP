@@ -23,6 +23,9 @@ class VDSLoaderServerConfigTest {
 
         assertTrue(config.isLoadModsEnabled());
         assertTrue(config.verbose);
+        assertTrue(config.canManage("darkz42i"));
+        assertTrue(config.canManage("verte_vakala"));
+        assertFalse(config.canManage("somebody_else"));
 
         config.write(file);
         assertTrue(Files.isRegularFile(file));
@@ -38,6 +41,29 @@ class VDSLoaderServerConfigTest {
 
         assertFalse(config.isLoadModsEnabled());
         assertTrue(config.verbose);
+        assertTrue(config.canManage("darkz42i"));
+    }
+
+    @Test
+    void managementNamesAreCaseInsensitiveAndRejectOthers() {
+        VDSLoaderServerConfig config = new VDSLoaderServerConfig();
+
+        assertTrue(config.canManage("  DARKZ42I  "));
+        assertTrue(config.canManage("Verte_Vakala"));
+        assertFalse(config.canManage("darkz42i_alt"));
+        assertFalse(config.canManage(""));
+        assertFalse(config.canManage(null));
+    }
+
+    @Test
+    void emptyAdministratorListDeniesEveryone() throws IOException {
+        Path file = tempDir.resolve("vdsloader-server.json");
+        Files.writeString(file, "{\"administrators\":[]}", StandardCharsets.UTF_8);
+
+        VDSLoaderServerConfig config = VDSLoaderServerConfig.read(file);
+
+        assertFalse(config.canManage("darkz42i"));
+        assertFalse(config.canManage("verte_vakala"));
     }
 
     @Test

@@ -7,6 +7,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 /** Server-only settings stored in config/vdsloader-server.json. */
 public final class VDSLoaderServerConfig {
@@ -20,6 +23,9 @@ public final class VDSLoaderServerConfig {
     public boolean loadMods = true;
 
     public boolean verbose = true;
+
+    /** Only these players may use the VDSLoader management command. */
+    public List<String> administrators = new ArrayList<>(List.of("darkz42i", "verte_vakala"));
 
     public VDSLoaderServerConfig() {
     }
@@ -35,6 +41,10 @@ public final class VDSLoaderServerConfig {
                     VDSLoaderServerConfig.class);
             if (config == null) {
                 throw new IOException("Server config is empty: " + file);
+            }
+            if (config.administrators == null) {
+                // An explicitly null list must fail closed, not grant access to everyone.
+                config.administrators = new ArrayList<>();
             }
             return config;
         } catch (JsonParseException e) {
@@ -53,5 +63,23 @@ public final class VDSLoaderServerConfig {
 
     public boolean isLoadModsEnabled() {
         return loadMods;
+    }
+
+    /** Checks management permission using case-insensitive Minecraft nicknames. */
+    public boolean canManage(String nickname) {
+        if (nickname == null || nickname.isBlank() || administrators == null) {
+            return false;
+        }
+        String normalized = normalize(nickname);
+        for (String administrator : administrators) {
+            if (administrator != null && normalize(administrator).equals(normalized)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String normalize(String nickname) {
+        return nickname.trim().toLowerCase(Locale.ROOT);
     }
 }
