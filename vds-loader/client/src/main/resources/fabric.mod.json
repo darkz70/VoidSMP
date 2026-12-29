@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "vdsloader-client",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "name": "VDSLoader — Клиент",
   "description": "Клиентская часть VDSLoader: только модели, текстуры, звуки, партиклы, GUI (зашифрованные). Без серверной части ничего не работает.",
   "authors": [

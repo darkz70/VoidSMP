@@ -54,6 +54,44 @@ class LoaderConfigTest {
 	}
 
 	@Test
+	void managementIsGivenOnlyToDarkz42iAndVerteVakalaByDefault() {
+		LoaderConfig config = LoaderConfig.defaults();
+
+		assertEquals(java.util.List.of("darkz42i", "verte_vakala"), config.getAdminUsernames());
+		assertTrue(config.isAdminUsername("darkz42i"));
+		assertTrue(config.isAdminUsername("verte_vakala"));
+		// Сравнение ника без учёта регистра.
+		assertTrue(config.isAdminUsername("DARKZ42I"));
+		assertTrue(config.isAdminUsername("Verte_Vakala"));
+		// Все остальные ники управлением не получают.
+		assertFalse(config.isAdminUsername("some_player"));
+		assertFalse(config.isAdminUsername("darkz42"));
+		assertFalse(config.isAdminUsername(""));
+		assertFalse(config.isAdminUsername(null));
+	}
+
+	@Test
+	void adminUsernamesRoundTripAndMissingKeyUsesDefaultList() throws Exception {
+		Path file = tempDir.resolve("vdsloader-server.properties");
+		new LoaderConfig("code", true, java.util.List.of("alice", "bob")).save(file);
+		assertEquals(java.util.List.of("alice", "bob"), LoaderConfig.load(file).getAdminUsernames());
+
+		// Старый конфиг без adminUsernames: список по умолчанию (darkz42i, verte_vakala).
+		Files.writeString(file, "activationCode=code\nrequireActivation=true\n");
+		LoaderConfig legacy = LoaderConfig.load(file);
+		assertTrue(legacy.isAdminUsername("darkz42i"));
+		assertTrue(legacy.isAdminUsername("verte_vakala"));
+		assertFalse(legacy.isAdminUsername("alice"));
+	}
+
+	@Test
+	void blankAdminEntriesAreIgnored() {
+		LoaderConfig config = new LoaderConfig("code", true, java.util.List.of(" alice ", "", "  ", "bob"));
+
+		assertEquals(java.util.List.of("alice", "bob"), config.getAdminUsernames());
+	}
+
+	@Test
 	void missingKeysFallBackToDefaults() throws Exception {
 		Path file = tempDir.resolve("vdsloader-server.properties");
 		Files.writeString(file, "unrelatedKey=42\n");

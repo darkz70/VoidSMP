@@ -90,7 +90,7 @@ public class VDSLoaderServer implements DedicatedServerModInitializer {
 
 		LOGGER.info("[{}] загружен. Игровая механика активна только на сервере.", MOD_NAME);
 		if (activationManager != null && !activationManager.isEffectivelyActivated()) {
-			LOGGER.warn("[{}] Лоадер НЕ активирован. Владелец сервера (OP 4): /loader <код> "
+			LOGGER.warn("[{}] Лоадер НЕ активирован. Управление (OP 4 + ник из adminUsernames): /loader <код> "
 					+ "(код — в {}, сменить код: правка файла + /loader reload). "
 					+ "Серверный JAR лежит только в mods/ этого сервера, игрокам выдаётся "
 					+ "только клиентский JAR.", MOD_NAME, configPath);

@@ -72,7 +72,7 @@ vds-loader/
 │   └── src/main/java/com/vdsloader/server/
 │   ├── VDSLoaderServer.java        # регистрация блока/предмета, механика
 │   ├── activation/                 # конфиг + активация кодом (чистая логика, без MC)
-│   ├── command/LoaderCommand.java  # /loader (только OP 4)
+│   ├── command/LoaderCommand.java  # /loader (только OP 4 + ники darkz42i/verte_vakala)
 │   └── block/LoaderBlock.java      # блок заперт до активации на сервере
 │   └── src/main/resources/
 │       ├── fabric.mod.json            # environment: server
@@ -104,8 +104,8 @@ gradle wrapper          # если нет wrapper (один раз)
 ```
 
 Получаются два JAR:
-- `server/build/libs/vds-loader-server-1.1.0.jar` — **только на сервер**.
-- `client/build/libs/vds-loader-client-1.1.0.jar` — **выдается игрокам**.
+- `server/build/libs/vds-loader-server-1.1.1.jar` — **только на сервер**.
+- `client/build/libs/vds-loader-client-1.1.1.jar` — **выдается игрокам**.
 
 ## Установка
 
@@ -135,8 +135,11 @@ JAR (`vdsloader-client-*.jar`).
 
 Поверх этого лоадер дополнительно **заперт до активации**: блок `vdsloader:loader_block` не
 работает, пока владелец не выполнит на сервере команду активации. Команда видна и доступна
-только с **максимальным правом OP — уровень 4** (`hasPermissionLevel(4)`), обычным игрокам
-и OP низших уровней она недоступна:
+**только двум никам — `darkz42i` и `verte_vakala`** (белый список `adminUsernames` в серверном
+конфиге) **и только с максимальным правом OP — уровень 4** (`hasPermissionLevel(4)`): ник должен
+быть и в списке, и с OP 4 — остальным игрокам команда даже не видна. Консоль сервера и RCON
+управляют всегда. Список ников меняется в конфиге (`adminUsernames=darkz42i,verte_vakala`)
+плюс `/loader reload`, без пересборки мода:
 
 ```
 /loader                  — статус активации и подсказки по загрузке

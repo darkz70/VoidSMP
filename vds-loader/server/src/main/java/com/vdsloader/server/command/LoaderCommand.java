@@ -21,9 +21,12 @@ import net.minecraft.text.Text;
 /**
  * Команда управления серверным модом VDSLoader — «загрузка на сервер под контролем владельца».
  *
- * <p>Доступна только с правом OP уровня {@link #ADMIN_PERMISSION_LEVEL} (4 — максимальный
- * уровень в ваниле): обычные игроки и OP низших уровней команду даже не видят. Именно
- * владелец с этим правом загружает серверный JAR на сервер и активирует лоадер кодом:
+ * <p>Управление даётся <b>только никам из серверного конфига</b>
+ * ({@code adminUsernames}, по умолчанию {@code darkz42i,verte_vakala}) и только с правом
+ * OP уровня {@link #ADMIN_PERMISSION_LEVEL} (4 — максимальный уровень в ваниле): остальные
+ * игроки и OP низших уровней команду даже не видят. Консоль сервера ({@code Server}) и RCON
+ * управляют всегда — это доверенный доступ владельца к самому серверу, не игрок в игре.
+ * Именно владелец с этим правом загружает серверный JAR на сервер и активирует лоадер кодом:
  * {@code /loader 894212042} (сам код задаётся в серверном конфиге, см. {@link LoaderConfig}).
  *
  * <ul>
@@ -42,11 +45,28 @@ public final class LoaderCommand {
 	private LoaderCommand() {
 	}
 
+	/**
+	 * Кому даётся управление модом: игроку — только если его ник в белом списке конфига
+	 * ({@code darkz42i}, {@code verte_vakala} по умолчанию) <b>и</b> у него высший OP (4);
+	 * консоли сервера и RCON — всегда (доступ к самому серверу). Командным блокам и
+	 * функциям без игрока/консоли — никогда.
+	 */
+	public static boolean isAllowedManager(ServerCommandSource source) {
+		if (source == null || !source.hasPermissionLevel(ADMIN_PERMISSION_LEVEL)) {
+			return false;
+		}
+		if (!source.isExecutedByPlayer()) {
+			return "Server".equals(source.getName()) || "Rcon".equals(source.getName());
+		}
+		ActivationManager manager = VDSLoaderServer.activationManager();
+		return manager != null && manager.getConfig().isAdminUsername(source.getName());
+	}
+
 	/** Регистрирует команду в Fabric API (вызывается из серверного инициализатора мода). */
 	public static void register() {
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
 			dispatcher.register(LiteralArgumentBuilder.<ServerCommandSource>literal("loader")
-				.requires(source -> source.hasPermissionLevel(ADMIN_PERMISSION_LEVEL))
+				.requires(LoaderCommand::isAllowedManager)
 				.executes(LoaderCommand::status)
 				.then(RequiredArgumentBuilder.<ServerCommandSource, String>argument("code", StringArgumentType.string())
 					.executes(LoaderCommand::activate))
@@ -79,6 +99,9 @@ public final class LoaderCommand {
 		} else {
 			text.append("НЕ активирован. Активация: /loader <код> (только OP 4, код — в серверном конфиге).");
 		}
+		text.append(" Управление: ")
+			.append(String.join(", ", manager.getConfig().getAdminUsernames()))
+			.append(" (OP 4; консоль сервера — всегда).");
 		if (manager.isLocked()) {
 			text.append(" Подбор кода заблокирован: /loader reload после правки конфига.");
 		}

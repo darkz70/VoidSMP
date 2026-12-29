@@ -39,7 +39,7 @@ public class LoaderBlock extends Block {
 		if (!world.isClient) {
 			if (!allowed) {
 				player.sendMessage(Text.literal(
-					"VDSLoader не активирован владельцем сервера (/loader <код>, только OP 4). "
+					"VDSLoader не активирован владельцем сервера (/loader <код>, только OP 4 + ник из списка сервера). "
 						+ "Лоадер заблокирован до активации на сервере."), false);
 			} else {
 				world.playSound(null, pos, VDSLoaderServer.LOADER_RUN_SOUND,
