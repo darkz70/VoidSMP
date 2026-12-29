@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "me.darkz70.vdsloader.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ModNioPackResourcesMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

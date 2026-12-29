@@ -1,0 +1,58 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Setup Gradle
+        run: |
+          curl -fsSL -o gradle.zip https://services.gradle.org/distributions/gradle-9.9.2-bin.zip
+          sudo unzip -q gradle.zip -d /opt
+          echo "/opt/gradle-9.9.2/bin" >> "$GITHUB_PATH"
+
+      - name: Build server and client mods
+        working-directory: vdsloader
+        run: gradle :server:build :client:build --no-daemon --stacktrace --console=plain
+
+      - name: Verify both mod JARs
+        run: |
+          test -f vdsloader/server/build/libs/VDSLoader-Server-Fabric-1.0.0.jar
+          test -f vdsloader/client/build/libs/VDSLoader-Client-Fabric-1.0.0.jar
+
+      - name: Verify client asset packaging
+        run: |
+          python3 - <<'PY'
+          from zipfile import ZipFile
+
+          path = "vdsloader/client/build/libs/VDSLoader-Client-Fabric-1.0.0.jar"
+          with ZipFile(path) as jar:
+              names = set(jar.namelist())
+              assert "vdsloader/encryption.key" in names
+              assert "vdsloader.mixins.json" in names
+              assert jar.read("assets/vdsloader/lang/en_us.json").lstrip().startswith(b"{")
+              for name in names:
+                  if name.endswith("/"):
+                      continue
+                  if name.startswith("assets/") and "/lang/" not in name and not name.endswith("/icon.png"):
+                      assert jar.read(name).startswith(b"VDSENC01"), name
+          print("Client asset packaging checks passed")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VDSLoader
+          path: |
+            vdsloader/server/build/libs/*.jar
+            vdsloader/client/build/libs/*.jar
+          if-no-files-found: error

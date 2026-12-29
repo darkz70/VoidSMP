@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "vdsloader",
+  "version": "${version}",
+  "name": "VDSLoader",
+  "description": "Client-only presentation assets and GUI for VDSLoader. Contains no gameplay logic. Assets are encrypted at rest with an embedded key.",
+  "authors": ["darkz70"],
+  "contact": {
+    "homepage": "https://github.com/darkz70/VoidSMP"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "me.darkz70.vdsloader.client.VDSLoaderClientMod"
+    ]
+  },
+  "mixins": [
+    "vdsloader.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "26.4",
+    "fabric-api": "*"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "vdsloader_server",
+  "version": "${version}",
+  "name": "VDSLoader Server",
+  "description": "Server-only VDSLoader gameplay logic. Install this JAR only on the server; never distribute it to players.",
+  "authors": ["darkz70"],
+  "contact": {
+    "homepage": "https://github.com/darkz70/VoidSMP"
+  },
+  "license": "MIT",
+  "environment": "server",
+  "entrypoints": {
+    "main": [
+      "me.darkz70.vdsloader.server.VDSLoaderServerMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "26.4",
+    "fabric-api": "*"
+  }
+}
