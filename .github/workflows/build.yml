@@ -94,25 +94,33 @@ jobs:
           gradle build --stacktrace --no-daemon > gradle-build.log 2>&1
           code=$?
           if [ $code -ne 0 ]; then
-            ERR=$(grep -E "error:" gradle-build.log | head -n 25 | paste -sd'|' - || true)
-            if [ -z "$ERR" ]; then
-              ERR=$(grep -vE "^$" gradle-build.log | tail -n 25 | paste -sd'|' - || true)
-            fi
-            echo "::error::BUILD_FAIL exit=$code ERRORS=$ERR"
-            {
-              echo "CI build diagnostics for run ${{ github.run_id }} (commit ${{ github.sha }})"
-              echo ""
-              echo "## grep errors"
-              echo '```'
-              grep -E "error:|FAILED|What went wrong|Caused by" -A3 gradle-build.log | head -n 300 || true
-              echo '```'
-              echo ""
-              echo "## tail"
-              echo '```'
-              tail -n 200 gradle-build.log || true
-              echo '```'
-            } > /tmp/ci-diagnostics.md || true
-            gh issue create --title "CI diagnostics run ${{ github.run_id }}" --body-file /tmp/ci-diagnostics.md || true
+            echo "::error::BUILD_FAIL exit=$code (details in issue #1 comments)"
+            python3 - <<'PYEOF'
+          import os, json, urllib.request
+          try:
+              log = open("gradle-build.log", errors="replace").read()
+          except Exception as e:
+              log = "cannot read gradle-build.log: " + str(e)
+          lines = log.splitlines()
+          errs = [l for l in lines if "error:" in l][:150]
+          if not errs:
+              errs = [l for l in lines if "FAILED" in l or "What went wrong" in l][:50]
+          body = ("## CI build failed run ${{ github.run_id }} commit ${{ github.sha }}\n\n"
+                  "### errors\n```\n" + "\n".join(errs) + "\n```\n\n"
+                  "### tail\n```\n" + "\n".join(lines[-180:]) + "\n```")[:60000]
+          req = urllib.request.Request(
+              "https://api.github.com/repos/${{ github.repository }}/issues/1/comments",
+              data=json.dumps({"body": body}).encode(),
+              headers={"Authorization": "Bearer " + os.environ.get("GH_TOKEN",""),
+                       "Accept": "application/vnd.github+json",
+                       "Content-Type": "application/json"},
+              method="POST")
+          try:
+              with urllib.request.urlopen(req) as r:
+                  print("posted comment", r.status)
+          except Exception as e:
+              print("post failed:", e)
+          PYEOF
             exit $code
           fi
           echo "--- build/libs ---"
