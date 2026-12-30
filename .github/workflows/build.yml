@@ -102,9 +102,15 @@ jobs:
           except Exception as e:
               log = "cannot read gradle-build.log: " + str(e)
           lines = log.splitlines()
-          errs = [l for l in lines if "error:" in l][:150]
-          if not errs:
-              errs = [l for l in lines if "FAILED" in l or "What went wrong" in l][:50]
+          keys = ("Script compilation error", "What went wrong", "FAILURE:", "Caused by:", "error:", "Execution failed", "Could not", "Problem:")
+          win = []
+          seen = set()
+          for i, l in enumerate(lines):
+              if any(k in l for k in keys):
+                  for j in range(max(0, i-4), min(len(lines), i+24)):
+                      if j not in seen:
+                          seen.add(j); win.append(lines[j])
+          errs = win[:220] if win else lines[:60]
           body = ("## CI build failed run ${{ github.run_id }} commit ${{ github.sha }}\n\n"
                   "### errors\n```\n" + "\n".join(errs) + "\n```\n\n"
                   "### tail\n```\n" + "\n".join(lines[-180:]) + "\n```")[:60000]
