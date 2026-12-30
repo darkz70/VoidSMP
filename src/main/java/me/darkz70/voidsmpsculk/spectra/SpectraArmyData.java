@@ -42,6 +42,9 @@ public final class SpectraArmyData {
         public boolean general = false;
         public int tier = SpectraConfig.TIER_NONE;
         public int regimentId = -1;          // -1 = не в полку; генерал всегда отдельно
+        public String name = "";             // ник бойца (пусто = без ника)
+        public transient net.minecraft.world.phys.Vec3 microGoal = null;   // микро-приказ РТС: точка
+        public transient Integer microTargetId = null;                      // микро-приказ РТС: цель
         public transient SpectraSoldierEntity entity; // живая сущность, не сохраняется
 
         public SoldierData() {}

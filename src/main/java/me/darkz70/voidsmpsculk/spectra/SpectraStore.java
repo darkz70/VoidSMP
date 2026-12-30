@@ -88,6 +88,7 @@ public final class SpectraStore {
             so.addProperty("general", s.general);
             so.addProperty("tier", s.tier);
             so.addProperty("regimentId", s.regimentId);
+            so.addProperty("name", s.name == null ? "" : s.name);
             soldiers.add(so);
         }
         o.add("soldiers", soldiers);
@@ -133,6 +134,7 @@ public final class SpectraStore {
                     s.general = so.has("general") && so.get("general").getAsBoolean();
                     s.tier = so.has("tier") ? so.get("tier").getAsInt() : 0;
                     s.regimentId = so.has("regimentId") ? so.get("regimentId").getAsInt() : -1;
+                    s.name = so.has("name") ? so.get("name").getAsString() : "";
                     d.soldiers.add(s);
                 }
             }

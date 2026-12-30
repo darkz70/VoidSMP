@@ -36,5 +36,6 @@ public final class SpectraSnapshot {
         public int tier = 0;
         public int regimentId = -1;
         public boolean deployed = false; // живая сущность существует
+        public String name = \"\";
     }
 }

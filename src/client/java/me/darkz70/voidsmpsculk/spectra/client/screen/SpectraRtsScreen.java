@@ -12,6 +12,8 @@ import net.minecraft.world.phys.HitResult;
  */
 public class SpectraRtsScreen extends SpectraBaseScreen {
 
+    private int microIndex = 0;
+
     public SpectraRtsScreen(SpectraSnapshot snapshot) {
         super("spectra.rts.title", snapshot);
     }
@@ -50,6 +52,36 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             send(new SpectraPayloads.MenuActionPayload("retreat_here", bx, by, bz));
         });
         y += 24;
+        // Микро-контроль: выбор одного бойца и личный приказ ему.
+        java.util.List<SpectraSnapshot.SoldierView> all = snapshot == null ? java.util.List.of() : snapshot.soldiers;
+        if (microIndex >= all.size()) microIndex = Math.max(0, all.size() - 1);
+        SpectraSnapshot.SoldierView micro = all.isEmpty() ? null : all.get(microIndex);
+        String microLabel = micro == null ? "§7Микро: никого нет"
+            : "§eМикро: " + (micro.name != null && !micro.name.isBlank() ? "«" + micro.name + "»"
+                : (micro.general ? "§5Генерал" : "Боец #" + micro.id));
+        addButton("◀", x, y, 40, 20, () -> {
+            if (!all.isEmpty()) { microIndex = (microIndex + all.size() - 1) % all.size(); clearWidgets(); init(); }
+        });
+        addButton(microLabel, x + 44, y, w - 88, 20, () -> { });
+        addButton("▶", x + w - 40, y, 40, 20, () -> {
+            if (!all.isEmpty()) { microIndex = (microIndex + 1) % all.size(); clearWidgets(); init(); }
+        });
+        y += 24;
+        addButton("§eМикро: идти к прицелу", x, y, w, 20, () -> {
+            if (micro == null || minecraft == null) return;
+            if (minecraft.hitResult instanceof net.minecraft.world.phys.BlockHitResult bhr) {
+                var bp = bhr.getBlockPos();
+                send(new SpectraPayloads.MenuActionPayload("rts_micro_move", bp.getX(), bp.getY(), bp.getZ(), String.valueOf(micro.id)));
+            }
+        });
+        y += 24;
+        addButton("§cМикро: атаковать цель", x, y, w, 20, () -> {
+            if (micro == null || minecraft == null) return;
+            if (minecraft.hitResult instanceof EntityHitResult ehr && ehr.getType() == HitResult.Type.ENTITY) {
+                send(new SpectraPayloads.MenuActionPayload("rts_micro_attack", ehr.getEntity().getId(), String.valueOf(micro.id)));
+            }
+        });
+        y += 24;
         addButton("§aВ бой — закрыть меню", x, y, w, 20, () -> {
             if (minecraft != null) minecraft.setScreenAndShow(null);
         });
@@ -64,7 +96,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     public void extractRenderState(GuiGraphicsExtractor context) {
         drawCentered(context, "§6Режим РТС", 24, 0xFFFFFF);
         drawInfo(context, 40);
-        drawCentered(context, "§8WASD — вид ±50, пробел/shift — высота ±7. Спам шифта выкидывает из РТС.", height / 2 + 104, 0xFF888888);
+        drawCentered(context, "§8WASD — вид ±50, пробел/shift — высота ±7. Микро: ◀▶ выбрать бойца, приказы — по прицелу.", height / 2 + 104, 0xFF888888);
         drawCentered(context, "§8Тело стоит на месте: смерть тела = смерть игрока. Генерал мёртв — РТС недоступен.", height / 2 + 116, 0xFF888888);
         super.extractRenderState(context);
     }

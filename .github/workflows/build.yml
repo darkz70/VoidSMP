@@ -97,7 +97,7 @@ jobs:
           gradle --version
           code=0
           gradle build --stacktrace --no-daemon > gradle-build.log 2>&1 || code=$?
-          if [ $code -ne 0 ]; then
+          if true; then # probe skins: диагностика всегда
             [ $code -ne 0 ] && echo "::error::BUILD_FAIL exit=$code (details in issue #1 comments)" || true
             python3 - <<'PYEOF' || true
           import os, json, urllib.request, glob, zipfile, subprocess
@@ -138,11 +138,10 @@ jobs:
 
           KW = ["teleport","setScreen","getWindow","execute","screen","getPart","bakeLayer","write","read","Type","lookAt","swing","attack(","dropChance","setItemSlot","getItem","addItem","getContainerSize","contains","put","store","level()","serverLevel","destroyBlock","setBlock","getAllEntities","getEntitiesOfClass","addFreshEntity","getGameTime","getEntity","Spawn","hasPermission","sendSuccess","getPlayer","getAttribute","addEffect","removeAllEffects","die(","snapTo","position()","blockPosition","discard","isRemoved","fromPolar","moveTo","createPath","getNavigation","getLookControl","Hint","Category","consumeClick","isDown","getServer","getPlayerList","getPlayers","getLevel","getAllLevels","getWorldPath","setId","stacksTo","isKeyPressed","fromNamespaceAndPath","tryParse","parse(","getItemBySlot","setDeltaMovement","isShiftKeyDown","sendSystemMessage","sendMessage","getUUID","getYRot","getXRot","navigate","mappings","of(","identifier","location","NONE","value","getValue","skin","submit(","extractRenderState","getTextureLocation","hurt","damage","scale(","append","Tooltip","getTooltip","Respawn","spawn","DeathMessage","essage","eath","gui","options","getScreen","screen()","register(","SWORD","pos(","dimension(","angle()","isKeyPressed","keyUp","keyDown","addEffect","createMesh","NONE","valueOf"]
           CLASSES = [
-            "net.minecraft.world.entity.Mob",
-            "net.minecraft.world.entity.LivingEntity",
-            "net.minecraft.world.damagesource.CombatTracker",
+            "net.minecraft.world.entity.player.PlayerSkin",
+            "net.minecraft.client.renderer.entity.state.AvatarRenderState",
           ]
-          FULL = {"net.minecraft.world.effect.MobEffects", "net.minecraft.world.phys.Vec3", "net.minecraft.world.damagesource.CombatTracker"}
+          FULL = {"net.minecraft.world.entity.player.PlayerSkin", "net.minecraft.client.renderer.entity.state.AvatarRenderState"}
           javap_lines = ["merged jar: " + str(merged)]
           for cls in CLASSES:
               if not merged: break

@@ -20,6 +20,8 @@ public class SpectraArmyScreen extends SpectraBaseScreen {
 
     private EditBox nameField;
     private String savedNameText = "";
+    private EditBox soldierNameField;
+    private String savedSoldierName = "";
     private int selectedSoldier = -1;
     private int selectedRegiment = -1;
     private int soldierPage = 0;
@@ -32,7 +34,7 @@ public class SpectraArmyScreen extends SpectraBaseScreen {
 
     @Override
     public void setSnapshot(SpectraSnapshot snapshot) {
-        if (nameField != null) savedNameText = nameField.getValue();
+        if (nameField != null) savedNameText = nameField.getValue(); savedSoldierName = soldierNameField == null ? savedSoldierName : soldierNameField.getValue();
         super.setSnapshot(snapshot);
     }
 
@@ -43,9 +45,25 @@ public class SpectraArmyScreen extends SpectraBaseScreen {
         int half = w / 2 - 2;
         int y = 84;
 
-        addButton("§aСоздать бойца §7(1 блок алмаза + 2 золотых яблока)", x, y, w, 20, () ->
-                send(new SpectraPayloads.MenuActionPayload("create_soldier")));
+        addButton("§aСоздать бойца §7(1 блок алмаза + 2 золотых яблока)", x, y, w, 20, () -> {
+            savedSoldierName = soldierNameField == null ? savedSoldierName : soldierNameField.getValue();
+            send(new SpectraPayloads.MenuActionPayload("create_soldier", savedSoldierName));
+        });
         y += 24;
+
+        // имя бойца (необязательно): при создании или для выбранного — иначе без ника
+        soldierNameField = new EditBox(font, x, y, w - 130, 20, Component.literal("Имя бойца"));
+        soldierNameField.setMaxLength(24);
+        soldierNameField.setValue(savedSoldierName);
+        soldierNameField.setHint(Component.literal("Имя бойца (пусто = без ника)"));
+        addRenderableWidget(soldierNameField);
+        addButton("§eНазвать", x + w - 124, y, 124, 20, () -> {
+            if (selectedSoldier >= 0) {
+                savedSoldierName = soldierNameField.getValue();
+                send(new SpectraPayloads.MenuActionPayload("rename_soldier", selectedSoldier, soldierNameField.getValue()));
+            }
+        });
+        y += 26;
 
         // поле имени полка
         nameField = new EditBox(font, x, y, w - 130, 20, Component.literal("Имя полка"));
@@ -54,12 +72,12 @@ public class SpectraArmyScreen extends SpectraBaseScreen {
         nameField.setHint(Component.literal("Имя полка"));
         addRenderableWidget(nameField);
         addButton("§dСоздать полк", x + w - 124, y, 60, 20, () -> {
-            savedNameText = nameField.getValue();
+            savedNameText = nameField.getValue(); savedSoldierName = soldierNameField == null ? savedSoldierName : soldierNameField.getValue();
             send(new SpectraPayloads.MenuActionPayload("create_regiment", nameField.getValue()));
         });
         addButton("§dПереименовать", x + w - 60, y, 60, 20, () -> {
             if (selectedRegiment >= 0) {
-                savedNameText = nameField.getValue();
+                savedNameText = nameField.getValue(); savedSoldierName = soldierNameField == null ? savedSoldierName : soldierNameField.getValue();
                 send(new SpectraPayloads.MenuActionPayload("rename_regiment", selectedRegiment, nameField.getValue()));
             }
         });
@@ -83,22 +101,23 @@ public class SpectraArmyScreen extends SpectraBaseScreen {
             String label = s.general
                     ? "§5Генерал Obsessed_Spectra (не отключается)"
                     : (s.id == selectedSoldier ? "§a▶ " : "§f")
-                        + "Боец #" + s.id + " • " + tierName(s.tier)
+                        + ((s.name != null && !s.name.isBlank()) ? "§a«" + s.name + "» (#" + s.id + ")" : "Боец #" + s.id)
+                        + " • " + tierName(s.tier)
                         + " • полк: " + regimentName(s.regimentId)
                         + (s.deployed ? "" : " §7[нет на поле]");
             int sid = s.id;
             boolean isGeneral = s.general;
             addButton(label, x, y, w, 20, () -> {
                 selectedSoldier = isGeneral ? -1 : sid;
-                savedNameText = nameField.getValue();
+                savedNameText = nameField.getValue(); savedSoldierName = soldierNameField == null ? savedSoldierName : soldierNameField.getValue();
                 clearWidgets();
                 init();
             });
             y += 22;
         }
 
-        addButton("§7◀", x, y, half, 20, () -> { soldierPage = Math.max(0, soldierPage - 1); savedNameText = nameField.getValue(); clearWidgets(); init(); });
-        addButton("§7▶", x + half + 4, y, half, 20, () -> { soldierPage++; savedNameText = nameField.getValue(); clearWidgets(); init(); });
+        addButton("§7◀", x, y, half, 20, () -> { soldierPage = Math.max(0, soldierPage - 1); savedNameText = nameField.getValue(); savedSoldierName = soldierNameField == null ? savedSoldierName : soldierNameField.getValue(); clearWidgets(); init(); });
+        addButton("§7▶", x + half + 4, y, half, 20, () -> { soldierPage++; savedNameText = nameField.getValue(); savedSoldierName = soldierNameField == null ? savedSoldierName : soldierNameField.getValue(); clearWidgets(); init(); });
         y += 24;
 
         // экипировка выбранного
@@ -177,6 +196,6 @@ public class SpectraArmyScreen extends SpectraBaseScreen {
     @Override
     public void removed() {
         super.removed();
-        if (nameField != null) savedNameText = nameField.getValue();
+        if (nameField != null) savedNameText = nameField.getValue(); savedSoldierName = soldierNameField == null ? savedSoldierName : soldierNameField.getValue();
     }
 }

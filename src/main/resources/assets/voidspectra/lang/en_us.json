@@ -69,5 +69,6 @@
   "key.voidspectra.rts_left": "RTS: left",
   "key.voidspectra.rts_right": "RTS: right",
   "key.voidspectra.rts_up": "RTS: up",
-  "key.voidspectra.rts_down": "RTS: down"
+  "key.voidspectra.rts_down": "RTS: down",
+  "spectra.msg.soldier_named": "Soldier named: %s"
 }

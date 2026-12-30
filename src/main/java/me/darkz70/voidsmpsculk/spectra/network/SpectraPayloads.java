@@ -125,6 +125,7 @@ public final class SpectraPayloads {
                 buf.writeInt(v.tier);
                 buf.writeInt(v.regimentId);
                 buf.writeBoolean(v.deployed);
+                buf.writeUtf(v.name == null ? "" : v.name, 64);
             }
         }
 
@@ -163,6 +164,7 @@ public final class SpectraPayloads {
                 v.tier = buf.readInt();
                 v.regimentId = buf.readInt();
                 v.deployed = buf.readBoolean();
+                v.name = buf.readUtf(64);
                 s.soldiers.add(v);
             }
             return s;

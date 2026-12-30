@@ -69,5 +69,6 @@
   "key.voidspectra.rts_left": "РТС: влево",
   "key.voidspectra.rts_right": "РТС: вправо",
   "key.voidspectra.rts_up": "РТС: вверх",
-  "key.voidspectra.rts_down": "РТС: вниз"
+  "key.voidspectra.rts_down": "РТС: вниз",
+  "spectra.msg.soldier_named": "Боец назван: %s"
 }

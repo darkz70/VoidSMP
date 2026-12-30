@@ -239,6 +239,37 @@ if (!holding) {
             }
         }
 
+        // Микро-контроль (РТС): личный приказ этому бойцу важнее общих режимов армии.
+        if (data.microGoal != null || data.microTargetId != null) {
+            if (data.microTargetId != null) {
+                LivingEntity mt = null;
+                if (e.level() instanceof ServerLevel lvl) {
+                    Entity ent = lvl.getEntity(data.microTargetId);
+                    if (ent instanceof LivingEntity le && le.isAlive()) mt = le;
+                }
+                if (mt == null) {
+                    data.microTargetId = null;
+                } else {
+                    if (e.position().distanceTo(mt.position()) <= 2.9) {
+                        e.stopMoving();
+                        e.tryAttackWithCooldown(mt);
+                    } else {
+                        e.setGoal(mt.position());
+                    }
+                    return;
+                }
+            }
+            if (data.microGoal != null) {
+                if (e.position().distanceTo(data.microGoal) <= 1.2) {
+                    data.microGoal = null;
+                    e.stopMoving();
+                } else {
+                    e.setGoal(data.microGoal);
+                }
+                return;
+            }
+        }
+
         boolean generalDead = !army.generalAlive();
         Vec3 ownerPos = owner.position();
         LivingEntity target = null;
@@ -444,6 +475,7 @@ if (!holding) {
         Vec3 pos = findSafePos(level, owner.position());
         e.snapTo(pos.x, pos.y, pos.z, owner.getYRot(), 0.0f);
         e.bind(army.owner, data.id, data.general);
+        applySoldierName(e, data);
         if (!data.general || data.tier > 0) e.applyTierEquipment(data.tier);
         level.addFreshEntity(e);
         data.entity = e;
@@ -514,6 +546,41 @@ if (!holding) {
 
     // ================= действия из меню =================
 
+    private static SpectraArmyData.SoldierData parseMicroSoldier(SpectraArmyData army, SpectraPayloads.MenuActionPayload payload) {
+        try {
+            int id = Integer.parseInt(payload.text() == null ? "" : payload.text().trim());
+            return army.soldierById(id);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    /** Ник бойца: без управляющих символов, до 24 символов; пусто = без ника. */
+    private static String sanitizeName(String raw) {
+        if (raw == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (char ch : raw.trim().toCharArray()) {
+            if (ch < 0x20 || ch == 0x7F) continue;
+            sb.append(ch);
+            if (sb.length() >= 24) break;
+        }
+        return sb.toString().trim();
+    }
+
+    /** Генерал всегда Obsessed_Spectra; обычный боец — ник, если задан, иначе никакого ника. */
+    private static void applySoldierName(SpectraSoldierEntity e, SpectraArmyData.SoldierData d) {
+        if (d.general) {
+            e.setCustomName(Component.literal(SpectraConfig.GENERAL_NAME));
+            e.setCustomNameVisible(true);
+        } else if (d.name != null && !d.name.isBlank()) {
+            e.setCustomName(Component.literal(d.name));
+            e.setCustomNameVisible(true);
+        } else {
+            e.setCustomName(null);
+            e.setCustomNameVisible(false);
+        }
+    }
+
     public static void handleAction(ServerPlayer player, SpectraPayloads.MenuActionPayload payload) {
         String action = payload.action() == null ? "" : payload.action();
         SpectraArmyData army = SpectraStore.getOrCreate(player.getUUID());
@@ -540,6 +607,33 @@ if (!holding) {
                         player.getX(), player.getY(), player.getZ());
                 msg(player, "spectra.msg.base_set");
             }
+            case "rts_micro_move" -> {
+                SpectraArmyData.SoldierData sd = parseMicroSoldier(army, payload);
+                if (sd != null) {
+                    sd.microTargetId = null;
+                    sd.microGoal = new Vec3(payload.a() + 0.5, payload.b(), payload.c() + 0.5);
+                    if (!army.rtsActive) enterRts(player, army, SpectraConfig.MODE_ATTACK);
+                }
+            }
+            case "rts_micro_attack" -> {
+                SpectraArmyData.SoldierData sd = parseMicroSoldier(army, payload);
+                if (sd != null && payload.a() > 0) {
+                    sd.microGoal = null;
+                    sd.microTargetId = payload.a();
+                    if (!army.rtsActive) enterRts(player, army, SpectraConfig.MODE_ATTACK);
+                }
+            }
+            case "rename_soldier" -> {
+                SpectraArmyData.SoldierData sd = army.soldierById(payload.a());
+                if (sd != null && !sd.general) {
+                    sd.name = sanitizeName(payload.text());
+                    if (sd.entity != null && sd.entity.isAlive()) applySoldierName(sd.entity, sd);
+                    msg(player, "spectra.msg.soldier_named", sd.name.isEmpty() ? ("#" + sd.id) : sd.name);
+                    SpectraStore.save(player.level().getServer());
+                } else {
+                    msg(player, "spectra.msg.no_such");
+                }
+            }
             case "rts_mode" -> enterRts(player, army, clampMode(payload.a()));
             case "rts_exit" -> {
                 exitRts(army);
@@ -558,13 +652,16 @@ if (!holding) {
             case "create_soldier" -> {
                 if (army.soldierCount() >= SpectraConfig.MAX_SOLDIERS) {
                     msg(player, "spectra.msg.max_soldiers");
-                } else if (!countItem(player, Items.DIAMOND_BLOCK, SpectraConfig.COST_DIAMOND_BLOCK)
-                        || !countItem(player, Items.GOLDEN_APPLE, SpectraConfig.COST_GOLDEN_APPLE)) {
+                } else if (!player.isCreative() && (!countItem(player, Items.DIAMOND_BLOCK, SpectraConfig.COST_DIAMOND_BLOCK)
+                        || !countItem(player, Items.GOLDEN_APPLE, SpectraConfig.COST_GOLDEN_APPLE))) {
                     msg(player, "spectra.msg.need_items");
                 } else {
-                    consumeItem(player, Items.DIAMOND_BLOCK, SpectraConfig.COST_DIAMOND_BLOCK);
-                    consumeItem(player, Items.GOLDEN_APPLE, SpectraConfig.COST_GOLDEN_APPLE);
+                    if (!player.isCreative()) {
+                        consumeItem(player, Items.DIAMOND_BLOCK, SpectraConfig.COST_DIAMOND_BLOCK);
+                        consumeItem(player, Items.GOLDEN_APPLE, SpectraConfig.COST_GOLDEN_APPLE);
+                    }
                     SpectraArmyData.SoldierData s = new SpectraArmyData.SoldierData(army.nextSoldierId++, false);
+                    s.name = sanitizeName(payload.text());
                     army.soldiers.add(s);
                     spawnSoldierNear(player, army, s);
                     msg(player, "spectra.msg.soldier_created");
@@ -578,10 +675,10 @@ if (!holding) {
                 } else {
                     Item costItem = tier == 1 ? Items.DIAMOND : Items.NETHERITE_INGOT;
                     int cost = tier == 1 ? SpectraConfig.COST_EQUIP_DIAMOND : SpectraConfig.COST_EQUIP_NETHERITE;
-                    if (!countItem(player, costItem, cost)) {
+                    if (!player.isCreative() && !countItem(player, costItem, cost)) {
                         msg(player, "spectra.msg.need_items");
                     } else {
-                        consumeItem(player, costItem, cost);
+                        if (!player.isCreative()) consumeItem(player, costItem, cost);
                         s.tier = tier;
                         if (s.entity != null && s.entity.isAlive()) {
                             s.entity.clearEquipmentAndReset();
@@ -712,6 +809,7 @@ if (!holding) {
                 v.tier = sd.tier;
                 v.regimentId = sd.regimentId;
                 v.deployed = sd.entity != null && sd.entity.isAlive() && !sd.entity.isRemoved();
+                v.name = sd.name == null ? "" : sd.name;
                 s.soldiers.add(v);
             }
         }
