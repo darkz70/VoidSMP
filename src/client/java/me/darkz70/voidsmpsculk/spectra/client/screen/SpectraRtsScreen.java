@@ -6,8 +6,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import me.darkz70.voidsmpsculk.spectra.client.SpectraClientState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import com.mojang.blaze3d.platform.InputConstants;
 import me.darkz70.voidsmpsculk.spectra.entity.SpectraSoldierEntity;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.LinkedHashSet;
@@ -108,15 +109,18 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     // выбрать (Shift — добавить в выбор), ПКМ — приказ выбранным по прицелу, колесо — зум камеры.
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) return true;
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (super.mouseClicked(event, doubleClick)) return true;
         if (minecraft == null || minecraft.player == null) return false;
+        boolean shift = InputConstants.isKeyDown(minecraft.getWindow(), InputConstants.KEY_LSHIFT)
+                || InputConstants.isKeyDown(minecraft.getWindow(), InputConstants.KEY_RSHIFT);
+        int button = event.button();
         if (button == 0) {
             Entity hit = raycastEntity();
             if (hit instanceof SpectraSoldierEntity se && se.getSoldierId() > 0
                     && minecraft.player.getUUID().equals(se.getOwnerUuid())) {
                 int id = se.getSoldierId();
-                if (!Screen.hasShiftDown()) microSelection.clear();
+                if (!shift) microSelection.clear();
                 if (microSelection.contains(id)) microSelection.remove(id);
                 else microSelection.add(id);
                 int idx = indexOfSoldier(id);
@@ -125,7 +129,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
                 init();
                 return true;
             }
-            if (!Screen.hasShiftDown() && !microSelection.isEmpty()) {
+            if (!shift && !microSelection.isEmpty()) {
                 microSelection.clear();
                 clearWidgets();
                 init();
