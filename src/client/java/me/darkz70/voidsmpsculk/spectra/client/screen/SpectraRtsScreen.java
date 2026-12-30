@@ -142,7 +142,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
         drawCentered(context, "§6Режим РТС", 24, 0xFFFFFF);
         drawInfo(context, 40);
         drawCentered(context, "§8WASD — обзор ±150, пробел/shift — зум. Микро: ◀▶ выбрать бойца, приказы — по прицелу.", height / 2 + 104, 0xFF888888);
-        drawCentered(context, "§8Тело заменено НПЦ-копией (игрок невидим): убьют копию — появится новая. Генерал мёртв — РТС недоступен.", height / 2 + 116, 0xFF888888);
+        drawCentered(context, "§8Тело заменено НПЦ-копией (игрок невидим): его смерть — ваша смерть. Генерал мёртв — РТС недоступен.", height / 2 + 116, 0xFF888888);
         super.extractRenderState(context);
     }
 }

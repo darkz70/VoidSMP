@@ -6,6 +6,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -34,10 +37,13 @@ public class SpectraSoldierEntity extends PathfinderMob {
     private UUID ownerUuid;
     private int soldierId = -1;
     private boolean general = false;
-    /** Не null только у НПЦ-тела владельца в РТС: его смерть = смерть игрока. */
-    private UUID ownerBodyUuid = null;
+    // UUID НПЦ-тела хранится в синхронизируемых данных (см. OWNER_BODY_DATA)
     /** Можно ли ломать/строить блоки (только на пути к боевой/РТС-цели). */
     private boolean terrainAssist = false;
+
+    /** UUID владельца НПЦ-тела — синхронизируется на клиент (иначе клиент не узнает скин игрока). */
+    private static final EntityDataAccessor<String> OWNER_BODY_DATA =
+            SynchedEntityData.defineId(SpectraSoldierEntity.class, EntityDataSerializers.STRING);
 
     /** Свой инвентарь бойца (булыжник на строительство, запасные тотемы). */
     private final SimpleContainer inventory = new SimpleContainer(9);
@@ -50,6 +56,7 @@ public class SpectraSoldierEntity extends PathfinderMob {
 
     public SpectraSoldierEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
+        this.entityData.defineDefault(OWNER_BODY_DATA, "");
         this.setDropChance(EquipmentSlot.HEAD, 0.0f);
         this.setDropChance(EquipmentSlot.CHEST, 0.0f);
         this.setDropChance(EquipmentSlot.LEGS, 0.0f);
@@ -113,11 +120,17 @@ public class SpectraSoldierEntity extends PathfinderMob {
     }
 
     public UUID getOwnerBodyUuid() {
-        return ownerBodyUuid;
+        String s = entityData.get(OWNER_BODY_DATA);
+        if (s == null || s.isEmpty()) return null;
+        try {
+            return UUID.fromString(s);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     public void setOwnerBodyUuid(UUID ownerBodyUuid) {
-        this.ownerBodyUuid = ownerBodyUuid;
+        entityData.set(OWNER_BODY_DATA, ownerBodyUuid == null ? "" : ownerBodyUuid.toString());
     }
 
     public boolean isTerrainAssist() {
@@ -318,7 +331,7 @@ public class SpectraSoldierEntity extends PathfinderMob {
     public void die(DamageSource source) {
         super.die(source);
         if (level() instanceof ServerLevel) {
-            if (ownerBodyUuid != null) {
+            if (getOwnerBodyUuid() != null) {
                 SpectraManagerAccess.onOwnerBodyDeath(this);
             } else {
                 SpectraManagerAccess.onSoldierDeath(this, source);
@@ -332,7 +345,8 @@ public class SpectraSoldierEntity extends PathfinderMob {
         if (ownerUuid != null) out.putString("SpectraOwner", ownerUuid.toString());
         out.putInt("SpectraSoldierId", soldierId);
         out.putBoolean("SpectraGeneral", general);
-        if (ownerBodyUuid != null) out.putString("SpectraOwnerBody", ownerBodyUuid.toString());
+        UUID ob = getOwnerBodyUuid();
+        if (ob != null) out.putString("SpectraOwnerBody", ob.toString());
     }
 
     @Override
@@ -344,7 +358,7 @@ public class SpectraSoldierEntity extends PathfinderMob {
         soldierId = in.read("SpectraSoldierId", com.mojang.serialization.Codec.INT).orElse(-1);
         general = in.read("SpectraGeneral", com.mojang.serialization.Codec.BOOL).orElse(false);
         in.read("SpectraOwnerBody", com.mojang.serialization.Codec.STRING).ifPresent(s -> {
-            try { ownerBodyUuid = UUID.fromString(s); } catch (IllegalArgumentException ignored) { }
+            try { setOwnerBodyUuid(UUID.fromString(s)); } catch (IllegalArgumentException ignored) { }
         });
         if (general) {
             setCustomName(Component.literal(SpectraConfig.GENERAL_NAME));
