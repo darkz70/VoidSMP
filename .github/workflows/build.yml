@@ -81,6 +81,7 @@ jobs:
           sed -i -E "s/^loom_version=.*/loom_version=${LOOM}/" gradle.properties
           echo "--- gradle.properties after resolve ---"
           cat gradle.properties
+          { echo "## Resolved versions"; echo "loader=$LOADER api=$API loom=$LOOM"; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build with Gradle
         shell: bash
@@ -90,12 +91,16 @@ jobs:
           gradle build --stacktrace --no-daemon > gradle-build.log 2>&1
           code=$?
           if [ $code -ne 0 ]; then
-            echo "--- compile errors (as annotations) ---"
-            grep -E "error:|FAILED|What went wrong" -A2 gradle-build.log | head -n 120 | while IFS= read -r line; do
-              echo "::error::$line"
-            done
-            echo "--- tail of build log ---"
-            tail -n 120 gradle-build.log
+            echo "--- compile errors ---"
+            grep -E "error:" gradle-build.log | head -n 80 || true
+            {
+              echo "## Gradle build failed (exit $code)"
+              echo '```'
+              grep -E "error:|FAILED|What went wrong|Caused by" -A3 gradle-build.log | head -n 250 || true
+              echo "--- tail ---"
+              tail -n 120 gradle-build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
             exit $code
           fi
           echo "--- build/libs ---"
