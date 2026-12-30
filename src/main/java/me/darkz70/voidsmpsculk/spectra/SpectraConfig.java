@@ -16,7 +16,7 @@ public final class SpectraConfig {
     public static final double OWNER_MAX_HEALTH = 8.0;     // тело владельца: 8 полусердец = 4 сердца
 
     // Дебаффы владельца, пока держит Власть (амплифайеры 0-based)
-    public static final int OWNER_WEAKNESS = 2;        // Weakness III
+    public static final int OWNER_WEAKNESS = 0;        // Weakness I
     public static final int OWNER_MINING_FATIGUE = 0;  // Fatigue I
     public static final int OWNER_SLOWNESS = 0;        // Slowness I
 

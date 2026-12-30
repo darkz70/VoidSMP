@@ -44,6 +44,9 @@ public final class SpectraManager {
     // ================= события =================
 
     public static void registerEvents() {
+        ServerPlayNetworking.registerGlobalReceiver(SpectraPayloads.MenuActionPayload.TYPE,
+                (payload, context) -> handleAction(context.player(), payload));
+
         // Тотем: если кулдаун истёк и игрок с Властью получает смертельный урон —
         // отменяем смерть, телепортируем на базу, убиваем всех кроме генерала.
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, damageAmount) -> {
@@ -121,8 +124,14 @@ public final class SpectraManager {
             applyOwnerBody(player, holding);
 
             SpectraArmyData army = SpectraStore.get(player.getUUID());
-            if (!holding) {
-                if (army != null && army.rtsActive) exitRts(army);
+if (!holding) {
+                if (army != null) {
+                    if (army.rtsActive) exitRts(army);
+                    // Армия слушается, только пока владелец держит Власть: останавливаем всех бойцов.
+                    for (SpectraArmyData.SoldierData s : army.soldiers) {
+                        if (s.entity != null && s.entity.isAlive()) s.entity.stopMoving();
+                    }
+                }
                 continue;
             }
 

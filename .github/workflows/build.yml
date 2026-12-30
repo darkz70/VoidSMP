@@ -97,7 +97,7 @@ jobs:
           gradle --version
           code=0
           gradle build --stacktrace --no-daemon > gradle-build.log 2>&1 || code=$?
-          if [ $code -ne 0 ]; then
+          if true; then # probe cycle: диагностика всегда
             [ $code -ne 0 ] && echo "::error::BUILD_FAIL exit=$code (details in issue #1 comments)" || true
             python3 - <<'PYEOF' || true
           import os, json, urllib.request, glob, zipfile, subprocess
@@ -136,7 +136,7 @@ jobs:
 
           merged_entries = jar_tf(merged, ["ModelLayer", "EntityModelLayer", "AvatarRenderState", "SubmitNodeCollector", "/Relative", "TeleportTransition", "CubeDeformation", "KeyMapping", "InputConstants", "PathfinderMob", "DamageSource", "EntityRenderers", "LevelData", "RespawnData", "LayerDefinition", "SwingAnimation"])
 
-          KW = ["teleport","setScreen","getWindow","execute","screen","getPart","bakeLayer","write","read","Type","lookAt","swing","attack(","dropChance","setItemSlot","getItem","addItem","getContainerSize","contains","put","store","level()","serverLevel","destroyBlock","setBlock","getAllEntities","getEntitiesOfClass","addFreshEntity","getGameTime","getEntity","Spawn","hasPermission","sendSuccess","getPlayer","getAttribute","addEffect","removeAllEffects","die(","snapTo","position()","blockPosition","discard","isRemoved","fromPolar","moveTo","createPath","getNavigation","getLookControl","Hint","Category","consumeClick","isDown","getServer","getPlayerList","getPlayers","getLevel","getAllLevels","getWorldPath","setId","stacksTo","isKeyPressed","fromNamespaceAndPath","tryParse","parse(","getItemBySlot","setDeltaMovement","isShiftKeyDown","sendSystemMessage","sendMessage","getUUID","getYRot","getXRot","navigate","mappings","of(","identifier","location","NONE","value","getValue","skin","submit(","extractRenderState","getTextureLocation","hurt","damage","scale(","append","Tooltip","getTooltip","Respawn","spawn","gui","options","getScreen","screen()","register(","SWORD","pos(","dimension(","angle()","isKeyPressed","keyUp","keyDown","addEffect","createMesh","NONE","valueOf"]
+          KW = ["teleport","setScreen","getWindow","execute","screen","getPart","bakeLayer","write","read","Type","lookAt","swing","attack(","dropChance","setItemSlot","getItem","addItem","getContainerSize","contains","put","store","level()","serverLevel","destroyBlock","setBlock","getAllEntities","getEntitiesOfClass","addFreshEntity","getGameTime","getEntity","Spawn","hasPermission","sendSuccess","getPlayer","getAttribute","addEffect","removeAllEffects","die(","snapTo","position()","blockPosition","discard","isRemoved","fromPolar","moveTo","createPath","getNavigation","getLookControl","Hint","Category","consumeClick","isDown","getServer","getPlayerList","getPlayers","getLevel","getAllLevels","getWorldPath","setId","stacksTo","isKeyPressed","fromNamespaceAndPath","tryParse","parse(","getItemBySlot","setDeltaMovement","isShiftKeyDown","sendSystemMessage","sendMessage","getUUID","getYRot","getXRot","navigate","mappings","of(","identifier","location","NONE","value","getValue","skin","submit(","extractRenderState","getTextureLocation","hurt","damage","scale(","append","Tooltip","getTooltip","Respawn","spawn","DeathMessage","gui","options","getScreen","screen()","register(","SWORD","pos(","dimension(","angle()","isKeyPressed","keyUp","keyDown","addEffect","createMesh","NONE","valueOf"]
           CLASSES = [
             "net.minecraft.client.model.geom.ModelLayerLocation",
             "net.minecraft.client.model.geom.builders.CubeDeformation",
@@ -191,11 +191,14 @@ jobs:
             ("networking", "~/.gradle/caches/modules-2/**/fabric-networking*.jar",
              ["net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry",
               "net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking",
+              "net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking$PlayPayloadHandler",
               "net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking"]),
             ("rendering", "~/.gradle/caches/modules-2/**/fabric-rendering-v1*.jar",
              ["net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry",
               "net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry",
               "net.fabricmc.fabric.mixin.client.rendering.EntityRenderersMixin"]),
+            ("keymapping", "~/.gradle/caches/modules-2/**/fabric-key-mapping-api-v1*.jar",
+             ["net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper"]),
           ]:
               jar = find_jar(pat)
               fabjavap.append("--- " + label + " jar: " + str(jar))
@@ -225,6 +228,19 @@ jobs:
                   pass
           fab_lines = fab_lines[:160]
 
+          vanilla_item = []
+          if merged:
+              try:
+                  with zipfile.ZipFile(merged) as z:
+                      names = [n for n in z.namelist() if n.startswith("assets/minecraft/items/")]
+                      vanilla_item.append("items entries sample: " + ", ".join(names[:6]))
+                      for cand in ("assets/minecraft/items/diamond_sword.json", "assets/minecraft/items/stone.json"):
+                          if cand in z.namelist():
+                              vanilla_item.append(cand + ":\n" + z.read(cand).decode("utf-8", "replace")[:600])
+                              break
+              except Exception as e:
+                  vanilla_item.append("vanilla items error: " + str(e))
+
           try:
               props = open("gradle.properties").read()
           except Exception:
@@ -235,6 +251,7 @@ jobs:
                   "### errors\n```\n" + "\n".join(errs) + "\n```\n\n"
                   "### merged entries\n```\n" + "\n".join(merged_entries[:120]) + "\n```\n\n"
                   "### javap\n```\n" + "\n".join(javap_lines[:200]) + "\n```\n\n"
+                  "### vanilla item def\n```\n" + "\n".join(vanilla_item) + "\n```\n\n"
                   "### fabric renderer entries\n```\n" + "\n".join(fab_lines) + "\n```\n\n"
                   "### fabric javap\n```\n" + "\n".join(fabjavap[:280]) + "\n```\n\n"
                   "### tail\n```\n" + "\n".join(lines[-15:]) + "\n```")[:60000]
