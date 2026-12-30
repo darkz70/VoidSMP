@@ -46,8 +46,11 @@ public class SpectraArmyScreen extends SpectraBaseScreen {
         int y = 84;
 
         addButton("§aСоздать бойца §7(1 блок алмаза + 2 золотых яблока)", x, y, w, 20, () -> {
-            savedSoldierName = soldierNameField == null ? savedSoldierName : soldierNameField.getValue();
-            send(new SpectraPayloads.MenuActionPayload("create_soldier", savedSoldierName));
+            String soldierName = soldierNameField == null ? "" : soldierNameField.getValue();
+            send(new SpectraPayloads.MenuActionPayload("create_soldier", soldierName));
+            // поле очищаем: следующий боец не должен автоматически получать то же имя
+            savedSoldierName = "";
+            if (soldierNameField != null) soldierNameField.setValue("");
         });
         y += 24;
 
@@ -66,16 +69,16 @@ public class SpectraArmyScreen extends SpectraBaseScreen {
         y += 26;
 
         // поле имени полка
-        nameField = new EditBox(font, x, y, w - 130, 20, Component.literal("Имя полка"));
+        nameField = new EditBox(font, x, y, w - 176, 20, Component.literal("Имя полка"));
         nameField.setMaxLength(32);
         nameField.setValue(savedNameText);
         nameField.setHint(Component.literal("Имя полка"));
         addRenderableWidget(nameField);
-        addButton("§dСоздать полк", x + w - 124, y, 60, 20, () -> {
+        addButton("§dСоздать полк", x + w - 172, y, 84, 20, () -> {
             savedNameText = nameField.getValue(); savedSoldierName = soldierNameField == null ? savedSoldierName : soldierNameField.getValue();
             send(new SpectraPayloads.MenuActionPayload("create_regiment", nameField.getValue()));
         });
-        addButton("§dПереименовать", x + w - 60, y, 60, 20, () -> {
+        addButton("§dПереименовать", x + w - 84, y, 84, 20, () -> {
             if (selectedRegiment >= 0) {
                 savedNameText = nameField.getValue(); savedSoldierName = soldierNameField == null ? savedSoldierName : soldierNameField.getValue();
                 send(new SpectraPayloads.MenuActionPayload("rename_regiment", selectedRegiment, nameField.getValue()));
@@ -184,8 +187,8 @@ public class SpectraArmyScreen extends SpectraBaseScreen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor context) {
         drawCentered(context, "§bУправление Армией", 24, 0xFFFFFF);
-        drawInfo(context, 40);
-        drawCentered(context, "§8Выбери бойца, затем кликни полк — назначится. Без бойца клик по полку вкл/выкл его.", 70, 0xFF888888);
+        drawInfo(context, 38);
+        drawCentered(context, "§8Выбери бойца, затем кликни полк — назначится. Без бойца клик по полку вкл/выкл его.", 74, 0xFF888888);
         if (pendingNote != null) {
             drawCentered(context, pendingNote, pendingNoteY, 0xFF888888);
             pendingNote = null;
