@@ -39,6 +39,7 @@ public final class SpectraArmyData {
     public transient SpectraSoldierEntity ownerBody = null; // НПЦ-тело владельца в РТС (не сохраняется)
     public int rtsPanX = 0; // запрошенный клиентом пан камеры от якоря (блоки, сервер двигает тело туда)
     public int rtsPanZ = 0;
+    public double rtsCamY = 0; // плавная высота тела-камеры над паном (RON сглаживает Y)
     public boolean rtsDeathLink = false; // true только в момент смертельного linked-урона от смерти копии
 
     public static final class SoldierData {
@@ -49,6 +50,7 @@ public final class SpectraArmyData {
         public String name = "";             // ник бойца (пусто = без ника)
         public transient net.minecraft.world.phys.Vec3 microGoal = null;   // микро-приказ РТС: точка
         public transient Integer microTargetId = null;                      // микро-приказ РТС: цель
+        public transient boolean microAttackMove = false;                   // attack-move к точке (RON)
         public transient SpectraSoldierEntity entity; // живая сущность, не сохраняется
 
         public SoldierData() {}

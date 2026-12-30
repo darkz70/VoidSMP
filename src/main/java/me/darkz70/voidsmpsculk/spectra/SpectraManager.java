@@ -210,10 +210,13 @@ if (!holding) {
             // за паном клиента, чтобы чанки грузились вокруг вида; НПЦ-копия остаётся на якоре.
             double tx = army.rtsAnchor.x + army.rtsPanX;
             double tz = army.rtsAnchor.z + army.rtsPanZ;
-            int ty = player.level().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
+            int targetY = player.level().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
                     new BlockPos((int) Math.floor(tx), 0, (int) Math.floor(tz))).getY() + 2;
-            if (player.position().distanceToSqr(new Vec3(tx, ty, tz)) > 0.25) {
-                player.teleportTo(tx, ty, tz);
+            if (army.rtsCamY == 0) army.rtsCamY = targetY;
+            double dy = targetY - army.rtsCamY;
+            army.rtsCamY += Math.max(-1.0, Math.min(1.0, dy * 0.2)); // плавный подъём/спуск камеры
+            if (player.position().distanceToSqr(new Vec3(tx, army.rtsCamY, tz)) > 0.25) {
+                player.teleportTo(tx, army.rtsCamY, tz);
             }
         }
 
@@ -322,6 +325,7 @@ if (!holding) {
         army.rtsActive = false;
         army.rtsPanX = 0;
         army.rtsPanZ = 0;
+        army.rtsCamY = 0;
         army.rtsDeathLink = false;
         army.rtsTargetEntityId = -1;
         army.wasSneaking = false;
@@ -365,9 +369,24 @@ if (!holding) {
                     return;
                 }
             }
+            if (data.microAttackMove && data.microGoal != null) {
+                // attack-move: по пути сканируем врагов в радиусе 12 и бьём их, иначе идём к точке
+                LivingEntity scan = nearestEnemyPlayerTo(e, e.position(), 12.0, owner);
+                if (scan == null) scan = nearestHostileMob(e);
+                if (scan != null && scan.isAlive()) {
+                    if (e.position().distanceTo(scan.position()) <= 2.9) {
+                        e.stopMoving();
+                        e.tryAttackWithCooldown(scan);
+                    } else {
+                        e.setGoal(scan.position());
+                    }
+                    return;
+                }
+            }
             if (data.microGoal != null) {
                 if (e.position().distanceTo(data.microGoal) <= 1.2) {
                     data.microGoal = null;
+                    data.microAttackMove = false;
                     e.stopMoving();
                 } else {
                     e.setGoal(data.microGoal);
@@ -735,6 +754,7 @@ if (!holding) {
                 if (!targets.isEmpty()) {
                     for (SpectraArmyData.SoldierData sd : targets) {
                         sd.microTargetId = null;
+                        sd.microAttackMove = false;
                         sd.microGoal = new Vec3(payload.a() + 0.5, payload.b(), payload.c() + 0.5);
                     }
                     if (!army.rtsActive) enterRts(player, army, SpectraConfig.MODE_ATTACK);
@@ -745,9 +765,29 @@ if (!holding) {
                 if (!targets.isEmpty() && payload.a() > 0) {
                     for (SpectraArmyData.SoldierData sd : targets) {
                         sd.microGoal = null;
+                        sd.microAttackMove = false;
                         sd.microTargetId = payload.a();
                     }
                     if (!army.rtsActive) enterRts(player, army, SpectraConfig.MODE_ATTACK);
+                }
+            }
+            case "rts_micro_attackmove" -> {
+                java.util.List<SpectraArmyData.SoldierData> targets = parseMicroSoldiers(army, payload);
+                if (!targets.isEmpty()) {
+                    for (SpectraArmyData.SoldierData sd : targets) {
+                        sd.microTargetId = null;
+                        sd.microGoal = new Vec3(payload.a() + 0.5, payload.b(), payload.c() + 0.5);
+                        sd.microAttackMove = true;
+                    }
+                    if (!army.rtsActive) enterRts(player, army, SpectraConfig.MODE_ATTACK);
+                }
+            }
+            case "rts_stop" -> {
+                for (SpectraArmyData.SoldierData sd : parseMicroSoldiers(army, payload)) {
+                    sd.microGoal = null;
+                    sd.microTargetId = null;
+                    sd.microAttackMove = false;
+                    if (sd.entity != null && sd.entity.isAlive()) sd.entity.stopMoving();
                 }
             }
             case "rename_soldier" -> {
@@ -898,6 +938,7 @@ if (!holding) {
         army.rtsAnchor = player.position();
         army.rtsPanX = 0;
         army.rtsPanZ = 0;
+        army.rtsCamY = 0;
         army.lastOrderAt = System.currentTimeMillis();
         if (mode == SpectraConfig.MODE_RETREAT && army.retreatPoint == null) {
             army.retreatPoint = player.position();

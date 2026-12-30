@@ -6,7 +6,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import me.darkz70.voidsmpsculk.spectra.client.SpectraClientState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import me.darkz70.voidsmpsculk.spectra.client.SpectraClient;
 import me.darkz70.voidsmpsculk.spectra.entity.SpectraSoldierEntity;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.phys.Vec3;
 
@@ -22,10 +24,13 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     private int microIndex = 0;
     /** Выбранные кликом бойцы (RON-стиль): приказы уходят всем выбранным. */
     private final Set<Integer> microSelection = new LinkedHashSet<>();
-    // протяжка выборки рамкой
-    private boolean dragging = false;
+    // протяжки мышью (RON): 0=нет, 1=рамка выбора, 2=панорама, 3=поворот камеры
+    private int dragMode = 0;
     private boolean dragShift = false;
     private double dragStartX, dragStartY, dragCurX, dragCurY;
+    // красный крестик на месте ошибочного приказа (RON)
+    private double invalidX, invalidY;
+    private long invalidUntil = 0;
 
     public SpectraRtsScreen(SpectraSnapshot snapshot) {
         super("spectra.rts.title", snapshot);
@@ -114,6 +119,43 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     // Управление мышью как в Reign of Nether (без построек и их мобов): ЛКМ по своему бойцу —
     // выбрать (Shift — добавить в выбор), ПКМ — приказ выбранным по прицелу, колесо — зум камеры.
 
+    // Группы 1-9 и стоп — как в RON: Ctrl+цифра назначает выбор в группу, цифра выбирает, X — стоп.
+    private final java.util.Map<Integer, java.util.Set<Integer>> controlGroups = new java.util.HashMap<>();
+    private final boolean[] prevDigit = new boolean[10];
+    private boolean prevStop = false;
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (minecraft == null || minecraft.player == null) return;
+        boolean ctrl = SpectraClient.rtsCtrl != null && SpectraClient.rtsCtrl.isDown();
+        for (int i = 1; i <= 9; i++) {
+            KeyMapping km = (SpectraClient.rtsGroupKeys != null && i - 1 < SpectraClient.rtsGroupKeys.size())
+                    ? SpectraClient.rtsGroupKeys.get(i - 1) : null;
+            boolean down = km != null && km.isDown();
+            if (down && !prevDigit[i]) {
+                if (ctrl) {
+                    controlGroups.put(i, new LinkedHashSet<>(microSelection));
+                } else {
+                    Set<Integer> g = controlGroups.get(i);
+                    if (g != null) {
+                        microSelection.clear();
+                        microSelection.addAll(g);
+                        clearWidgets();
+                        init();
+                    }
+                }
+            }
+            prevDigit[i] = down;
+        }
+        boolean stopDown = SpectraClient.rtsStop != null && SpectraClient.rtsStop.isDown();
+        if (stopDown && !prevStop) {
+            String ids = selectedIdsText();
+            if (!ids.isEmpty()) send(new SpectraPayloads.MenuActionPayload("rts_stop", ids));
+        }
+        prevStop = stopDown;
+    }
+
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
         super.mouseMoved(mouseX, mouseY);
@@ -135,8 +177,21 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
         if (super.mouseClicked(event, doubleClick)) return true;
         if (minecraft == null || minecraft.player == null) return false;
         boolean shift = (event.modifiers() & 1) != 0; // GLFW_MOD_SHIFT в модификаторах события
+        boolean alt = (event.modifiers() & 4) != 0; // GLFW_MOD_ALT
         int button = event.button();
+        if (button == 2) { // средняя кнопка — панорама камеры протяжкой (RON)
+            dragMode = 2;
+            dragCurX = event.x();
+            dragCurY = event.y();
+            return true;
+        }
         if (button == 0) {
+            if (alt) { // Alt+ЛКМ — панорама вместо выбора (RON)
+                dragMode = 2;
+                dragCurX = event.x();
+                dragCurY = event.y();
+                return true;
+            }
             Entity hit = raycastEntityAt(event.x(), event.y());
             if (hit instanceof SpectraSoldierEntity se && se.getSoldierId() > 0
                     && minecraft.player.getUUID().equals(se.getOwnerUuid())) {
@@ -151,15 +206,24 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
                 return true;
             }
             // пустое место — начинаем протяжку выборки рамкой, как в RON
-            dragging = true;
+            dragMode = 1;
             dragShift = shift;
             dragStartX = dragCurX = event.x();
             dragStartY = dragCurY = event.y();
             return true;
         }
         if (button == 1) {
+            if (alt) { // Alt+ПКМ: протяжка — поворот камеры, короткий клик — attack-move (RON)
+                dragMode = 3;
+                dragStartX = dragCurX = event.x();
+                dragStartY = dragCurY = event.y();
+                return true;
+            }
             String ids = selectedIdsText();
-            if (ids.isEmpty()) return true;
+            if (ids.isEmpty()) {
+                markInvalid(event.x(), event.y());
+                return true;
+            }
             Entity target = raycastEntityAt(event.x(), event.y());
             boolean ordered = false;
             if (target != null && target.isAlive() && !(target instanceof SpectraSoldierEntity)) {
@@ -173,6 +237,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
                 }
             }
             if (ordered && minecraft != null) minecraft.setScreenAndShow(null); // приказ отдан — экран закрываем
+            if (!ordered) markInvalid(event.x(), event.y());
             return true;
         }
         return false;
@@ -180,7 +245,17 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (dragging) {
+        if (dragMode == 1) {
+            dragCurX = event.x();
+            dragCurY = event.y();
+            return true;
+        }
+        if (dragMode == 2) { // панорама протяжкой (MMB / Alt+ЛКМ), как в RON
+            panByScreenDelta(dragX, dragY);
+            return true;
+        }
+        if (dragMode == 3) { // поворот камеры протяжкой Alt+ПКМ
+            SpectraClientState.yawOffset += (float) (dragX * 0.3);
             dragCurX = event.x();
             dragCurY = event.y();
             return true;
@@ -188,14 +263,88 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
         return super.mouseDragged(event, dragX, dragY);
     }
 
+    private void panByScreenDelta(double dx, double dy) {
+        if (minecraft == null || minecraft.player == null) return;
+        double scale = SpectraClientState.orthoHeight() / Math.max(1, height);
+        double yawRad = Math.toRadians(minecraft.player.getYRot() + SpectraClientState.yawOffset);
+        double fx = -Math.sin(yawRad), fz = Math.cos(yawRad);
+        double rx = -Math.cos(yawRad), rz = -Math.sin(yawRad);
+        SpectraClientState.offsetX -= (rx * dx - fx * dy) * scale;
+        SpectraClientState.offsetZ -= (rz * dx - fz * dy) * scale;
+        SpectraClientState.clampOffset();
+    }
+
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (dragging && event.button() == 0) {
-            dragging = false;
+        if (dragMode == 1 && event.button() == 0) {
+            dragMode = 0;
             finishBoxSelect();
             return true;
         }
+        if (dragMode == 2 && (event.button() == 0 || event.button() == 2)) {
+            dragMode = 0;
+            return true;
+        }
+        if (dragMode == 3 && event.button() == 1) {
+            dragMode = 0;
+            if (Math.hypot(event.x() - dragStartX, event.y() - dragStartY) < 6) {
+                issueAttackMove(event.x(), event.y());
+            }
+            return true;
+        }
         return super.mouseReleased(event);
+    }
+
+    /** Attack-move к курсору (короткий Alt+ПКМ): идти к точке и бить встречных врагов. */
+    private void issueAttackMove(double mx, double my) {
+        String ids = selectedIdsText();
+        if (ids.isEmpty()) {
+            markInvalid(mx, my);
+            return;
+        }
+        BlockPos bp = raycastBlockPosAt(mx, my);
+        if (bp == null) {
+            markInvalid(mx, my);
+            return;
+        }
+        send(new SpectraPayloads.MenuActionPayload("rts_micro_attackmove", bp.getX(), bp.getY(), bp.getZ(), ids));
+        if (minecraft != null) minecraft.setScreenAndShow(null);
+    }
+
+    private void markInvalid(double x, double y) {
+        invalidX = x;
+        invalidY = y;
+        invalidUntil = System.currentTimeMillis() + 600;
+    }
+
+    /** Уголки-маркеры вокруг выбранных бойцов (подсветка выбора как в RON). */
+    private void drawSelectionMarkers(GuiGraphicsExtractor context) {
+        if (minecraft == null || minecraft.level == null || microSelection.isEmpty()) return;
+        double[] out = new double[2];
+        for (Entity ent : minecraft.level.entitiesForRendering()) {
+            if (!(ent instanceof SpectraSoldierEntity se) || !microSelection.contains(se.getSoldierId())) continue;
+            if (!projectToScreen(se.position(), out)) continue;
+            int cx = (int) out[0], cy = (int) out[1];
+            int s = 9, t = 4, col = 0xFF33FF66;
+            context.fill(cx - s, cy - s, cx - s + t, cy - s + 1, col);
+            context.fill(cx - s, cy - s, cx - s + 1, cy - s + t, col);
+            context.fill(cx + s - t, cy - s, cx + s, cy - s + 1, col);
+            context.fill(cx + s - 1, cy - s, cx + s, cy - s + t, col);
+            context.fill(cx - s, cy + s - 1, cx - s + t, cy + s, col);
+            context.fill(cx - s, cy + s - t, cx - s + 1, cy + s, col);
+            context.fill(cx + s - t, cy + s - 1, cx + s, cy + s, col);
+            context.fill(cx + s - 1, cy + s - t, cx + s, cy + s, col);
+        }
+    }
+
+    private void drawInvalidMark(GuiGraphicsExtractor context) {
+        if (minecraft == null || System.currentTimeMillis() > invalidUntil) return;
+        int cx = (int) invalidX, cy = (int) invalidY;
+        int col = 0xFFFF3333;
+        for (int i = -6; i <= 6; i++) {
+            context.fill(cx + i, cy + i, cx + i + 1, cy + i + 1, col);
+            context.fill(cx + i, cy - i, cx + i + 1, cy - i + 1, col);
+        }
     }
 
     private void finishBoxSelect() {
@@ -354,9 +503,9 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     public void extractRenderState(GuiGraphicsExtractor context) {
         drawCentered(context, "§6Режим РТС", 24, 0xFFFFFF);
         drawInfo(context, 40);
-        drawCentered(context, "§8WASD/края экрана — обзор, Q/E — поворот, колесо — зум. ЛКМ — боец, протяжка — рамка, ПКМ — приказ.", height / 2 + 104, 0xFF888888);
+        drawCentered(context, "§8WASD/края/MMB — обзор, Q/E и Alt+ПКМ — поворот, колесо — зум. ЛКМ — боец, рамка — группа, ПКМ — приказ, Alt+ПКМ клик — в бой.", height / 2 + 104, 0xFF888888);
         drawCentered(context, "§8Тело заменено НПЦ-копией (игрок невидим): его смерть — ваша смерть. Генерал мёртв — РТС недоступен.", height / 2 + 116, 0xFF888888);
-        if (dragging) {
+        if (dragMode == 1) {
             int x0 = (int) Math.min(dragStartX, dragCurX), x1 = (int) Math.max(dragStartX, dragCurX);
             int y0 = (int) Math.min(dragStartY, dragCurY), y1 = (int) Math.max(dragStartY, dragCurY);
             context.fill(x0, y0, x1, y1, 0x2A00FF88);
@@ -365,6 +514,8 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             context.fill(x0, y0, x0 + 1, y1, 0xAA00FF88);
             context.fill(x1 - 1, y0, x1, y1, 0xAA00FF88);
         }
+        drawSelectionMarkers(context);
+        drawInvalidMark(context);
         super.extractRenderState(context);
     }
 }

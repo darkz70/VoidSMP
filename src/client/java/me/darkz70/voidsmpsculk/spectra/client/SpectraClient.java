@@ -24,6 +24,8 @@ public class SpectraClient implements ClientModInitializer {
 
     public static KeyMapping openMenuKey;
     public static KeyMapping rtsForward, rtsBack, rtsLeft, rtsRight, rtsUp, rtsDown, rtsRotL, rtsRotR;
+    public static KeyMapping rtsStop, rtsCtrl;
+    public static final java.util.List<KeyMapping> rtsGroupKeys = new java.util.ArrayList<>();
     private static final KeyMapping.Category MENU_CATEGORY =
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath("voidspectra", "spectra"));
 
@@ -49,6 +51,12 @@ public class SpectraClient implements ClientModInitializer {
         rtsDown = new KeyMapping("key.voidspectra.rts_down", InputConstants.getKey("key.keyboard.left.shift").getValue(), MENU_CATEGORY);
         rtsRotL = new KeyMapping("key.voidspectra.rts_rot_l", InputConstants.getKey("key.keyboard.q").getValue(), MENU_CATEGORY);
         rtsRotR = new KeyMapping("key.voidspectra.rts_rot_r", InputConstants.getKey("key.keyboard.e").getValue(), MENU_CATEGORY);
+        rtsStop = new KeyMapping("key.voidspectra.rts_stop", InputConstants.getKey("key.keyboard.x").getValue(), MENU_CATEGORY);
+        rtsCtrl = new KeyMapping("key.voidspectra.rts_ctrl", InputConstants.getKey("key.keyboard.left.control").getValue(), MENU_CATEGORY);
+        for (int i = 1; i <= 9; i++) {
+            rtsGroupKeys.add(new KeyMapping("key.voidspectra.rts_group_" + i,
+                    InputConstants.getKey("key.keyboard." + i).getValue(), MENU_CATEGORY));
+        }
 
         ClientPlayNetworking.registerGlobalReceiver(
                 SpectraPayloads.MenuSnapshotPayload.TYPE,

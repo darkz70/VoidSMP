@@ -74,5 +74,17 @@
   "spectra.msg.rts_body": "Тело в РТС заменено НПЦ-копией: его смерть — ваша смерть",
   "spectra.msg.rts_body_dead": "НПЦ-тело в РТС погибло — появится новая копия",
   "key.voidspectra.rts_rot_l": "РТС: повернуть влево",
-  "key.voidspectra.rts_rot_r": "РТС: повернуть вправо"
+  "key.voidspectra.rts_rot_r": "РТС: повернуть вправо",
+
+  "key.voidspectra.rts_stop": "РТС: стоп",
+  "key.voidspectra.rts_ctrl": "РТС: модификатор групп (Ctrl)",
+  "key.voidspectra.rts_group_1": "РТС: группа 1",
+  "key.voidspectra.rts_group_2": "РТС: группа 2",
+  "key.voidspectra.rts_group_3": "РТС: группа 3",
+  "key.voidspectra.rts_group_4": "РТС: группа 4",
+  "key.voidspectra.rts_group_5": "РТС: группа 5",
+  "key.voidspectra.rts_group_6": "РТС: группа 6",
+  "key.voidspectra.rts_group_7": "РТС: группа 7",
+  "key.voidspectra.rts_group_8": "РТС: группа 8",
+  "key.voidspectra.rts_group_9": "РТС: группа 9"
 }

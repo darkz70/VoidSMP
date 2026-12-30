@@ -74,5 +74,17 @@
   "spectra.msg.rts_body": "Your RTS body is now an NPC copy: its death means your death",
   "spectra.msg.rts_body_dead": "Your RTS NPC body died — a new copy will appear",
   "key.voidspectra.rts_rot_l": "RTS: rotate left",
-  "key.voidspectra.rts_rot_r": "RTS: rotate right"
+  "key.voidspectra.rts_rot_r": "RTS: rotate right",
+
+  "key.voidspectra.rts_stop": "RTS: stop",
+  "key.voidspectra.rts_ctrl": "RTS: group modifier (Ctrl)",
+  "key.voidspectra.rts_group_1": "RTS: group 1",
+  "key.voidspectra.rts_group_2": "RTS: group 2",
+  "key.voidspectra.rts_group_3": "RTS: group 3",
+  "key.voidspectra.rts_group_4": "RTS: group 4",
+  "key.voidspectra.rts_group_5": "RTS: group 5",
+  "key.voidspectra.rts_group_6": "RTS: group 6",
+  "key.voidspectra.rts_group_7": "RTS: group 7",
+  "key.voidspectra.rts_group_8": "RTS: group 8",
+  "key.voidspectra.rts_group_9": "RTS: group 9"
 }
