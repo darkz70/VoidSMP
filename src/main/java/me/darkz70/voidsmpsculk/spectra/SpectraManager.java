@@ -335,6 +335,7 @@ if (!holding) {
         army.rtsCamY = 0;
         army.rtsDeathLink = false;
         army.rtsTargetEntityId = -1;
+        army.escortEntityId = -1;
         army.wasSneaking = false;
         army.shiftToggles = 0;
         army.shiftWindowStart = 0L;
@@ -410,8 +411,12 @@ if (!holding) {
         if (army.rtsActive && !generalDead) {
             switch (army.rtsMode) {
                 case SpectraConfig.MODE_ESCORT -> {
-                    dest = formationPos(ownerPos, army, data, 3.0);
-                    target = nearestEnemyPlayerTo(e, ownerPos, 16.0, owner);
+                    // сопровождение: строй вокруг выбранного кликом своего (ПКМ по нему), иначе вокруг владельца
+                    Vec3 anchorPos = ownerPos;
+                    Entity esc = escortEntity(e, army);
+                    if (esc != null) anchorPos = esc.position();
+                    dest = formationPos(anchorPos, army, data, 3.0);
+                    target = nearestEnemyPlayerTo(e, anchorPos, 16.0, owner);
                     if (target == null) target = nearestEnemyPlayerTo(e, e.position(), 10.0, owner);
                 }
                 case SpectraConfig.MODE_RETREAT -> {
@@ -478,7 +483,18 @@ if (!holding) {
         if (army.rtsTargetEntityId <= 0) return null;
         if (!(e.level() instanceof ServerLevel level)) return null;
         Entity ent = level.getEntity(army.rtsTargetEntityId);
-        return (ent instanceof LivingEntity le && le.isAlive()) ? le : null;
+        if (ent instanceof LivingEntity le && le.isAlive()) return le;
+        army.rtsTargetEntityId = -1; // цель мертва/пропала — сброс (подсветка на клиенте гаснет)
+        return null;
+    }
+
+    private static Entity escortEntity(SpectraSoldierEntity e, SpectraArmyData army) {
+        if (army.escortEntityId <= 0) return null;
+        if (!(e.level() instanceof ServerLevel level)) return null;
+        Entity ent = level.getEntity(army.escortEntityId);
+        if (ent != null && ent.isAlive()) return ent;
+        army.escortEntityId = -1; // сопровождаемый мёртв/пропал — сброс
+        return null;
     }
 
     private static LivingEntity nearestEnemyPlayerTo(SpectraSoldierEntity soldier, Vec3 centre, double range, ServerPlayer owner) {
@@ -818,6 +834,12 @@ if (!holding) {
                 army.rtsTargetEntityId = payload.a();
                 army.lastOrderAt = now;
             }
+            case "rts_escort" -> {
+                if (!army.rtsActive) enterRts(player, army, SpectraConfig.MODE_ESCORT);
+                army.escortEntityId = payload.a();
+                army.rtsMode = SpectraConfig.MODE_ESCORT;
+                army.lastOrderAt = now;
+            }
             case "retreat_here" -> {
                 enterRts(player, army, SpectraConfig.MODE_RETREAT);
                 army.retreatPoint = new Vec3(payload.a(), payload.b(), payload.c());
@@ -968,6 +990,8 @@ if (!holding) {
             s.totemCdRemainingMs = Math.max(0L, army.totemReadyAt - now);
             s.rtsActive = army.rtsActive;
             s.rtsMode = army.rtsMode;
+            s.rtsTargetEntityId = army.rtsTargetEntityId;
+            s.escortEntityId = army.escortEntityId;
             s.hasBase = army.base != null;
 
             for (SpectraArmyData.RegimentData r : army.regiments) {

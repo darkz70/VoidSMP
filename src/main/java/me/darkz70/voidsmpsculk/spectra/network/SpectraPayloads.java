@@ -108,6 +108,8 @@ public final class SpectraPayloads {
             buf.writeLong(s.totemCdRemainingMs);
             buf.writeBoolean(s.rtsActive);
             buf.writeInt(s.rtsMode);
+            buf.writeInt(s.rtsTargetEntityId);
+            buf.writeInt(s.escortEntityId);
             buf.writeBoolean(s.hasBase);
 
             buf.writeInt(s.regiments.size());
@@ -144,6 +146,8 @@ public final class SpectraPayloads {
             s.totemCdRemainingMs = buf.readLong();
             s.rtsActive = buf.readBoolean();
             s.rtsMode = buf.readInt();
+            s.rtsTargetEntityId = buf.readInt();
+            s.escortEntityId = buf.readInt();
             s.hasBase = buf.readBoolean();
 
             int rc = buf.readInt();

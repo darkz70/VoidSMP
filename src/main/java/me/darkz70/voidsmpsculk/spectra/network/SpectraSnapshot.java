@@ -17,6 +17,8 @@ public final class SpectraSnapshot {
     public long totemCdRemainingMs = 0L;
     public boolean rtsActive = false;
     public int rtsMode = 0;
+    public int rtsTargetEntityId = -1; // подсвеченная цель в РТС (entity id, -1 = нет)
+    public int escortEntityId = -1;    // сопровождаемый кликом юнит в РТС (-1 = нет)
     public boolean hasBase = false;
 
     public List<RegimentView> regiments = new ArrayList<>();
