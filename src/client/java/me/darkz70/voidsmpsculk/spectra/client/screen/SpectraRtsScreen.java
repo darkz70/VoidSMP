@@ -431,7 +431,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
         try {
             if (minecraft != null) {
                 minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                        net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, pitch));
+                        net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), pitch));
             }
         } catch (Throwable ignored) {
         }
