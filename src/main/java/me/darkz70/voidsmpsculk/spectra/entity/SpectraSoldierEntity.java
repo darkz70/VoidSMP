@@ -148,7 +148,7 @@ public class SpectraSoldierEntity extends PathfinderMob {
         if (attackCooldown > 0) return false;
         if (target == null || !target.isAlive()) return false;
         lookAt(target, 30.0f, 30.0f);
-        swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        // 26.4: swing требует SwingAnimation (Mob.swing(InteractionHand, SwingAnimation)) — визуал позже; урон — hurtServer ниже.
         if (level() instanceof ServerLevel serverLevel) {
             target.hurtServer(serverLevel, serverLevel.damageSources().mobAttack(this), swordDamage());
         }

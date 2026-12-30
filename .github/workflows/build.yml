@@ -97,7 +97,7 @@ jobs:
           gradle --version
           code=0
           gradle build --stacktrace --no-daemon > gradle-build.log 2>&1 || code=$?
-          if [ $code -ne 0 ]; then
+          if true; then # v6: диагностика всегда (API-инфо даже при зелёной сборке)
             echo "::error::BUILD_FAIL exit=$code (details in issue #1 comments)"
             python3 - <<'PYEOF'
           import os, json, urllib.request, glob, zipfile, subprocess
@@ -136,7 +136,7 @@ jobs:
 
           merged_entries = jar_tf(merged, ["ModelLayer", "EntityModelLayer", "AvatarRenderState", "SubmitNodeCollector", "/Relative", "TeleportTransition", "CubeDeformation", "KeyMapping", "InputConstants", "PathfinderMob", "DamageSource", "EntityRenderers", "LevelData", "RespawnData"])
 
-          KW = ["teleport","setScreen","getWindow","execute","screen","getPart","bakeLayer","write","read","Type","lookAt","swing","attack(","dropChance","setItemSlot","getItem","addItem","getContainerSize","contains","put","store","level()","serverLevel","destroyBlock","setBlock","getAllEntities","getEntitiesOfClass","addFreshEntity","getGameTime","getEntity","Spawn","hasPermission","sendSuccess","getPlayer","getAttribute","addEffect","removeAllEffects","die(","snapTo","position()","blockPosition","discard","isRemoved","fromPolar","moveTo","createPath","getNavigation","getLookControl","Hint","Category","consumeClick","isDown","getServer","getPlayerList","getPlayers","getLevel","getAllLevels","getWorldPath","setId","stacksTo","isKeyPressed","fromNamespaceAndPath","tryParse","parse(","getItemBySlot","setDeltaMovement","isShiftKeyDown","sendSystemMessage","sendMessage","getUUID","getYRot","getXRot","navigate","mappings","of(","identifier","location","NONE","value","getValue","skin","submit(","extractRenderState","getTextureLocation","hurt","damage","scale(","append","Tooltip","getTooltip","Respawn","spawn","addEffect","createMesh","NONE","valueOf"]
+          KW = ["teleport","setScreen","getWindow","execute","screen","getPart","bakeLayer","write","read","Type","lookAt","swing","attack(","dropChance","setItemSlot","getItem","addItem","getContainerSize","contains","put","store","level()","serverLevel","destroyBlock","setBlock","getAllEntities","getEntitiesOfClass","addFreshEntity","getGameTime","getEntity","Spawn","hasPermission","sendSuccess","getPlayer","getAttribute","addEffect","removeAllEffects","die(","snapTo","position()","blockPosition","discard","isRemoved","fromPolar","moveTo","createPath","getNavigation","getLookControl","Hint","Category","consumeClick","isDown","getServer","getPlayerList","getPlayers","getLevel","getAllLevels","getWorldPath","setId","stacksTo","isKeyPressed","fromNamespaceAndPath","tryParse","parse(","getItemBySlot","setDeltaMovement","isShiftKeyDown","sendSystemMessage","sendMessage","getUUID","getYRot","getXRot","navigate","mappings","of(","identifier","location","NONE","value","getValue","skin","submit(","extractRenderState","getTextureLocation","hurt","damage","scale(","append","Tooltip","getTooltip","Respawn","spawn","gui","options","getScreen","screen()","register(","SWORD","pos(","dimension(","angle()","isKeyPressed","keyUp","keyDown","addEffect","createMesh","NONE","valueOf"]
           CLASSES = [
             "net.minecraft.client.model.geom.ModelLayerLocation",
             "net.minecraft.client.model.geom.builders.CubeDeformation",
@@ -150,6 +150,13 @@ jobs:
             "net.minecraft.world.damagesource.DamageSources",
             "net.minecraft.world.damagesource.DamageTypes",
             "net.minecraft.world.effect.MobEffects",
+            "net.minecraft.client.Minecraft",
+            "net.minecraft.client.Options",
+            "com.mojang.blaze3d.platform.InputConstants",
+            "net.minecraft.client.renderer.entity.EntityRenderDispatcher",
+            "net.minecraft.world.level.storage.LevelData$RespawnData",
+            "net.minecraft.world.item.Items",
+            "net.minecraft.world.entity.SwingAnimation",
           ]
           FULL = {"net.minecraft.world.effect.MobEffects", "net.minecraft.world.phys.Vec3"}
           javap_lines = ["merged jar: " + str(merged)]
@@ -222,8 +229,8 @@ jobs:
                   "### errors\n```\n" + "\n".join(errs) + "\n```\n\n"
                   "### merged entries\n```\n" + "\n".join(merged_entries[:120]) + "\n```\n\n"
                   "### javap\n```\n" + "\n".join(javap_lines[:520]) + "\n```\n\n"
-                  "### fabric javap\n```\n" + "\n".join(fabjavap[:300]) + "\n```\n\n"
                   "### fabric renderer entries\n```\n" + "\n".join(fab_lines) + "\n```\n\n"
+                  "### fabric javap\n```\n" + "\n".join(fabjavap[:160]) + "\n```\n\n"
                   "### tail\n```\n" + "\n".join(lines[-50:]) + "\n```")[:60000]
           req = urllib.request.Request(
               "https://api.github.com/repos/${{ github.repository }}/issues/1/comments",
