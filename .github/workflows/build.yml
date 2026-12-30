@@ -134,7 +134,7 @@ jobs:
                   out.append("jar tf error: " + str(e))
               return out
 
-          merged_entries = jar_tf(merged, ["ModelLayer", "EntityModelLayer", "AvatarRenderState", "SubmitNodeCollector", "/Relative", "TeleportTransition", "CubeDeformation", "KeyMapping", "InputConstants", "PathfinderMob", "DamageSource", "EntityRenderers", "LevelData", "RespawnData"])
+          merged_entries = jar_tf(merged, ["ModelLayer", "EntityModelLayer", "AvatarRenderState", "SubmitNodeCollector", "/Relative", "TeleportTransition", "CubeDeformation", "KeyMapping", "InputConstants", "PathfinderMob", "DamageSource", "EntityRenderers", "LevelData", "RespawnData", "LayerDefinition", "SwingAnimation"])
 
           KW = ["teleport","setScreen","getWindow","execute","screen","getPart","bakeLayer","write","read","Type","lookAt","swing","attack(","dropChance","setItemSlot","getItem","addItem","getContainerSize","contains","put","store","level()","serverLevel","destroyBlock","setBlock","getAllEntities","getEntitiesOfClass","addFreshEntity","getGameTime","getEntity","Spawn","hasPermission","sendSuccess","getPlayer","getAttribute","addEffect","removeAllEffects","die(","snapTo","position()","blockPosition","discard","isRemoved","fromPolar","moveTo","createPath","getNavigation","getLookControl","Hint","Category","consumeClick","isDown","getServer","getPlayerList","getPlayers","getLevel","getAllLevels","getWorldPath","setId","stacksTo","isKeyPressed","fromNamespaceAndPath","tryParse","parse(","getItemBySlot","setDeltaMovement","isShiftKeyDown","sendSystemMessage","sendMessage","getUUID","getYRot","getXRot","navigate","mappings","of(","identifier","location","NONE","value","getValue","skin","submit(","extractRenderState","getTextureLocation","hurt","damage","scale(","append","Tooltip","getTooltip","Respawn","spawn","gui","options","getScreen","screen()","register(","SWORD","pos(","dimension(","angle()","isKeyPressed","keyUp","keyDown","addEffect","createMesh","NONE","valueOf"]
           CLASSES = [
@@ -157,6 +157,9 @@ jobs:
             "net.minecraft.world.level.storage.LevelData$RespawnData",
             "net.minecraft.world.item.Items",
             "net.minecraft.world.entity.SwingAnimation",
+            "net.minecraft.client.renderer.entity.EntityRenderers",
+            "net.minecraft.client.model.geom.builders.LayerDefinition",
+            "net.minecraft.client.model.geom.LayerDefinition",
           ]
           FULL = {"net.minecraft.world.effect.MobEffects", "net.minecraft.world.phys.Vec3"}
           javap_lines = ["merged jar: " + str(merged)]

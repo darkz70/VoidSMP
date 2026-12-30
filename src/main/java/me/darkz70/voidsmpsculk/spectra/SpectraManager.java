@@ -464,9 +464,9 @@ public final class SpectraManager {
                 }
             } catch (Exception ignored) {}
         }
-        // TODO 26.4: getter спавна мира переименован — пока безопасная точка у начала координат.
-        Vec3 safe = findSafePos((ServerLevel) player.level(), new Vec3(0.5, 64, 0.5));
-        player.teleportTo(safe.x, safe.y, safe.z);
+        // 26.4: спавн мира — LevelData.getRespawnData().pos() (javap CI подтверждён).
+        BlockPos spawn = player.level().getLevelData().getRespawnData().pos();
+        player.teleportTo(spawn.getX() + 0.5, spawn.getY() + 1.0, spawn.getZ() + 0.5);
     }
 
     private static Vec3 findSafePos(ServerLevel level, Vec3 centre) {

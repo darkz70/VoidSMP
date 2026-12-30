@@ -12,7 +12,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.geom.LayerDefinition;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.resources.Identifier;
