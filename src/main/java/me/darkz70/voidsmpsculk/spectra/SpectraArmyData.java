@@ -39,6 +39,7 @@ public final class SpectraArmyData {
     public transient SpectraSoldierEntity ownerBody = null; // НПЦ-тело владельца в РТС (не сохраняется)
     public int rtsPanX = 0; // запрошенный клиентом пан камеры от якоря (блоки, сервер двигает тело туда)
     public int rtsPanZ = 0;
+    public boolean rtsDeathLink = false; // true только в момент смертельного linked-урона от смерти копии
 
     public static final class SoldierData {
         public int id;

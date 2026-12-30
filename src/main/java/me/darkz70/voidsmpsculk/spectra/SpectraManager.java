@@ -48,6 +48,15 @@ public final class SpectraManager {
         ServerPlayNetworking.registerGlobalReceiver(SpectraPayloads.MenuActionPayload.TYPE,
                 (payload, context) -> handleAction(context.player(), payload));
 
+        // Невидимое тело-«камера» в РТС не получает урон (кроме линк-смерти от копии).
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            if (entity instanceof ServerPlayer sp) {
+                SpectraArmyData army = SpectraStore.get(sp.getUUID());
+                if (army != null && army.rtsActive && !army.rtsDeathLink) return false;
+            }
+            return true;
+        });
+
         // Тотем: если кулдаун истёк и игрок с Властью получает смертельный урон —
         // отменяем смерть, телепортируем на базу, убиваем всех кроме генерала.
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, damageAmount) -> {
@@ -202,7 +211,7 @@ if (!holding) {
             double tx = army.rtsAnchor.x + army.rtsPanX;
             double tz = army.rtsAnchor.z + army.rtsPanZ;
             int ty = player.level().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
-                    (int) Math.floor(tx), (int) Math.floor(tz)).getY() + 2;
+                    new BlockPos((int) Math.floor(tx), 0, (int) Math.floor(tz))).getY() + 2;
             if (player.position().distanceToSqr(new Vec3(tx, ty, tz)) > 0.25) {
                 player.teleportTo(tx, ty, tz);
             }
@@ -240,7 +249,6 @@ if (!holding) {
                 army.ownerBody = null;
             }
             if (player.isInvisible()) player.setInvisible(false);
-            if (player.isInvulnerable()) player.setInvulnerable(false);
             return;
         }
         if (body == null || body.isRemoved() || !body.isAlive()) {
@@ -252,8 +260,7 @@ if (!holding) {
         if (body == null) return;
         army.ownerBody = body;
         if (!player.isInvisible()) player.setInvisible(true);
-        // невидимое тело-«камера» не должно получать урон в точке обзора
-        if (!player.isInvulnerable()) player.setInvulnerable(true);
+        // тело-«камера» неуязвимо через ALLOW_DAMAGE в registerEvents
         if (tickCounter % 20L == 0L) copyPlayerEquipment(player, body);
     }
 
@@ -306,7 +313,7 @@ if (!holding) {
             if (army.rtsActive) exitRts(army);
         }
         if (owner != null && owner.isAlive()) {
-            owner.setInvulnerable(false); // иначе genericKill не сработает
+            if (army != null) army.rtsDeathLink = true; // пропускаем ALLOW_DAMAGE для линк-смерти
             owner.hurtServer(level, level.damageSources().genericKill(), Float.MAX_VALUE);
         }
     }
@@ -315,6 +322,7 @@ if (!holding) {
         army.rtsActive = false;
         army.rtsPanX = 0;
         army.rtsPanZ = 0;
+        army.rtsDeathLink = false;
         army.rtsTargetEntityId = -1;
         army.wasSneaking = false;
         army.shiftToggles = 0;
