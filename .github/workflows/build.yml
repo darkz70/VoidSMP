@@ -142,7 +142,7 @@ jobs:
             "net.minecraft.world.entity.LivingEntity",
             "net.minecraft.world.damagesource.CombatTracker",
           ]
-          FULL = {"net.minecraft.world.effect.MobEffects", "net.minecraft.world.phys.Vec3"}
+          FULL = {"net.minecraft.world.effect.MobEffects", "net.minecraft.world.phys.Vec3", "net.minecraft.world.damagesource.CombatTracker"}
           javap_lines = ["merged jar: " + str(merged)]
           for cls in CLASSES:
               if not merged: break
