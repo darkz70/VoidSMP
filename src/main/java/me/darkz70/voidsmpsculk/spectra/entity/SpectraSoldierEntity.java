@@ -56,7 +56,6 @@ public class SpectraSoldierEntity extends PathfinderMob {
 
     public SpectraSoldierEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
-        this.entityData.defineDefault(OWNER_BODY_DATA, "");
         this.setDropChance(EquipmentSlot.HEAD, 0.0f);
         this.setDropChance(EquipmentSlot.CHEST, 0.0f);
         this.setDropChance(EquipmentSlot.LEGS, 0.0f);
@@ -64,6 +63,12 @@ public class SpectraSoldierEntity extends PathfinderMob {
         this.setDropChance(EquipmentSlot.MAINHAND, 0.0f);
         this.setDropChance(EquipmentSlot.OFFHAND, 0.0f);
         this.inventory.addItem(new ItemStack(Items.COBBLESTONE, 32));
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(OWNER_BODY_DATA, "");
     }
 
     public static AttributeSupplier.Builder createAttributes() {
