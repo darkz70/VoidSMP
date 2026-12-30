@@ -1,7 +1,9 @@
 {
   "schemaVersion": 1,
   "package": "me.darkz70.voidsmpsculk.spectra.mixin",
-  "mixins": [],
+  "mixins": [
+    "CombatTrackerMixin"
+  ],
   "client": [
     "CameraMixin",
     "EntityRenderersMixin"

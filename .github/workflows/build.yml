@@ -97,7 +97,7 @@ jobs:
           gradle --version
           code=0
           gradle build --stacktrace --no-daemon > gradle-build.log 2>&1 || code=$?
-          if true; then # probe cycle: диагностика всегда
+          if [ $code -ne 0 ]; then
             [ $code -ne 0 ] && echo "::error::BUILD_FAIL exit=$code (details in issue #1 comments)" || true
             python3 - <<'PYEOF' || true
           import os, json, urllib.request, glob, zipfile, subprocess

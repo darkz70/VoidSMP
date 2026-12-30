@@ -266,7 +266,7 @@ public class SpectraSoldierEntity extends PathfinderMob {
 
     // ---------------- смерть/сохранение ----------------
 
-    // TODO 26.4: хук подавления ванильного death-broadcast переименован — имя уточняется пробой CI.
+    // Ванильный death-broadcast подавлен миксином CombatTrackerMixin.
 
     @Override
     public void die(DamageSource source) {
