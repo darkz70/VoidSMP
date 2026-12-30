@@ -46,7 +46,7 @@ public abstract class SpectraBaseScreen extends Screen {
     }
 
     protected void drawCentered(GuiGraphicsExtractor context, String text, int y, int color) {
-        context.drawCenteredString(font, Component.literal(text), width / 2, y, color);
+        context.centeredText(font, Component.literal(text), width / 2, y, color);
     }
 
     protected List<String> infoLines() {

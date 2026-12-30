@@ -61,12 +61,11 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     }
 
     @Override
-    public void render(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         drawCentered(context, "§6Режим РТС", 24, 0xFFFFFF);
         drawInfo(context, 40);
         drawCentered(context, "§8WASD — вид ±50, пробел/shift — высота ±7. Спам шифта выкидывает из РТС.", height / 2 + 104, 0xFF888888);
         drawCentered(context, "§8Тело стоит на месте: смерть тела = смерть игрока. Генерал мёртв — РТС недоступен.", height / 2 + 116, 0xFF888888);
-        super.render(context, mouseX, mouseY, delta);
+        super.extractRenderState(context, mouseX, mouseY, delta);
     }
 }

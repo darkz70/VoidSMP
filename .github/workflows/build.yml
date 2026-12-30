@@ -116,64 +116,71 @@ jobs:
                           seen.add(j); win.append(lines[j])
           errs = win[:220] if win else lines[:60]
 
-          # --- javap signatures from the merged minecraft jar ---
-          javap_lines = []
           merged = None
           for pat in ("~/.gradle/caches/fabric-loom/**/minecraft-merged.jar", "~/.gradle/caches/fabric-loom/**/minecraft-client.jar"):
               hits = glob.glob(os.path.expanduser(pat), recursive=True)
               if hits:
                   merged = hits[0]; break
-          javap_lines.append("merged jar: " + str(merged))
+          KW = ["teleport","setScreen","getWindow","execute","screen","getPart","write","read","Type","lookAt","tryAttack","attack(","dropChance","setItemSlot","getItem","addItem","getContainerSize","contains","put","store","level()","serverLevel","destroyBlock","setBlock","getAllEntities","getEntitiesOfClass","addFreshEntity","getGameTime","getEntity","getSharedSpawn","hasPermission","sendSuccess","getPlayerOrThrow","getAttribute","addEffect","removeAllEffects","die(","snapTo","position()","blockPosition","discard","isRemoved","fromPolar","moveTo","createPath","getNavigation","getLookControl","bounds","Hint","Category","consumeClick","isDown","getServer","getPlayerManager","getPlayers","getPlayer(","getLevel","getAllLevels","getWorldPath","setId","stacksTo","isKeyPressed","fromNamespaceAndPath","tryParse","parse(","getItemBySlot","setDeltaMovement","isShiftKeyDown","sendSystemMessage","sendMessage","getUUID","getYRot","getXRot","navigate","mappings","of("]
           CLASSES = [
-            "net.minecraft.client.renderer.entity.LivingEntityRenderer",
-            "net.minecraft.client.model.player.PlayerModel",
-            "net.minecraft.client.gui.GuiGraphicsExtractor",
-            "net.minecraft.client.gui.screens.Screen",
-            "net.minecraft.client.gui.components.Button",
-            "net.minecraft.client.gui.components.EditBox",
-            "net.minecraft.client.KeyMapping",
-            "com.mojang.blaze3d.platform.InputConstants",
             "net.minecraft.client.Minecraft",
-            "net.minecraft.client.Window",
-            "net.minecraft.client.Camera",
-            "net.minecraft.resources.Identifier",
-            "net.minecraft.world.item.CreativeModeTabs",
-            "net.minecraft.world.item.Item$Properties",
+            "com.mojang.blaze3d.platform.Window",
+            "com.mojang.blaze3d.platform.InputConstants",
+            "net.minecraft.client.KeyMapping$Category",
+            "net.minecraft.client.gui.components.Button$Builder",
             "net.minecraft.server.level.ServerPlayer",
             "net.minecraft.world.entity.player.Inventory",
             "net.minecraft.network.protocol.common.custom.CustomPacketPayload",
             "net.minecraft.network.codec.StreamCodec",
             "net.minecraft.network.RegistryFriendlyByteBuf",
+            "net.minecraft.world.entity.Mob",
+            "net.minecraft.world.entity.ai.control.LookControl",
+            "net.minecraft.world.phys.Vec3",
+            "net.minecraft.world.entity.Entity",
+            "net.minecraft.world.level.Level",
+            "net.minecraft.server.level.ServerLevel",
+            "net.minecraft.world.level.storage.ValueInput",
+            "net.minecraft.world.level.storage.ValueOutput",
+            "net.minecraft.nbt.CompoundTag",
+            "net.minecraft.world.entity.LivingEntity",
+            "net.minecraft.server.MinecraftServer",
+            "net.minecraft.commands.CommandSourceStack",
             "net.minecraft.client.renderer.entity.EntityRendererProvider$Context",
+            "net.minecraft.client.model.geom.ModelPart",
+            "net.minecraft.client.model.geom.EntityModelLayer",
+            "net.minecraft.world.entity.ai.navigation.PathNavigation",
           ]
+          javap_lines = ["merged jar: " + str(merged)]
           if merged:
               for cls in CLASSES:
                   try:
                       out = subprocess.run(["javap", "-classpath", merged, "-p", cls], capture_output=True, text=True, timeout=30).stdout
+                      err = subprocess.run(["javap", "-classpath", merged, "-p", cls], capture_output=True, text=True, timeout=30).stderr
                   except Exception as e:
-                      out = "javap failed: " + str(e)
+                      out = ""; err = "javap failed: " + str(e)
                   keep = []
                   for l in out.splitlines():
                       ls = l.strip()
-                      if ls.startswith("public") or ls.startswith("protected") or "class " in ls[:20] or ls.startswith("Compiled"):
+                      if ls.startswith("Compiled") or "class " in ls[:30] or "interface " in ls[:30] or "record " in ls[:30] or any(k in ls for k in KW):
                           keep.append(ls)
+                  if err.strip() and not out.strip():
+                      keep.append("ERR: " + err.strip()[:200])
                   javap_lines.append("=== " + cls + " ===")
-                  javap_lines.extend(keep[:45])
+                  javap_lines.extend(keep[:55])
 
-          # --- fabric-api jar entries ---
           fab_lines = []
-          fab_keys = ["FabricDefaultAttribute", "KeyBindingHelper", "ItemGroupEvents", "EntityRendererRegistry", "EntityModelLayerRegistry", "PayloadTypeRegistry", "ServerPlayNetworking", "ClientPlayNetworking", "ServerLivingEntityEvents", "ServerTickEvents", "ServerLifecycleEvents", "CommandRegistrationCallback", "FabricDefaultAttributeRegistry", "ItemGroups"]
-          for jar in sorted(glob.glob(os.path.expanduser("~/.gradle/caches/modules-2/**/fabric-*.jar"), recursive=True)):
-              base = os.path.basename(jar)
-              if "sources" in base: continue
-              try:
-                  with zipfile.ZipFile(jar) as z:
-                      for name in z.namelist():
-                          if any(k in name for k in fab_keys):
-                              fab_lines.append(base + ": " + name)
-              except Exception:
-                  pass
-              if len(fab_lines) > 180: break
+          for pat in ("~/.gradle/caches/modules-2/**/fabric-rendering*.jar", "~/.gradle/caches/modules-2/**/fabric-key-binding*.jar", "~/.gradle/caches/modules-2/**/fabric-item-group*.jar", "~/.gradle/caches/modules-2/**/fabric-screen*.jar", "~/.gradle/caches/modules-2/**/fabric-object-builder*.jar"):
+              for jar in sorted(glob.glob(os.path.expanduser(pat), recursive=True)):
+                  base = os.path.basename(jar)
+                  if "sources" in base: continue
+                  try:
+                      with zipfile.ZipFile(jar) as z:
+                          for name in z.namelist():
+                              if any(k in name for k in ["Registry","Helper","Events","KeyMapping","EntityRenderer","ModelLayer"]):
+                                  fab_lines.append(base + ": " + name)
+                  except Exception:
+                      pass
+          fab_lines = fab_lines[:220]
 
           try:
               props = open("gradle.properties").read()
@@ -183,9 +190,9 @@ jobs:
           body = ("## CI build failed run ${{ github.run_id }} commit ${{ github.sha }}\n\n"
                   "### gradle.properties\n```\n" + props + "\n```\n"
                   "### errors\n```\n" + "\n".join(errs) + "\n```\n\n"
-                  "### javap\n```\n" + "\n".join(javap_lines[:450]) + "\n```\n\n"
-                  "### fabric jars\n```\n" + "\n".join(fab_lines[:180]) + "\n```\n\n"
-                  "### tail\n```\n" + "\n".join(lines[-60:]) + "\n```")[:60000]
+                  "### javap\n```\n" + "\n".join(javap_lines[:520]) + "\n```\n\n"
+                  "### fabric targeted\n```\n" + "\n".join(fab_lines) + "\n```\n\n"
+                  "### tail\n```\n" + "\n".join(lines[-50:]) + "\n```")[:60000]
           req = urllib.request.Request(
               "https://api.github.com/repos/${{ github.repository }}/issues/1/comments",
               data=json.dumps({"body": body}).encode(),
@@ -198,6 +205,7 @@ jobs:
                   print("posted comment", r.status)
           except Exception as e:
               print("post failed:", e)
+          PYEOF
           PYEOF
           PYEOF
             exit $code

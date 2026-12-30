@@ -76,7 +76,7 @@ public final class SpectraManager {
             teleportPlayerToBase(player, army);
             player.setHealth((float) SpectraConfig.OWNER_MAX_HEALTH);
             player.removeAllEffects();
-            if (player.getServer() != null) SpectraStore.save(player.getServer());
+            if (player.serverLevel().getServer() != null) SpectraStore.save(player.serverLevel().getServer());
 
             msg(player, "spectra.msg.totem");
             msg(player, "spectra.msg.base_tp");
@@ -375,7 +375,7 @@ public final class SpectraManager {
             gen = new SpectraArmyData.SoldierData(army.nextSoldierId++, true);
             army.soldiers.add(gen);
             spawnSoldierNear(player, army, gen);
-            SpectraStore.save(player.getServer());
+            SpectraStore.save(player.serverLevel().getServer());
         }
         // Если сущность потеряна (чанк выгружен) — её вернёт призыв через teleportSoldierTo,
         // чтобы не плодить дубликаты каждый тик.
@@ -428,8 +428,8 @@ public final class SpectraManager {
     private static void teleportSoldierTo(ServerPlayer owner, SpectraArmyData army, SpectraArmyData.SoldierData data) {
         reconcile(owner, army);
         SpectraSoldierEntity e = data.entity;
-        if ((e == null || !e.isAlive()) && owner.getServer() != null) {
-            e = findEntityAnywhere(owner.getServer(), army.owner, data.id);
+        if ((e == null || !e.isAlive()) && owner.serverLevel().getServer() != null) {
+            e = findEntityAnywhere(owner.serverLevel().getServer(), army.owner, data.id);
         }
         Vec3 pos = findSafePos(owner.serverLevel(), owner.position());
         if (e == null || !e.isAlive()) {
@@ -448,7 +448,7 @@ public final class SpectraManager {
     }
 
     private static void teleportPlayerToBase(ServerPlayer player, SpectraArmyData army) {
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.serverLevel().getServer();
         if (army.base != null && server != null) {
             try {
                 Identifier dimId = Identifier.parse(army.base.dimension);
@@ -503,7 +503,7 @@ public final class SpectraManager {
             return;
         }
         ensureGeneral(player, army);
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.serverLevel().getServer();
         long now = System.currentTimeMillis();
 
         switch (action) {

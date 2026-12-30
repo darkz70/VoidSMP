@@ -78,10 +78,9 @@ public class SpectraSummonScreen extends SpectraBaseScreen {
     }
 
     @Override
-    public void render(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         drawCentered(context, "§aПризыв Армии", 24, 0xFFFFFF);
         drawInfo(context, 40);
-        super.render(context, mouseX, mouseY, delta);
+        super.extractRenderState(context, mouseX, mouseY, delta);
     }
 }
