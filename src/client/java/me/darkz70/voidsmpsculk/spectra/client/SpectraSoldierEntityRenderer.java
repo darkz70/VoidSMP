@@ -2,6 +2,9 @@ package me.darkz70.voidsmpsculk.spectra.client;
 
 import me.darkz70.voidsmpsculk.spectra.entity.SpectraSoldierEntity;
 import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.renderer.entity.ArmorModelSet;
+import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
@@ -47,6 +50,16 @@ public class SpectraSoldierEntityRenderer extends LivingEntityRenderer<SpectraSo
 
     public SpectraSoldierEntityRenderer(EntityRendererProvider.Context context) {
         super(context, new PlayerModel(bakeSoldier(context), false), 0.5f);
+        // Отображение брони (алмаз/незерит из экипировки): ванильный слой поверх модели игрока.
+        // Экипировка уже лежит в слотах entity (applyTierEquipment) и в поля стейта её кладёт super.extractRenderState.
+        try {
+            ArmorModelSet<PlayerModel> armorSet = ArmorModelSet.bake(
+                    ModelLayers.PLAYER_ARMOR, context.getModelSet(),
+                    part -> new PlayerModel(part, false));
+            addLayer(new HumanoidArmorLayer<>(this, armorSet, context.getEquipmentRenderer()));
+        } catch (Throwable ignored) {
+            // без слоя боец просто без визуальной брони — рендерер не должен падать
+        }
     }
 
     /** bakeLayer может упасть при загрузке мира (слой ещё не в EntityModelSet) — тогда печём меш напрямую. */
