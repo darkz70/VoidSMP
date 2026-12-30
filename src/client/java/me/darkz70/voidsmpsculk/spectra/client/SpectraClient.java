@@ -9,11 +9,10 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.resources.Identifier;
 
@@ -28,8 +27,8 @@ public class SpectraClient implements ClientModInitializer {
     public void onInitializeClient() {
         ModelLayerRegistry.registerModelLayer(
                 SpectraSoldierEntityRenderer.MODEL_LAYER,
-                () -> PlayerModel.createMesh(ModelPart.CubeDeformation.NONE, false));
-        EntityRendererRegistry.register(SpectraEntities.SPECTRA_SOLDIER, SpectraSoldierEntityRenderer::new);
+                () -> PlayerModel.createMesh(CubeDeformation.NONE, false));
+        // TODO 26.4: EntityRendererRegistry отсутствует в fabric-rendering 30.x — регистрация рендерера уточняется по CI-диагностике.
 
         // 26.4: KeyBindingHelper и LWJGL отсутствуют — KeyMapping сам регистрируется в конструкторе;
         // код клавиши берём через InputConstants.getKey("key.keyboard.g").

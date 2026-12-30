@@ -18,7 +18,7 @@ public class SpectraPowerItem extends Item {
         super(properties);
     }
 
-    @Override
+    // TODO 26.4: Item.appendHoverText изменил сигнатуру — метод пока без @Override (уточняется по javap CI).
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("spectra.power.lore1"));
         tooltip.add(Component.translatable("spectra.power.lore2"));

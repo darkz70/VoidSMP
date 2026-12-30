@@ -134,30 +134,24 @@ jobs:
                   out.append("jar tf error: " + str(e))
               return out
 
-          merged_entries = jar_tf(merged, ["ModelLayer", "EntityModelLayer", "AvatarRenderState", "SubmitNodeCollector", "/Relative", "TeleportTransition", "CubeDeformation", "KeyMapping", "InputConstants", "PathfinderMob", "DamageSource"])
+          merged_entries = jar_tf(merged, ["ModelLayer", "EntityModelLayer", "AvatarRenderState", "SubmitNodeCollector", "/Relative", "TeleportTransition", "CubeDeformation", "KeyMapping", "InputConstants", "PathfinderMob", "DamageSource", "EntityRenderers", "LevelData", "RespawnData"])
 
-          KW = ["teleport","setScreen","getWindow","execute","screen","getPart","bakeLayer","write","read","Type","lookAt","swing","attack(","dropChance","setItemSlot","getItem","addItem","getContainerSize","contains","put","store","level()","serverLevel","destroyBlock","setBlock","getAllEntities","getEntitiesOfClass","addFreshEntity","getGameTime","getEntity","Spawn","hasPermission","sendSuccess","getPlayer","getAttribute","addEffect","removeAllEffects","die(","snapTo","position()","blockPosition","discard","isRemoved","fromPolar","moveTo","createPath","getNavigation","getLookControl","Hint","Category","consumeClick","isDown","getServer","getPlayerList","getPlayers","getLevel","getAllLevels","getWorldPath","setId","stacksTo","isKeyPressed","fromNamespaceAndPath","tryParse","parse(","getItemBySlot","setDeltaMovement","isShiftKeyDown","sendSystemMessage","sendMessage","getUUID","getYRot","getXRot","navigate","mappings","of(","identifier","location","NONE","value","getValue","skin","submit(","extractRenderState","getTextureLocation"]
+          KW = ["teleport","setScreen","getWindow","execute","screen","getPart","bakeLayer","write","read","Type","lookAt","swing","attack(","dropChance","setItemSlot","getItem","addItem","getContainerSize","contains","put","store","level()","serverLevel","destroyBlock","setBlock","getAllEntities","getEntitiesOfClass","addFreshEntity","getGameTime","getEntity","Spawn","hasPermission","sendSuccess","getPlayer","getAttribute","addEffect","removeAllEffects","die(","snapTo","position()","blockPosition","discard","isRemoved","fromPolar","moveTo","createPath","getNavigation","getLookControl","Hint","Category","consumeClick","isDown","getServer","getPlayerList","getPlayers","getLevel","getAllLevels","getWorldPath","setId","stacksTo","isKeyPressed","fromNamespaceAndPath","tryParse","parse(","getItemBySlot","setDeltaMovement","isShiftKeyDown","sendSystemMessage","sendMessage","getUUID","getYRot","getXRot","navigate","mappings","of(","identifier","location","NONE","value","getValue","skin","submit(","extractRenderState","getTextureLocation","hurt","damage","scale(","append","Tooltip","getTooltip","Respawn","spawn","addEffect","createMesh","NONE","valueOf"]
           CLASSES = [
-            "net.minecraft.client.KeyMapping",
-            "com.mojang.blaze3d.platform.InputConstants$Key",
-            "com.mojang.blaze3d.platform.InputConstants$Type",
-            "net.minecraft.world.entity.PathfinderMob",
-            "net.minecraft.world.entity.Relative",
-            "net.minecraft.world.level.portal.TeleportTransition",
-            "net.minecraft.client.model.geom.ModelPart$CubeDeformation",
-            "net.minecraft.client.model.geom.EntityModelSet",
-            "net.minecraft.client.renderer.entity.EntityRendererProvider$Context",
-            "net.minecraft.client.renderer.entity.LivingEntityRenderer",
+            "net.minecraft.client.model.geom.ModelLayerLocation",
+            "net.minecraft.client.model.geom.builders.CubeDeformation",
+            "net.minecraft.client.renderer.entity.state.AvatarRenderState",
             "net.minecraft.client.model.player.PlayerModel",
-            "net.minecraft.client.model.player.AvatarRenderState",
-            "net.minecraft.resources.ResourceKey",
-            "net.minecraft.core.Holder",
+            "net.minecraft.world.entity.LivingEntity",
+            "net.minecraft.world.phys.Vec3",
+            "net.minecraft.world.item.Item",
+            "net.minecraft.world.level.storage.LevelData",
+            "net.minecraft.world.level.storage.ServerLevelData",
+            "net.minecraft.world.damagesource.DamageSources",
+            "net.minecraft.world.damagesource.DamageTypes",
             "net.minecraft.world.effect.MobEffects",
-            "net.minecraft.world.damagesource.DamageSource",
-            "net.minecraft.server.players.PlayerList",
-            "net.minecraft.world.entity.Entity",
-            "net.minecraft.world.level.Level",
           ]
+          FULL = {"net.minecraft.world.effect.MobEffects", "net.minecraft.world.phys.Vec3"}
           javap_lines = ["merged jar: " + str(merged)]
           for cls in CLASSES:
               if not merged: break
@@ -169,12 +163,12 @@ jobs:
               keep = []
               for l in out.splitlines():
                   ls = l.strip()
-                  if ls.startswith("Compiled") or "class " in ls[:30] or "interface " in ls[:30] or "record " in ls[:30] or any(k in ls for k in KW):
+                  if cls in FULL or ls.startswith("Compiled") or "class " in ls[:30] or "interface " in ls[:30] or "record " in ls[:30] or any(k in ls for k in KW):
                       keep.append(ls)
               if err.strip() and not out.strip():
                   keep.append("ERR: " + err.strip()[:200])
               javap_lines.append("=== " + cls + " ===")
-              javap_lines.extend(keep[:55])
+              javap_lines.extend(keep[:130])
 
           def find_jar(pat):
               hits = [h for h in glob.glob(os.path.expanduser(pat), recursive=True) if "sources" not in os.path.basename(h)]
@@ -206,10 +200,17 @@ jobs:
                       fabjavap.extend(keep[:40])
 
           fab_lines = []
-          for pat in ("~/.gradle/caches/modules-2/**/fabric-*.jar",):
-              for jar in sorted(glob.glob(os.path.expanduser(pat), recursive=True)):
-                  fab_lines.append(os.path.basename(jar))
-          fab_lines = sorted(set(fab_lines))[:120]
+          for jar in sorted(set(glob.glob(os.path.expanduser("~/.gradle/caches/modules-2/**/fabric-*.jar"), recursive=True))):
+              base = os.path.basename(jar)
+              if "sources" in base: continue
+              try:
+                  with zipfile.ZipFile(jar) as z:
+                      for name in z.namelist():
+                          if "EntityRenderer" in name or "KeyMappingHelper" in name or "EntityRenderers" in name:
+                              fab_lines.append(base + ": " + name)
+              except Exception:
+                  pass
+          fab_lines = fab_lines[:160]
 
           try:
               props = open("gradle.properties").read()
@@ -222,7 +223,7 @@ jobs:
                   "### merged entries\n```\n" + "\n".join(merged_entries[:120]) + "\n```\n\n"
                   "### javap\n```\n" + "\n".join(javap_lines[:520]) + "\n```\n\n"
                   "### fabric javap\n```\n" + "\n".join(fabjavap[:300]) + "\n```\n\n"
-                  "### fabric jars\n```\n" + "\n".join(fab_lines) + "\n```\n\n"
+                  "### fabric renderer entries\n```\n" + "\n".join(fab_lines) + "\n```\n\n"
                   "### tail\n```\n" + "\n".join(lines[-50:]) + "\n```")[:60000]
           req = urllib.request.Request(
               "https://api.github.com/repos/${{ github.repository }}/issues/1/comments",

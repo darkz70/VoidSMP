@@ -1,11 +1,11 @@
 package me.darkz70.voidsmpsculk.spectra.client;
 
 import me.darkz70.voidsmpsculk.spectra.entity.SpectraSoldierEntity;
-import net.minecraft.client.model.geom.ModelLayer;
-import net.minecraft.client.model.player.AvatarRenderState;
+import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -14,8 +14,8 @@ import net.minecraft.resources.Identifier;
  */
 public class SpectraSoldierEntityRenderer extends LivingEntityRenderer<SpectraSoldierEntity, AvatarRenderState, PlayerModel> {
 
-    public static final ModelLayer MODEL_LAYER =
-            new ModelLayer(Identifier.fromNamespaceAndPath("voidspectra", "spectra_soldier"), "main");
+    public static final ModelLayerLocation MODEL_LAYER =
+            new ModelLayerLocation(Identifier.fromNamespaceAndPath("voidspectra", "spectra_soldier"), "main");
 
     private static final Identifier TEXTURE =
             Identifier.fromNamespaceAndPath("voidspectra", "textures/entity/spectra_soldier.png");
@@ -32,6 +32,5 @@ public class SpectraSoldierEntityRenderer extends LivingEntityRenderer<SpectraSo
     @Override
     public void extractRenderState(SpectraSoldierEntity entity, AvatarRenderState state, float partialTick) {
         super.extractRenderState(entity, state, partialTick);
-        state.skin = TEXTURE;
     }
 }

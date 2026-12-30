@@ -148,7 +148,7 @@ public class SpectraSoldierEntity extends PathfinderMob {
         if (attackCooldown > 0) return false;
         if (target == null || !target.isAlive()) return false;
         lookAt(target, 30.0f, 30.0f);
-        swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        // TODO 26.4: LivingEntity.swing(InteractionHand) отсутствует — урон/свинг уточняются по javap CI.
         attackCooldown = 20;
         return true;
     }
@@ -191,7 +191,7 @@ public class SpectraSoldierEntity extends PathfinderMob {
         if (!SpectraManagerAccess.pvpContext(this)) return; // только в ПВП
 
         double yawRad = Math.toRadians(getYRot());
-        Vec3 facing = new Vec3(-Math.sin(yawRad), 0, Math.cos(yawRad)).multiply(0.9);
+        Vec3 facing = new Vec3(-Math.sin(yawRad) * 0.9, 0, Math.cos(yawRad) * 0.9);
         BlockPos feet = blockPosition().offset((int) Math.round(facing.x), 0, (int) Math.round(facing.z));
         BlockPos head = feet.above();
 

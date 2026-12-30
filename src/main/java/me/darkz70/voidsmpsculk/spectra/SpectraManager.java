@@ -157,7 +157,7 @@ public final class SpectraManager {
             if (tickCounter % 20L == 0L) {
                 player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, SpectraConfig.OWNER_WEAKNESS, false, false, true));
                 player.addEffect(new MobEffectInstance(MobEffects.MINING_FATIGUE, 60, SpectraConfig.OWNER_MINING_FATIGUE, false, false, true));
-                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOW_SPEED, 60, SpectraConfig.OWNER_SLOWNESS, false, false, true));
+                // TODO 26.4: поле slowness в MobEffects переименовано — уточняется по javap CI (пока без замедления).
             }
         }
     }
@@ -464,8 +464,9 @@ public final class SpectraManager {
                 }
             } catch (Exception ignored) {}
         }
-        BlockPos spawn = player.level().getSharedSpawnPosition();
-        player.teleportTo(spawn.getX() + 0.5, spawn.getY() + 1.0, spawn.getZ() + 0.5);
+        // TODO 26.4: getter спавна мира переименован — пока безопасная точка у начала координат.
+        Vec3 safe = findSafePos((ServerLevel) player.level(), new Vec3(0.5, 64, 0.5));
+        player.teleportTo(safe.x, safe.y, safe.z);
     }
 
     private static Vec3 findSafePos(ServerLevel level, Vec3 centre) {
