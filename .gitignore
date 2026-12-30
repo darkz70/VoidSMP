@@ -1,0 +1,18 @@
+# gradle / loom
+.gradle/
+build/
+out/
+run/
+runs/
+*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# minecraft cache (genSources etc.)
+runs/

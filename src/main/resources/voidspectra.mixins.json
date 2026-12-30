@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "package": "me.darkz70.voidsmpsculk.spectra.mixin",
+  "mixins": [],
+  "client": [
+    "CameraMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

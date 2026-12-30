@@ -1,0 +1,79 @@
+name: Build VoidSpectra (Fabric 26.4)
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build mod jar
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve latest Fabric versions for Minecraft 26.4
+        shell: bash
+        run: |
+          set -euo pipefail
+          MC=$(grep -E '^minecraft_version=' gradle.properties | cut -d= -f2 | tr -d ' \r')
+          echo "Target Minecraft: $MC"
+
+          fetch() { curl -fsSL "$1"; }
+
+          YARN=$(fetch https://maven.fabricmc.net/net/fabricmc/yarn/yarn/maven-metadata.xml \
+            | grep -o "<version>${MC}+build\.[0-9]*</version>" | sed 's/<[^>]*>//g' | sort -V | tail -n 1 || true)
+          LOADER=$(fetch https://maven.fabricmc.net/net/fabricmc/fabric-loader/fabric-loader/maven-metadata.xml \
+            | grep -o "<version>[0-9][^<]*</version>" | sed 's/<[^>]*>//g' | sort -V | tail -n 1 || true)
+          API=$(fetch https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml \
+            | grep -o "<version>[^<]*+${MC}</version>" | sed 's/<[^>]*>//g' | sort -V | tail -n 1 || true)
+
+          echo "yarn_mappings=$YARN"
+          echo "loader_version=$LOADER"
+          echo "fabric_api_version=$API"
+
+          test -n "$YARN"  || { echo "::error::No yarn mappings found for Minecraft $MC"; exit 1; }
+          test -n "$LOADER" || { echo "::error::No fabric-loader found"; exit 1; }
+          test -n "$API"   || { echo "::error::No fabric-api found for Minecraft $MC"; exit 1; }
+
+          sed -i -E "s/^yarn_mappings=.*/yarn_mappings=${YARN}/" gradle.properties
+          sed -i -E "s/^loader_version=.*/loader_version=${LOADER}/" gradle.properties
+          sed -i -E "s/^fabric_api_version=.*/fabric_api_version=${API}/" gradle.properties
+          echo "--- gradle.properties after resolve ---"
+          cat gradle.properties
+
+      - name: Build with Gradle
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --version
+          gradle build --stacktrace --no-daemon
+          echo "--- build/libs ---"
+          ls -la build/libs || true
+
+      - name: Upload mod jar artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VoidSMP-Spectra-26.4-${{ github.run_number }}
+          path: |
+            build/libs/*.jar
+            !build/libs/*sources*.jar
+          if-no-files-found: warn
+          retention-days: 30

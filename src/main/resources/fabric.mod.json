@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "voidspectra",
+  "version": "${version}",
+  "name": "VoidSMP: Власть Спектры",
+  "description": "Власть Спектры — армия спектральных бойцов (чёрные скины, без ников), генерал Obsessed_Spectra, РТС-управление, полки и призыв легиона. Fabric-мод VoidSMP.",
+  "authors": ["darkz70"],
+  "contact": {
+    "homepage": "https://github.com/darkz70/VoidSMP"
+  },
+  "license": "CC-BY-ND-4.0",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "me.darkz70.voidsmpsculk.spectra.VoidSmpSpectraMod"
+    ],
+    "client": [
+      "me.darkz70.voidsmpsculk.spectra.client.SpectraClient"
+    ]
+  },
+  "mixins": [
+    "voidspectra.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": ">=26.4",
+    "fabric-api": "*",
+    "java": ">=21"
+  }
+}
