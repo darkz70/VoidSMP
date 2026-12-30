@@ -51,7 +51,9 @@ jobs:
             if curl -fsSL "$url" -o loom-meta.xml 2>/dev/null; then
               ver=$(grep -o "<version>[^<]*</version>" loom-meta.xml | sed 's/<[^>]*>//g' | sort -V | tail -n 1 || true)
               LOOMDIAG="${LOOMDIAG} OK($ver):$url"
-              if [ -z "$LOOM" ] && [ -n "$ver" ]; then LOOM="$ver"; fi
+              if grep -q "<version>1.20-SNAPSHOT</version>" loom-meta.xml; then
+                LOOM="1.20-SNAPSHOT"
+              elif [ -z "$LOOM" ] && [ -n "$ver" ]; then LOOM="$ver"; fi
             else
               LOOMDIAG="${LOOMDIAG} FAIL:$url"
             fi
@@ -80,7 +82,7 @@ jobs:
           sed -i -E "s/^loader_version=.*/loader_version=${LOADER}/" gradle.properties
           sed -i -E "s/^fabric_api_version=.*/fabric_api_version=${API}/" gradle.properties
           sed -i -E "s/^loom_version=.*/loom_version=${LOOM}/" gradle.properties
-          sed -i -E "s/id\(\"fabric-loom\"\) version \"[^\"]*\"/id(\"fabric-loom\") version \"${LOOM}\"/" build.gradle.kts
+          sed -i -E "s/version \"[0-9][^\"]*\"/version \"${LOOM}\"/" build.gradle.kts
           grep -n "fabric-loom" build.gradle.kts
           echo "--- gradle.properties after resolve ---"
           cat gradle.properties
