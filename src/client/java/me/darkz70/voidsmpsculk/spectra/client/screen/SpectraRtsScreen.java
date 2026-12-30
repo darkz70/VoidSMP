@@ -6,7 +6,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import me.darkz70.voidsmpsculk.spectra.client.SpectraClientState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
-import com.mojang.blaze3d.platform.InputConstants;
 import me.darkz70.voidsmpsculk.spectra.entity.SpectraSoldierEntity;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.phys.Vec3;
@@ -112,8 +111,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
         if (minecraft == null || minecraft.player == null) return false;
-        boolean shift = InputConstants.isKeyDown(minecraft.getWindow(), InputConstants.KEY_LSHIFT)
-                || InputConstants.isKeyDown(minecraft.getWindow(), InputConstants.KEY_RSHIFT);
+        boolean shift = (event.modifiers() & 1) != 0; // GLFW_MOD_SHIFT в модификаторах события
         int button = event.button();
         if (button == 0) {
             Entity hit = raycastEntity();
