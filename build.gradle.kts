@@ -4,6 +4,11 @@ plugins {
     id("fabric-loom") version "0.0.0"
 }
 
+loom {
+    // Официальные маппинги Mojang: Yarn для 26.x не публикуется, код — на mojmap-именах.
+    officialMojangMappings()
+}
+
 group = "me.darkz70"
 version = providers.gradleProperty("mod_version").get()
 
