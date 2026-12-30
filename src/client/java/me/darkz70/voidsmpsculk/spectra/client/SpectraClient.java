@@ -79,6 +79,9 @@ public class SpectraClient implements ClientModInitializer {
     }
 
     /** WASD — пан обзора (±150), пробел/shift — зум камеры относительно тела. */
+    private static int lastPanX = Integer.MIN_VALUE;
+    private static int lastPanZ = Integer.MIN_VALUE;
+
     private static void tickRtsCameraInput(Minecraft client) {
         if (rtsRotL.isDown()) SpectraClientState.yawOffset -= 1.5f;
         if (rtsRotR.isDown()) SpectraClientState.yawOffset += 1.5f;
@@ -96,5 +99,13 @@ public class SpectraClient implements ClientModInitializer {
             SpectraClientState.offsetY -= step * 0.5;
         }
         SpectraClientState.clampOffset();
+        // сервер двигает невидимое тело за паном (RON-стиль): шлём только при изменении блока
+        int px = (int) Math.round(SpectraClientState.offsetX);
+        int pz = (int) Math.round(SpectraClientState.offsetZ);
+        if (px != lastPanX || pz != lastPanZ) {
+            lastPanX = px;
+            lastPanZ = pz;
+            ClientPlayNetworking.send(new SpectraPayloads.MenuActionPayload("rts_pan", px, 0, pz));
+        }
     }
 }

@@ -55,6 +55,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
                 if (hit != null) targetId = hit.getId();
             }
             send(new SpectraPayloads.MenuActionPayload("set_target", targetId));
+            if (minecraft != null) minecraft.setScreenAndShow(null); // приказ отдан — экран закрываем
         });
         y += 24;
         addButton("§9Отход = точка под ногами", x, y, w, 20, () -> {
@@ -86,6 +87,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             BlockPos bp = raycastBlockPos();
             if (bp != null) {
                 send(new SpectraPayloads.MenuActionPayload("rts_micro_move", bp.getX(), bp.getY(), bp.getZ(), selectedIdsText()));
+                if (minecraft != null) minecraft.setScreenAndShow(null);
             }
         });
         y += 24;
@@ -94,6 +96,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             Entity hit = raycastEntity();
             if (hit != null) {
                 send(new SpectraPayloads.MenuActionPayload("rts_micro_attack", hit.getId(), selectedIdsText()));
+                if (minecraft != null) minecraft.setScreenAndShow(null);
             }
         });
         y += 24;
@@ -158,14 +161,18 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             String ids = selectedIdsText();
             if (ids.isEmpty()) return true;
             Entity target = raycastEntityAt(event.x(), event.y());
+            boolean ordered = false;
             if (target != null && target.isAlive() && !(target instanceof SpectraSoldierEntity)) {
                 send(new SpectraPayloads.MenuActionPayload("rts_micro_attack", target.getId(), ids));
+                ordered = true;
             } else {
                 BlockPos bp = raycastBlockPosAt(event.x(), event.y());
                 if (bp != null) {
                     send(new SpectraPayloads.MenuActionPayload("rts_micro_move", bp.getX(), bp.getY(), bp.getZ(), ids));
+                    ordered = true;
                 }
             }
+            if (ordered && minecraft != null) minecraft.setScreenAndShow(null); // приказ отдан — экран закрываем
             return true;
         }
         return false;

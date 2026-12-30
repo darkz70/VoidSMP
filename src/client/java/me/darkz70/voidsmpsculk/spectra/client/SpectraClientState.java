@@ -65,9 +65,10 @@ public final class SpectraClientState {
         return new net.minecraft.world.phys.Vec3(-Math.sin(yawRad) * cp, -Math.sin(pitchRad), Math.cos(yawRad) * cp);
     }
 
-    /** Позиция РТС-камеры: глаза фокуса + пан offset, откат назад по виду на дистанцию зума. */
+    /** Позиция РТС-камеры: глаза фокуса (тело уже стоит в точке пана — сервер двигает его туда),
+     *  откат назад по виду на дистанцию зума. */
     public static net.minecraft.world.phys.Vec3 rtsCameraPos(net.minecraft.world.phys.Vec3 base, float yawDeg) {
-        net.minecraft.world.phys.Vec3 eye = new net.minecraft.world.phys.Vec3(base.x + offsetX, base.y + 1.62, base.z + offsetZ);
+        net.minecraft.world.phys.Vec3 eye = new net.minecraft.world.phys.Vec3(base.x, base.y + 1.62, base.z);
         return eye.subtract(rtsViewDir(yawDeg).scale(zoomDistance()));
     }
 }

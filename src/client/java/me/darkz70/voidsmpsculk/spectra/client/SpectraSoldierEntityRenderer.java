@@ -78,7 +78,9 @@ public class SpectraSoldierEntityRenderer extends LivingEntityRenderer<SpectraSo
     private static PlayerSkin skinOf(java.util.UUID uuid) {
         try {
             Minecraft mc = Minecraft.getInstance();
-            if (mc == null || mc.level == null) return null;
+            if (mc == null) return null;
+            if (mc.player != null && uuid.equals(mc.player.getUUID())) return mc.player.getSkin();
+            if (mc.level == null) return null;
             if (mc.level.getPlayerByUUID(uuid) instanceof AbstractClientPlayer acp) {
                 return acp.getSkin();
             }

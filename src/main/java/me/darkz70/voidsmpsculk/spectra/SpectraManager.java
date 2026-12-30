@@ -197,8 +197,14 @@ if (!holding) {
         }
         if (army.rtsAnchor != null) {
             player.setDeltaMovement(Vec3.ZERO);
-            if (player.position().distanceTo(army.rtsAnchor) > 0.75) {
-                player.teleportTo(army.rtsAnchor.x, army.rtsAnchor.y, army.rtsAnchor.z);
+            // Камера улетает вместе с невидимым телом игрока (как в RON): сервер двигает игрока
+            // за паном клиента, чтобы чанки грузились вокруг вида; НПЦ-копия остаётся на якоре.
+            double tx = army.rtsAnchor.x + army.rtsPanX;
+            double tz = army.rtsAnchor.z + army.rtsPanZ;
+            int ty = player.level().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
+                    (int) Math.floor(tx), (int) Math.floor(tz)).getY() + 2;
+            if (player.position().distanceToSqr(new Vec3(tx, ty, tz)) > 0.25) {
+                player.teleportTo(tx, ty, tz);
             }
         }
 
@@ -234,6 +240,7 @@ if (!holding) {
                 army.ownerBody = null;
             }
             if (player.isInvisible()) player.setInvisible(false);
+            if (player.isInvulnerable()) player.setInvulnerable(false);
             return;
         }
         if (body == null || body.isRemoved() || !body.isAlive()) {
@@ -245,6 +252,8 @@ if (!holding) {
         if (body == null) return;
         army.ownerBody = body;
         if (!player.isInvisible()) player.setInvisible(true);
+        // невидимое тело-«камера» не должно получать урон в точке обзора
+        if (!player.isInvulnerable()) player.setInvulnerable(true);
         if (tickCounter % 20L == 0L) copyPlayerEquipment(player, body);
     }
 
@@ -297,12 +306,15 @@ if (!holding) {
             if (army.rtsActive) exitRts(army);
         }
         if (owner != null && owner.isAlive()) {
+            owner.setInvulnerable(false); // иначе genericKill не сработает
             owner.hurtServer(level, level.damageSources().genericKill(), Float.MAX_VALUE);
         }
     }
 
     private static void exitRts(SpectraArmyData army) {
         army.rtsActive = false;
+        army.rtsPanX = 0;
+        army.rtsPanZ = 0;
         army.rtsTargetEntityId = -1;
         army.wasSneaking = false;
         army.shiftToggles = 0;
@@ -706,6 +718,10 @@ if (!holding) {
                         player.getX(), player.getY(), player.getZ());
                 msg(player, "spectra.msg.base_set");
             }
+            case "rts_pan" -> {
+                army.rtsPanX = payload.a();
+                army.rtsPanZ = payload.c();
+            }
             case "rts_micro_move" -> {
                 java.util.List<SpectraArmyData.SoldierData> targets = parseMicroSoldiers(army, payload);
                 if (!targets.isEmpty()) {
@@ -872,6 +888,8 @@ if (!holding) {
         army.rtsActive = true;
         army.rtsMode = mode;
         army.rtsAnchor = player.position();
+        army.rtsPanX = 0;
+        army.rtsPanZ = 0;
         army.lastOrderAt = System.currentTimeMillis();
         if (mode == SpectraConfig.MODE_RETREAT && army.retreatPoint == null) {
             army.retreatPoint = player.position();

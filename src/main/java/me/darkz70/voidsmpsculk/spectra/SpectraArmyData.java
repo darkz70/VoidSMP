@@ -37,6 +37,8 @@ public final class SpectraArmyData {
     public long shiftWindowStart = 0L;
     public int shiftToggles = 0;
     public transient SpectraSoldierEntity ownerBody = null; // НПЦ-тело владельца в РТС (не сохраняется)
+    public int rtsPanX = 0; // запрошенный клиентом пан камеры от якоря (блоки, сервер двигает тело туда)
+    public int rtsPanZ = 0;
 
     public static final class SoldierData {
         public int id;
