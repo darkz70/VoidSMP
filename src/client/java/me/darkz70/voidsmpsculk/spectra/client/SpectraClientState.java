@@ -39,7 +39,7 @@ public final class SpectraClientState {
     }
 
     /** Фиксированный наклон РТС-вида вниз (как ортографическая камера в Reign of Nether). */
-    public static final float RTS_PITCH = 50.0f;
+    public static final float RTS_PITCH = 45.0f;
 
     /** Лимиты: обзор ±150 блоков от тела, зум offsetY от -7 до +80 (пробел/shift). */
     public static void clampOffset() {
@@ -52,9 +52,15 @@ public final class SpectraClientState {
         if (offsetY < -7.0) offsetY = -7.0;
     }
 
-    /** Дистанция камеры за спиной фокуса по зуму (offsetY). */
+    /** Откат камеры назад по виду: при ортографии размер не зависит от дистанции,
+     *  дистанция только против клиппинга в террейне. */
     public static double zoomDistance() {
-        return 10.0 + Math.max(0.0, offsetY);
+        return 48.0;
+    }
+
+    /** Высота ортографической проекции в блоках (как zoom в RON: 10..90, обзор). */
+    public static float orthoHeight() {
+        return (float) Math.max(4.0, 16.0 + offsetY);
     }
 
     /** Направление взгляда РТС-камеры: yaw игрока, pitch фиксированный. */

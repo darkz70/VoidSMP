@@ -94,9 +94,9 @@ public class SpectraClient implements ClientModInitializer {
         if (rtsBack.isDown()) { SpectraClientState.offsetX -= fx * step; SpectraClientState.offsetZ -= fz * step; }
         if (rtsRight.isDown()) { SpectraClientState.offsetX += rx * step; SpectraClientState.offsetZ += rz * step; }
         if (rtsLeft.isDown()) { SpectraClientState.offsetX -= rx * step; SpectraClientState.offsetZ -= rz * step; }
-        if (rtsUp.isDown()) SpectraClientState.offsetY += step * 0.5;
+        if (rtsUp.isDown()) SpectraClientState.offsetY += step * 1.5;
         if (rtsDown.isDown()) {
-            SpectraClientState.offsetY -= step * 0.5;
+            SpectraClientState.offsetY -= step * 1.5;
         }
         SpectraClientState.clampOffset();
         // сервер двигает невидимое тело за паном (RON-стиль): шлём только при изменении блока

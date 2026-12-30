@@ -265,65 +265,60 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
         return SpectraClientState.rtsViewDir(minecraft.player.getYRot() + SpectraClientState.yawOffset);
     }
 
-    private double fovDegrees() {
-        try {
-            return minecraft.options.fov().get();
-        } catch (Throwable t) {
-            return 70.0;
-        }
-    }
-
     private Vec3 cameraRight(Vec3 fwd) {
         return new Vec3(-fwd.z, 0, fwd.x).normalize();
     }
 
-    /** Луч из камеры через точку курсора (анпроекция без матриц: базис камеры известен). */
-    private Vec3 cursorRayDir(double mx, double my) {
-        float yaw = minecraft.player.getYRot() + SpectraClientState.yawOffset;
-        Vec3 fwd = SpectraClientState.rtsViewDir(yaw);
-        Vec3 right = cameraRight(fwd);
-        Vec3 up = right.cross(fwd);
-        double aspect = (double) Math.max(1, width) / Math.max(1, height);
-        double tanHalf = Math.tan(Math.toRadians(fovDegrees() * 0.5));
-        double ndcX = (mx / Math.max(1, width)) * 2.0 - 1.0;
-        double ndcY = 1.0 - (my / Math.max(1, height)) * 2.0;
-        return fwd.add(right.scale(ndcX * tanHalf * aspect)).add(up.scale(ndcY * tanHalf)).normalize();
+    private Vec3 cameraUp(Vec3 fwd) {
+        return cameraRight(fwd).cross(fwd);
     }
 
-    /** Мировая точка -> экранные координаты (для рамки выбора). */
+    /** Начало луча через курсор: при ортографии все лучи параллельны, начало смещено по плоскости камеры. */
+    private Vec3 cursorRayOrigin(double mx, double my) {
+        float yaw = minecraft.player.getYRot() + SpectraClientState.yawOffset;
+        Vec3 fwd = SpectraClientState.rtsViewDir(yaw);
+        double orthoH = SpectraClientState.orthoHeight();
+        double aspect = (double) Math.max(1, width) / Math.max(1, height);
+        double ndcX = (mx / Math.max(1, width)) * 2.0 - 1.0;
+        double ndcY = 1.0 - (my / Math.max(1, height)) * 2.0;
+        return rayOrigin()
+                .add(cameraRight(fwd).scale(ndcX * aspect * orthoH * 0.5))
+                .add(cameraUp(fwd).scale(ndcY * orthoH * 0.5));
+    }
+
+    /** Мировая точка -> экранные координаты (линейно, как в ортопроекции; для рамки выбора). */
     private boolean projectToScreen(Vec3 world, double[] out) {
         Vec3 camPos = rayOrigin();
         float yaw = minecraft.player.getYRot() + SpectraClientState.yawOffset;
         Vec3 fwd = SpectraClientState.rtsViewDir(yaw);
-        Vec3 right = cameraRight(fwd);
-        Vec3 up = right.cross(fwd);
         Vec3 v = world.subtract(camPos);
-        double z = v.dot(fwd);
-        if (z <= 0.1) return false;
+        if (v.dot(fwd) <= 0) return false;
+        double orthoH = SpectraClientState.orthoHeight();
         double aspect = (double) Math.max(1, width) / Math.max(1, height);
-        double tanHalf = Math.tan(Math.toRadians(fovDegrees() * 0.5));
-        double ndcX = v.dot(right) / (z * tanHalf * aspect);
-        double ndcY = v.dot(up) / (z * tanHalf);
+        double halfH = orthoH * 0.5;
+        double ndcX = v.dot(cameraRight(fwd)) / (halfH * aspect);
+        double ndcY = v.dot(cameraUp(fwd)) / halfH;
         out[0] = (ndcX * 0.5 + 0.5) * width;
         out[1] = (0.5 - ndcY * 0.5) * height;
         return true;
     }
 
     private Entity raycastEntityAt(double mx, double my) {
-        return raycastEntityDir(cursorRayDir(mx, my));
+        float yaw = minecraft.player.getYRot() + SpectraClientState.yawOffset;
+        return raycastEntityDir(cursorRayOrigin(mx, my), SpectraClientState.rtsViewDir(yaw));
     }
 
     private BlockPos raycastBlockPosAt(double mx, double my) {
-        return raycastBlockPosDir(cursorRayDir(mx, my));
+        float yaw = minecraft.player.getYRot() + SpectraClientState.yawOffset;
+        return raycastBlockPosDir(cursorRayOrigin(mx, my), SpectraClientState.rtsViewDir(yaw));
     }
 
     private BlockPos raycastBlockPos() {
-        return raycastBlockPosDir(rayDir());
+        return raycastBlockPosDir(rayOrigin(), rayDir());
     }
 
-    private BlockPos raycastBlockPosDir(Vec3 d) {
+    private BlockPos raycastBlockPosDir(Vec3 o, Vec3 d) {
         if (minecraft == null || minecraft.level == null) return null;
-        Vec3 o = rayOrigin();
         for (double t = 0.5; t <= 96.0; t += 0.5) {
             Vec3 pt = o.add(d.scale(t));
             BlockPos bp = BlockPos.containing(pt);
@@ -333,12 +328,11 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     }
 
     private Entity raycastEntity() {
-        return raycastEntityDir(rayDir());
+        return raycastEntityDir(rayOrigin(), rayDir());
     }
 
-    private Entity raycastEntityDir(Vec3 d) {
+    private Entity raycastEntityDir(Vec3 o, Vec3 d) {
         if (minecraft == null || minecraft.level == null) return null;
-        Vec3 o = rayOrigin();
         Entity best = null;
         double bestT = 96.0;
         for (Entity e : minecraft.level.entitiesForRendering()) {
