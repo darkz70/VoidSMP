@@ -223,7 +223,7 @@ if (!holding) {
     /**
      * НПЦ-тело владельца в РТС (как просил Лёша, вид — по аналогии с Reign of Nether):
      * на месте тела стоит копия с тем же ником, скином (клиент) и снаряжением;
-     * сам игрок невидим. Смерть тела = смерть игрока (см. onOwnerBodyDeath).
+     * сам игрок невидим. Смерть тела игрока НЕ убивает: появится новая копия.
      */
     private static void syncOwnerBody(ServerPlayer player, SpectraArmyData army) {
         boolean want = army.rtsActive && !player.isDeadOrDying();
@@ -273,7 +273,6 @@ if (!holding) {
         body.setCustomNameVisible(true);
         copyPlayerEquipment(player, body);
         level.addFreshEntity(body);
-        msg(player, "spectra.msg.rts_body");
         return body;
     }
 
@@ -284,7 +283,7 @@ if (!holding) {
         }
     }
 
-    /** Смерть НПЦ-тела в РТС убивает самого игрока. */
+    /** Смерть НПЦ-тела в РТС игрока НЕ убивает (по требованию): syncOwnerBody создаст новую копию. */
     public static void onOwnerBodyDeath(SpectraSoldierEntity body) {
         UUID ownerUuid = body.getOwnerBodyUuid();
         if (ownerUuid == null) return;
@@ -292,15 +291,9 @@ if (!holding) {
         MinecraftServer server = level.getServer();
         if (server == null) return;
         ServerPlayer owner = server.getPlayerList().getPlayer(ownerUuid);
-        if (owner == null) return;
         SpectraArmyData army = SpectraStore.get(ownerUuid);
-        if (army != null) {
-            army.ownerBody = null;
-            if (army.rtsActive) exitRts(army);
-        }
-        if (owner.isAlive()) {
-            owner.hurtServer(level, level.damageSources().genericKill(), Float.MAX_VALUE);
-        }
+        if (army != null && army.ownerBody == body) army.ownerBody = null;
+        if (owner != null) msg(owner, "spectra.msg.rts_body_dead");
     }
 
     private static void exitRts(SpectraArmyData army) {
