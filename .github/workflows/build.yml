@@ -46,6 +46,24 @@ jobs:
           YARNLAST=$(grep -o "<version>[^<]*</version>" yarn-meta.xml 2>/dev/null | sed 's/<[^>]*>//g' | tail -n 3 | paste -sd ',' - || true)
           LOADERLAST=$(grep -o "<version>[^<]*</version>" loader-meta.xml 2>/dev/null | sed 's/<[^>]*>//g' | tail -n 3 | paste -sd ',' - || true)
           GAME26=$(tr ',' '\n' < game.json 2>/dev/null | grep -o "26\.[0-9.]*" | sort -u | paste -sd ',' - || true)
+          YARNJ26=$(python3 -c "
+          import json
+          try:
+              data=json.load(open('yarn.json'))
+              vs=[d['version'] for d in data if d.get('version','').startswith('26.')]
+              print(','.join(vs[-25:]))
+          except Exception as e:
+              print('ERR'+str(e))
+          ")
+          YARNJLAST=$(python3 -c "
+          import json
+          try:
+              data=json.load(open('yarn.json'))
+              vs=[d['version'] for d in data]
+              print(','.join(vs[-3:]))
+          except Exception as e:
+              print('ERR'+str(e))
+          ")
           SIZES=$(wc -c yarn-meta.xml api-meta.xml loader-meta.xml yarn.json loader.json game.json 2>/dev/null | paste -sd ';' - || true)
 
           YARN=$(grep -o "<version>${MC}+build\.[0-9]*</version>" yarn-meta.xml 2>/dev/null | sed 's/<[^>]*>//g' | sort -V | tail -n 1 || true)
@@ -54,7 +72,7 @@ jobs:
           import json,sys
           try:
               data=json.load(open('yarn.json'))
-              vs=[d['version'] for d in data if d.get('version','').startswith('${MC}+build.')]
+              vs=[d['version'] for d in data if d.get('version','').startswith('${MC}')]
               vs.sort(key=lambda v:int(v.rsplit('.',1)[-1]))
               print(vs[-1] if vs else '')
           except Exception as e:
@@ -80,7 +98,7 @@ jobs:
           echo "fabric_api_version=$API"
 
           if [ -z "$YARN" ] || [ -z "$LOADER" ] || [ -z "$API" ]; then
-            echo "::error::RESOLVE_FAIL yarn='$YARN' loader='$LOADER' api='$API' | YARN26=$YARN26 | YARNLAST=$YARNLAST | LOADERLAST=$LOADERLAST | GAME26=$GAME26 | SIZES=$SIZES"
+            echo "::error::RESOLVE_FAIL yarn='$YARN' loader='$LOADER' api='$API' | YARNJ26=$YARNJ26 | YARNJLAST=$YARNJLAST | GAME26=$GAME26 | SIZES=$SIZES"
             exit 1
           fi
 
