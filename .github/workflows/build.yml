@@ -98,8 +98,8 @@ jobs:
           code=0
           gradle build --stacktrace --no-daemon > gradle-build.log 2>&1 || code=$?
           if true; then # v6: диагностика всегда (API-инфо даже при зелёной сборке)
-            echo "::error::BUILD_FAIL exit=$code (details in issue #1 comments)"
-            python3 - <<'PYEOF'
+            [ $code -ne 0 ] && echo "::error::BUILD_FAIL exit=$code (details in issue #1 comments)" || true
+            python3 - <<'PYEOF' || true
           import os, json, urllib.request, glob, zipfile, subprocess
           try:
               log = open("gradle-build.log", errors="replace").read()
@@ -156,6 +156,8 @@ jobs:
             "net.minecraft.client.renderer.entity.EntityRenderDispatcher",
             "net.minecraft.world.level.storage.LevelData$RespawnData",
             "net.minecraft.world.item.Items",
+            "net.minecraft.world.entity.Mob",
+            "net.minecraft.world.item.component.SwingAnimation",
             "net.minecraft.world.entity.SwingAnimation",
             "net.minecraft.client.renderer.entity.EntityRenderers",
             "net.minecraft.client.model.geom.builders.LayerDefinition",
@@ -192,7 +194,8 @@ jobs:
               "net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking"]),
             ("rendering", "~/.gradle/caches/modules-2/**/fabric-rendering-v1*.jar",
              ["net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry",
-              "net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry"]),
+              "net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry",
+              "net.fabricmc.fabric.mixin.client.rendering.EntityRenderersMixin"]),
           ]:
               jar = find_jar(pat)
               fabjavap.append("--- " + label + " jar: " + str(jar))
@@ -247,9 +250,6 @@ jobs:
                   print("posted comment", r.status)
           except Exception as e:
               print("post failed:", e)
-          PYEOF
-          PYEOF
-          PYEOF
           PYEOF
             exit $code
           fi
