@@ -3,8 +3,10 @@ package me.darkz70.voidsmpsculk.spectra.client.screen;
 import me.darkz70.voidsmpsculk.spectra.network.SpectraPayloads;
 import me.darkz70.voidsmpsculk.spectra.network.SpectraSnapshot;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
+import me.darkz70.voidsmpsculk.spectra.client.SpectraClientState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Экран РТС: атака / сопровождение / скручивание, цель под прицелом, точка отхода.
@@ -37,9 +39,9 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
         y += 24;
         addButton("§cЦель под прицелом — атаковать", x, y, w, 20, () -> {
             int targetId = -1;
-            if (minecraft != null && minecraft.hitResult instanceof EntityHitResult ehr
-                    && ehr.getType() == HitResult.Type.ENTITY) {
-                targetId = ehr.getEntity().getId();
+            if (minecraft != null && minecraft.player != null) {
+                Entity hit = raycastEntity();
+                if (hit != null) targetId = hit.getId();
             }
             send(new SpectraPayloads.MenuActionPayload("set_target", targetId));
         });
@@ -68,17 +70,18 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
         });
         y += 24;
         addButton("§eМикро: идти к прицелу", x, y, w, 20, () -> {
-            if (micro == null || minecraft == null) return;
-            if (minecraft.hitResult instanceof net.minecraft.world.phys.BlockHitResult bhr) {
-                var bp = bhr.getBlockPos();
+            if (micro == null || minecraft == null || minecraft.player == null) return;
+            BlockPos bp = raycastBlockPos();
+            if (bp != null) {
                 send(new SpectraPayloads.MenuActionPayload("rts_micro_move", bp.getX(), bp.getY(), bp.getZ(), String.valueOf(micro.id)));
             }
         });
         y += 24;
         addButton("§cМикро: атаковать цель", x, y, w, 20, () -> {
-            if (micro == null || minecraft == null) return;
-            if (minecraft.hitResult instanceof EntityHitResult ehr && ehr.getType() == HitResult.Type.ENTITY) {
-                send(new SpectraPayloads.MenuActionPayload("rts_micro_attack", ehr.getEntity().getId(), String.valueOf(micro.id)));
+            if (micro == null || minecraft == null || minecraft.player == null) return;
+            Entity hit = raycastEntity();
+            if (hit != null) {
+                send(new SpectraPayloads.MenuActionPayload("rts_micro_attack", hit.getId(), String.valueOf(micro.id)));
             }
         });
         y += 24;
@@ -90,6 +93,54 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
                 send(new SpectraPayloads.MenuActionPayload("rts_exit")));
         y += 24;
         addButton("§7Назад", x, y, w, 20, this::backToMain);
+    }
+
+    // Ванильный hitResult работает только на ~4.5 блока от тела — в РТС луч строим сами от смещённой камеры.
+
+    private Vec3 rayOrigin() {
+        var p = minecraft.player;
+        return new Vec3(
+                p.getX() + SpectraClientState.offsetX,
+                p.getY() + 2.62 + SpectraClientState.offsetY,
+                p.getZ() + SpectraClientState.offsetZ);
+    }
+
+    private Vec3 rayDir() {
+        float yawRad = (float) Math.toRadians(minecraft.player.getYRot());
+        float pitchRad = (float) Math.toRadians(minecraft.player.getXRot());
+        float cp = (float) Math.cos(pitchRad);
+        return new Vec3(-Math.sin(yawRad) * cp, -Math.sin(pitchRad), Math.cos(yawRad) * cp);
+    }
+
+    private BlockPos raycastBlockPos() {
+        if (minecraft == null || minecraft.level == null) return null;
+        Vec3 o = rayOrigin(), d = rayDir();
+        for (double t = 0.5; t <= 96.0; t += 0.5) {
+            Vec3 pt = o.add(d.scale(t));
+            BlockPos bp = BlockPos.containing(pt);
+            if (!minecraft.level.getBlockState(bp).isAir()) return bp;
+        }
+        return null;
+    }
+
+    private Entity raycastEntity() {
+        if (minecraft == null || minecraft.level == null) return null;
+        Vec3 o = rayOrigin(), d = rayDir();
+        Entity best = null;
+        double bestT = 96.0;
+        for (Entity e : minecraft.level.entitiesForRendering()) {
+            if (e == minecraft.player || !e.isAlive()) continue;
+            Vec3 c = e.position().add(0, e.getBbHeight() * 0.5, 0);
+            double t = c.subtract(o).dot(d);
+            if (t < 0.0 || t > bestT) continue;
+            double dist = o.add(d.scale(t)).distanceTo(c);
+            double rad = Math.max(e.getBbWidth(), e.getBbHeight()) * 0.75 + 0.5;
+            if (dist <= rad) {
+                best = e;
+                bestT = t;
+            }
+        }
+        return best;
     }
 
     @Override

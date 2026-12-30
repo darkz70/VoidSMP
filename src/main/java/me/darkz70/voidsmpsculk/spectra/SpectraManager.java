@@ -293,6 +293,9 @@ if (!holding) {
                 default -> { // MODE_ATTACK
                     target = rtsTarget(e, army);
                     if (target == null) target = nearestEnemyPlayerTo(e, ownerPos, 24.0, owner);
+                    if (target == null && e.level() instanceof ServerLevel sl) {
+                        target = nearestHostileMobNear(sl, ownerPos, 24.0);
+                    }
                     dest = target != null ? target.position() : formationPos(ownerPos, army, data, 4.0);
                 }
             }
@@ -362,16 +365,18 @@ if (!holding) {
 
     private static LivingEntity nearestHostileMob(SpectraSoldierEntity soldier) {
         if (!(soldier.level() instanceof ServerLevel level)) return null;
-        AABB box = soldier.getBoundingBox().inflate(12.0);
+        return nearestHostileMobNear(level, soldier.position(), 12.0);
+    }
+
+    private static LivingEntity nearestHostileMobNear(ServerLevel level, Vec3 centre, double range) {
         LivingEntity best = null;
-        double bestSq = 12.0 * 12.0;
+        double bestSq = range * range;
         for (Entity e : level.getAllEntities()) {
             if (!(e instanceof Monster) || !e.isAlive() || e instanceof SpectraSoldierEntity) continue;
-            LivingEntity mob = (LivingEntity) e;
-            double dSq = mob.position().distanceTo(soldier.position());
+            double dSq = e.position().distanceToSqr(centre);
             if (dSq < bestSq) {
                 bestSq = dSq;
-                best = mob;
+                best = (LivingEntity) e;
             }
         }
         return best;
