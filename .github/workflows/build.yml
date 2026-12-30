@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   build:
@@ -85,22 +86,33 @@ jobs:
 
       - name: Build with Gradle
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
           gradle --version
           gradle build --stacktrace --no-daemon > gradle-build.log 2>&1
           code=$?
           if [ $code -ne 0 ]; then
-            echo "--- compile errors ---"
-            grep -E "error:" gradle-build.log | head -n 80 || true
+            ERR=$(grep -E "error:" gradle-build.log | head -n 25 | paste -sd'|' - || true)
+            if [ -z "$ERR" ]; then
+              ERR=$(grep -vE "^$" gradle-build.log | tail -n 25 | paste -sd'|' - || true)
+            fi
+            echo "::error::BUILD_FAIL exit=$code ERRORS=$ERR"
             {
-              echo "## Gradle build failed (exit $code)"
+              echo "CI build diagnostics for run ${{ github.run_id }} (commit ${{ github.sha }})"
+              echo ""
+              echo "## grep errors"
               echo '```'
-              grep -E "error:|FAILED|What went wrong|Caused by" -A3 gradle-build.log | head -n 250 || true
-              echo "--- tail ---"
-              tail -n 120 gradle-build.log
+              grep -E "error:|FAILED|What went wrong|Caused by" -A3 gradle-build.log | head -n 300 || true
               echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
+              echo ""
+              echo "## tail"
+              echo '```'
+              tail -n 200 gradle-build.log || true
+              echo '```'
+            } > /tmp/ci-diagnostics.md || true
+            gh issue create --title "CI diagnostics run ${{ github.run_id }}" --body-file /tmp/ci-diagnostics.md || true
             exit $code
           fi
           echo "--- build/libs ---"
