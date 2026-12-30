@@ -3,7 +3,8 @@
   "package": "me.darkz70.voidsmpsculk.spectra.mixin",
   "mixins": [],
   "client": [
-    "CameraMixin"
+    "CameraMixin",
+    "EntityRenderersMixin"
   ],
   "injectors": {
     "defaultRequire": 1

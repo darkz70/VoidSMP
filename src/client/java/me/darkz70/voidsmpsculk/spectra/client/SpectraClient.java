@@ -32,7 +32,7 @@ public class SpectraClient implements ClientModInitializer {
         ModelLayerRegistry.registerModelLayer(
                 SpectraSoldierEntityRenderer.MODEL_LAYER,
                 () -> LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64));
-        // TODO 26.4: EntityRendererRegistry отсутствует в fabric-rendering 30.x — регистрация рендерера уточняется по CI-диагностике.
+        // Рендерер бойца регистрируется миксином EntityRenderersMixin (Fabric EntityRendererRegistry в 26.4 удалён).
 
         // 26.4: KeyBindingHelper и LWJGL отсутствуют — KeyMapping сам регистрируется в конструкторе;
         // код клавиши берём через InputConstants.getKey("key.keyboard.g").
