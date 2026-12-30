@@ -4,7 +4,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * Сетевые пакеты «Власти Спектры» (Fabric CustomPayload, mojmap-имена под 26.x).
@@ -34,7 +34,7 @@ public final class SpectraPayloads {
     public record MenuActionPayload(String action, int a, int b, int c, String text) implements CustomPacketPayload {
 
         public static final CustomPacketPayload.Type<MenuActionPayload> TYPE =
-                new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(MOD_ID, "menu_action"));
+                new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(MOD_ID, "menu_action"));
 
         public static final StreamCodec<RegistryFriendlyByteBuf, MenuActionPayload> STREAM_CODEC =
                 StreamCodec.of(
@@ -89,7 +89,7 @@ public final class SpectraPayloads {
     public record MenuSnapshotPayload(SpectraSnapshot snapshot) implements CustomPacketPayload {
 
         public static final CustomPacketPayload.Type<MenuSnapshotPayload> TYPE =
-                new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(MOD_ID, "menu_snapshot"));
+                new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(MOD_ID, "menu_snapshot"));
 
         public static final StreamCodec<RegistryFriendlyByteBuf, MenuSnapshotPayload> STREAM_CODEC =
                 StreamCodec.of(

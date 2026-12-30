@@ -3,7 +3,7 @@ package me.darkz70.voidsmpsculk.spectra.client.screen;
 import me.darkz70.voidsmpsculk.spectra.network.SpectraPayloads;
 import me.darkz70.voidsmpsculk.spectra.network.SpectraSnapshot;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -45,7 +45,7 @@ public abstract class SpectraBaseScreen extends Screen {
         return width / 2;
     }
 
-    protected void drawCentered(GuiGraphics context, String text, int y, int color) {
+    protected void drawCentered(GuiGraphicsExtractor context, String text, int y, int color) {
         context.drawCenteredString(font, Component.literal(text), width / 2, y, color);
     }
 
@@ -63,7 +63,7 @@ public abstract class SpectraBaseScreen extends Screen {
         return lines;
     }
 
-    protected void drawInfo(GuiGraphics context, int startY) {
+    protected void drawInfo(GuiGraphicsExtractor context, int startY) {
         int y = startY;
         for (String line : infoLines()) {
             drawCentered(context, line, y, 0xFFAAAAAA);

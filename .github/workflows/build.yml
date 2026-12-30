@@ -100,7 +100,7 @@ jobs:
           if [ $code -ne 0 ]; then
             echo "::error::BUILD_FAIL exit=$code (details in issue #1 comments)"
             python3 - <<'PYEOF'
-          import os, json, urllib.request
+          import os, json, urllib.request, glob, zipfile, subprocess
           try:
               log = open("gradle-build.log", errors="replace").read()
           except Exception as e:
@@ -115,39 +115,77 @@ jobs:
                       if j not in seen:
                           seen.add(j); win.append(lines[j])
           errs = win[:220] if win else lines[:60]
-          jarinfo = []
-          try:
-              import glob, zipfile
-              keys = ["Identifier","ResourceLocation","GuiGraphics","DrawContext","BlockState","/Vec3","PlayerModel","InputConstant","KeyMapping","DamageSource","Monster","PathfinderMob","FabricDefaultAttribute","KeyBindingHelper","ItemGroupEvents","EntityRendererRegistry","EntityModelLayerRegistry","ServerLevel","MobEffects","/Attributes","LWJGL","GLFW"]
-              jars = []
-              for pat in ("~/.gradle/caches/fabric-loom/**/*.jar", "~/.gradle/caches/modules-2/**/fabric-api*.jar", "~/.gradle/caches/modules-2/**/fabric-entity-events*.jar", "~/.gradle/caches/modules-2/**/fabric-item-group*.jar", "~/.gradle/caches/modules-2/**/fabric-key-binding*.jar", "~/.gradle/caches/modules-2/**/fabric-rendering*.jar"):
-                  jars += glob.glob(os.path.expanduser(pat), recursive=True)
-              seen_j = set()
-              for jar in jars:
-                  if jar in seen_j: continue
-                  seen_j.add(jar)
-                  base = os.path.basename(jar)
-                  if "sources" in base: continue
+
+          # --- javap signatures from the merged minecraft jar ---
+          javap_lines = []
+          merged = None
+          for pat in ("~/.gradle/caches/fabric-loom/**/minecraft-merged.jar", "~/.gradle/caches/fabric-loom/**/minecraft-client.jar"):
+              hits = glob.glob(os.path.expanduser(pat), recursive=True)
+              if hits:
+                  merged = hits[0]; break
+          javap_lines.append("merged jar: " + str(merged))
+          CLASSES = [
+            "net.minecraft.client.renderer.entity.LivingEntityRenderer",
+            "net.minecraft.client.model.player.PlayerModel",
+            "net.minecraft.client.gui.GuiGraphicsExtractor",
+            "net.minecraft.client.gui.screens.Screen",
+            "net.minecraft.client.gui.components.Button",
+            "net.minecraft.client.gui.components.EditBox",
+            "net.minecraft.client.KeyMapping",
+            "com.mojang.blaze3d.platform.InputConstants",
+            "net.minecraft.client.Minecraft",
+            "net.minecraft.client.Window",
+            "net.minecraft.client.Camera",
+            "net.minecraft.resources.Identifier",
+            "net.minecraft.world.item.CreativeModeTabs",
+            "net.minecraft.world.item.Item$Properties",
+            "net.minecraft.server.level.ServerPlayer",
+            "net.minecraft.world.entity.player.Inventory",
+            "net.minecraft.network.protocol.common.custom.CustomPacketPayload",
+            "net.minecraft.network.codec.StreamCodec",
+            "net.minecraft.network.RegistryFriendlyByteBuf",
+            "net.minecraft.client.renderer.entity.EntityRendererProvider$Context",
+          ]
+          if merged:
+              for cls in CLASSES:
                   try:
-                      with zipfile.ZipFile(jar) as z:
-                          for name in z.namelist():
-                              if any(k in name for k in keys):
-                                  jarinfo.append(base + ": " + name)
-                  except Exception:
-                      pass
-                  if len(jarinfo) > 400: break
-          except Exception as e:
-              jarinfo = ["jar listing failed: " + str(e)]
+                      out = subprocess.run(["javap", "-classpath", merged, "-p", cls], capture_output=True, text=True, timeout=30).stdout
+                  except Exception as e:
+                      out = "javap failed: " + str(e)
+                  keep = []
+                  for l in out.splitlines():
+                      ls = l.strip()
+                      if ls.startswith("public") or ls.startswith("protected") or "class " in ls[:20] or ls.startswith("Compiled"):
+                          keep.append(ls)
+                  javap_lines.append("=== " + cls + " ===")
+                  javap_lines.extend(keep[:45])
+
+          # --- fabric-api jar entries ---
+          fab_lines = []
+          fab_keys = ["FabricDefaultAttribute", "KeyBindingHelper", "ItemGroupEvents", "EntityRendererRegistry", "EntityModelLayerRegistry", "PayloadTypeRegistry", "ServerPlayNetworking", "ClientPlayNetworking", "ServerLivingEntityEvents", "ServerTickEvents", "ServerLifecycleEvents", "CommandRegistrationCallback", "FabricDefaultAttributeRegistry", "ItemGroups"]
+          for jar in sorted(glob.glob(os.path.expanduser("~/.gradle/caches/modules-2/**/fabric-*.jar"), recursive=True)):
+              base = os.path.basename(jar)
+              if "sources" in base: continue
+              try:
+                  with zipfile.ZipFile(jar) as z:
+                      for name in z.namelist():
+                          if any(k in name for k in fab_keys):
+                              fab_lines.append(base + ": " + name)
+              except Exception:
+                  pass
+              if len(fab_lines) > 180: break
+
           try:
               props = open("gradle.properties").read()
-              bg = open("build.gradle.kts").read()
           except Exception:
-              props = ""; bg = ""
+              props = ""
+
           body = ("## CI build failed run ${{ github.run_id }} commit ${{ github.sha }}\n\n"
                   "### gradle.properties\n```\n" + props + "\n```\n"
-                  "### jar entries\n```\n" + "\n".join(jarinfo[:400]) + "\n```\n\n"
                   "### errors\n```\n" + "\n".join(errs) + "\n```\n\n"
-                  "### tail\n```\n" + "\n".join(lines[-180:]) + "\n```")[:60000]
+                  "### javap\n```\n" + "\n".join(javap_lines[:450]) + "\n```\n\n"
+                  "### fabric jars\n```\n" + "\n".join(fab_lines[:180]) + "\n```\n\n"
+                  "### tail\n```\n" + "\n".join(lines[-60:]) + "\n```")[:60000]
           req = urllib.request.Request(
               "https://api.github.com/repos/${{ github.repository }}/issues/1/comments",
               data=json.dumps({"body": body}).encode(),
@@ -160,6 +198,7 @@ jobs:
                   print("posted comment", r.status)
           except Exception as e:
               print("post failed:", e)
+          PYEOF
           PYEOF
             exit $code
           fi

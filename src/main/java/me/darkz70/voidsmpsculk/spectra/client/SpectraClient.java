@@ -11,11 +11,11 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
-import net.minecraft.client.InputConstants;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.PlayerModel;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -36,7 +36,7 @@ public class SpectraClient implements ClientModInitializer {
                 "key.voidspectra.open_menu",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_G,
-                new KeyMapping.Category(ResourceLocation.fromNamespaceAndPath("voidspectra", "spectra"))));
+                new KeyMapping.Category(Identifier.fromNamespaceAndPath("voidspectra", "spectra"))));
 
         ClientPlayNetworking.registerGlobalReceiver(
                 SpectraPayloads.MenuSnapshotPayload.TYPE,

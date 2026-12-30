@@ -4,13 +4,13 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 
 public final class SpectraEntities {
 
-    public static final ResourceLocation SOLDIER_ID = ResourceLocation.fromNamespaceAndPath("voidspectra", "spectra_soldier");
+    public static final Identifier SOLDIER_ID = Identifier.fromNamespaceAndPath("voidspectra", "spectra_soldier");
 
     public static final EntityType<SpectraSoldierEntity> SPECTRA_SOLDIER = Registry.register(
             BuiltInRegistries.ENTITY_TYPE,

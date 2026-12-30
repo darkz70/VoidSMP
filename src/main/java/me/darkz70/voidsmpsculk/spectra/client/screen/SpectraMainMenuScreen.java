@@ -2,7 +2,7 @@ package me.darkz70.voidsmpsculk.spectra.client.screen;
 
 import me.darkz70.voidsmpsculk.spectra.network.SpectraPayloads;
 import me.darkz70.voidsmpsculk.spectra.network.SpectraSnapshot;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * Главное меню по G: 1) РТС 2) Управление армией 3) Призыв армии.
@@ -40,7 +40,7 @@ public class SpectraMainMenuScreen extends SpectraBaseScreen {
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         renderBackground(context, mouseX, mouseY, delta);
         drawCentered(context, "§5Власть Спектры", 24, 0xFFFFFF);
         drawInfo(context, 40);

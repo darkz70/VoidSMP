@@ -2,7 +2,7 @@ package me.darkz70.voidsmpsculk.spectra.client.screen;
 
 import me.darkz70.voidsmpsculk.spectra.network.SpectraPayloads;
 import me.darkz70.voidsmpsculk.spectra.network.SpectraSnapshot;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.List;
 
@@ -78,7 +78,7 @@ public class SpectraSummonScreen extends SpectraBaseScreen {
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         renderBackground(context, mouseX, mouseY, delta);
         drawCentered(context, "§aПризыв Армии", 24, 0xFFFFFF);
         drawInfo(context, 40);

@@ -5,13 +5,13 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 
 public final class SpectraItems {
 
-    public static final ResourceLocation POWER_ID = ResourceLocation.fromNamespaceAndPath("voidspectra", "spectra_power");
+    public static final Identifier POWER_ID = Identifier.fromNamespaceAndPath("voidspectra", "spectra_power");
 
     public static final Item SPECTRA_POWER = new SpectraPowerItem(
             new Item.Properties()
