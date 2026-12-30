@@ -1,7 +1,7 @@
 package me.darkz70.voidsmpsculk.spectra;
 
 import me.darkz70.voidsmpsculk.spectra.entity.SpectraSoldierEntity;
-import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.world.damagesource.DamageSource;
 
 /**
  * Тонкий мост entity <-> manager, чтобы не таскать тяжёлую логику в сущность.

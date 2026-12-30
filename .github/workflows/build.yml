@@ -115,7 +115,37 @@ jobs:
                       if j not in seen:
                           seen.add(j); win.append(lines[j])
           errs = win[:220] if win else lines[:60]
+          jarinfo = []
+          try:
+              import glob, zipfile
+              keys = ["Identifier","ResourceLocation","GuiGraphics","DrawContext","BlockState","/Vec3","PlayerModel","InputConstant","KeyMapping","DamageSource","Monster","PathfinderMob","FabricDefaultAttribute","KeyBindingHelper","ItemGroupEvents","EntityRendererRegistry","EntityModelLayerRegistry","ServerLevel","MobEffects","/Attributes","LWJGL","GLFW"]
+              jars = []
+              for pat in ("~/.gradle/caches/fabric-loom/**/*.jar", "~/.gradle/caches/modules-2/**/fabric-api*.jar", "~/.gradle/caches/modules-2/**/fabric-entity-events*.jar", "~/.gradle/caches/modules-2/**/fabric-item-group*.jar", "~/.gradle/caches/modules-2/**/fabric-key-binding*.jar", "~/.gradle/caches/modules-2/**/fabric-rendering*.jar"):
+                  jars += glob.glob(os.path.expanduser(pat), recursive=True)
+              seen_j = set()
+              for jar in jars:
+                  if jar in seen_j: continue
+                  seen_j.add(jar)
+                  base = os.path.basename(jar)
+                  if "sources" in base: continue
+                  try:
+                      with zipfile.ZipFile(jar) as z:
+                          for name in z.namelist():
+                              if any(k in name for k in keys):
+                                  jarinfo.append(base + ": " + name)
+                  except Exception:
+                      pass
+                  if len(jarinfo) > 400: break
+          except Exception as e:
+              jarinfo = ["jar listing failed: " + str(e)]
+          try:
+              props = open("gradle.properties").read()
+              bg = open("build.gradle.kts").read()
+          except Exception:
+              props = ""; bg = ""
           body = ("## CI build failed run ${{ github.run_id }} commit ${{ github.sha }}\n\n"
+                  "### gradle.properties\n```\n" + props + "\n```\n"
+                  "### jar entries\n```\n" + "\n".join(jarinfo[:400]) + "\n```\n\n"
                   "### errors\n```\n" + "\n".join(errs) + "\n```\n\n"
                   "### tail\n```\n" + "\n".join(lines[-180:]) + "\n```")[:60000]
           req = urllib.request.Request(
