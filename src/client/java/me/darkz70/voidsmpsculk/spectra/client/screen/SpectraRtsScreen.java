@@ -628,7 +628,11 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        // колесо в РТС — зум камеры (контент экрана влезает без скролла)
+        // колесо над панелью кнопок листает меню; над миром/миникартой — зум камеры
+        boolean overPanel = mouseX >= centerX() - 118 && mouseX <= centerX() + 118;
+        if (overPanel && maxScroll() > 0 && super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)) {
+            return true;
+        }
         SpectraClientState.offsetY = Math.max(-7.0, Math.min(80.0, SpectraClientState.offsetY - scrollY * 4.0));
         return true;
     }

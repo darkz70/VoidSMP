@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -67,15 +68,86 @@ public abstract class SpectraBaseScreen extends Screen {
         return true;
     }
 
+    // --- Полоса прокрутки справа: клик/протяжка ползунка листает содержимое ---
+    private boolean draggingScrollbar = false;
+    private double scrollbarGrab = 0; // смещение точки захвата от верха ползунка
+
+    protected int scrollThumbHeight() {
+        int max = maxScroll();
+        if (max <= 0 || height <= 0) return height;
+        return Math.max(16, height * height / (height + max));
+    }
+
+    protected int scrollThumbTop() {
+        int max = maxScroll();
+        if (max <= 0 || height <= 0) return 0;
+        int th = scrollThumbHeight();
+        return (int) ((height - th) * (scrollOff / (double) max));
+    }
+
+    private boolean overScrollbar(double mx, double my) {
+        return maxScroll() > 0 && height > 0 && mx >= width - 10 && mx <= width && my >= 0 && my <= height;
+    }
+
+    private void scrollToThumbTop(double thumbTop) {
+        int max = maxScroll();
+        int th = scrollThumbHeight();
+        int range = Math.max(1, height - th);
+        double frac = Math.max(0.0, Math.min(1.0, thumbTop / (double) range));
+        int next = (int) Math.round(frac * max);
+        if (next != scrollOff) {
+            scrollOff = next;
+            saveInputs();
+            clearWidgets();
+            init();
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == 0 && overScrollbar(event.x(), event.y())) {
+            int th = scrollThumbHeight();
+            int top = scrollThumbTop();
+            if (event.y() >= top && event.y() <= top + th) {
+                scrollbarGrab = event.y() - top; // схватили ползунок — тянем
+            } else {
+                scrollbarGrab = th / 2.0; // клик по дорожке — прыжок ползунка к курсору
+                scrollToThumbTop(event.y() - scrollbarGrab);
+            }
+            draggingScrollbar = true;
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (draggingScrollbar) {
+            scrollToThumbTop(event.y() - scrollbarGrab);
+            return true;
+        }
+        return super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (draggingScrollbar) {
+            draggingScrollbar = false;
+            return true;
+        }
+        return super.mouseReleased(event);
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor context) {
         super.extractRenderState(context);
         int max = maxScroll();
         if (max > 0 && height > 0) {
-            int thumbH = Math.max(16, height * height / (height + max));
-            int thumbY = (int) ((height - thumbH) * (scrollOff / (double) max));
-            context.fill(width - 6, 0, width - 2, height, 0x55000000);
-            context.fill(width - 6, thumbY, width - 2, thumbY + thumbH, 0xAAFFFFFF);
+            int thumbH = scrollThumbHeight();
+            int thumbY = scrollThumbTop();
+            context.fill(width - 8, 0, width - 1, height, 0x55000000);
+            context.fill(width - 8, thumbY, width - 1, thumbY + thumbH,
+                    draggingScrollbar ? 0xFFDDFFFF : 0xAAFFFFFF);
         }
     }
 
