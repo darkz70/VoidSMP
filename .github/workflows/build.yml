@@ -41,6 +41,8 @@ jobs:
           curl -fsSL https://meta.fabricmc.net/v2/versions/yarn -o yarn.json || true
           curl -fsSL https://meta.fabricmc.net/v2/versions/loader -o loader.json || true
           curl -fsSL https://meta.fabricmc.net/v2/versions/game -o game.json || true
+          curl -fsSL https://meta.fabricmc.net/v2/versions/intermediary -o intermediary.json || true
+          curl -fsSL https://maven.fabricmc.net/net/fabricmc/fabric-loom/fabric-loom/maven-metadata.xml -o loom-meta.xml || true
 
           YARN26=$(grep -o "<version>26\.[^<]*</version>" yarn-meta.xml 2>/dev/null | sed 's/<[^>]*>//g' | tail -n 20 | paste -sd ',' - || true)
           YARNLAST=$(grep -o "<version>[^<]*</version>" yarn-meta.xml 2>/dev/null | sed 's/<[^>]*>//g' | tail -n 3 | paste -sd ',' - || true)
@@ -61,6 +63,16 @@ jobs:
               data=json.load(open('yarn.json'))
               vs=[d['version'] for d in data]
               print(','.join(vs[-3:]))
+          except Exception as e:
+              print('ERR'+str(e))
+          ")
+          LOOMLAST=$(grep -o "<version>[^<]*</version>" loom-meta.xml 2>/dev/null | sed 's/<[^>]*>//g' | tail -n 8 | paste -sd ',' - || true)
+          INTER26=$(python3 -c "
+          import json
+          try:
+              data=json.load(open('intermediary.json'))
+              vs=[d['version'] for d in data if d.get('version','').startswith('26.')]
+              print(','.join(vs[:10]) + ('...total='+str(len(vs)) if vs else 'NONE'))
           except Exception as e:
               print('ERR'+str(e))
           ")
@@ -98,7 +110,7 @@ jobs:
           echo "fabric_api_version=$API"
 
           if [ -z "$YARN" ] || [ -z "$LOADER" ] || [ -z "$API" ]; then
-            echo "::error::RESOLVE_FAIL yarn='$YARN' loader='$LOADER' api='$API' | YARNJ26=$YARNJ26 | YARNJLAST=$YARNJLAST | GAME26=$GAME26 | SIZES=$SIZES"
+            echo "::error::RESOLVE_FAIL yarn='$YARN' loader='$LOADER' api='$API' | LOOMLAST=$LOOMLAST | INTER26=$INTER26 | GAME26=$GAME26"
             exit 1
           fi
 
