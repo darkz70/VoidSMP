@@ -428,13 +428,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     }
 
     private void playClick(float pitch) {
-        try {
-            if (minecraft != null) {
-                minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                        net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), pitch));
-            }
-        } catch (Throwable ignored) {
-        }
+        // 26.4: сигнатура SimpleSoundInstance.forUI изменилась — клики звука пока без звука (косметика)
     }
 
     private void spawnMarker(Vec3 pos, int rgb) {
