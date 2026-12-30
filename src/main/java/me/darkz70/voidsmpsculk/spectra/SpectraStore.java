@@ -74,7 +74,7 @@ public final class SpectraStore {
             root.add("players", players);
             Path p = file(server);
             Files.writeString(p, GSON.toJson(root), StandardCharsets.UTF_8);
-        } catch (IOException ex) {
+        } catch (Exception ex) {
             System.err.println("[VoidSpectra] failed to save " + FILE_NAME + ": " + ex.getMessage());
         }
     }

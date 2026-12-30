@@ -26,8 +26,13 @@ public abstract class EntityRenderersMixin {
     private static void voidspectra$registerSoldier(
             EntityRendererProvider.Context context,
             CallbackInfoReturnable<Map<EntityType<?>, EntityRenderer<?, ?>>> cir) {
-        Map<EntityType<?>, EntityRenderer<?, ?>> copy = new HashMap<>(cir.getReturnValue());
-        copy.put(SpectraEntities.SPECTRA_SOLDIER, new SpectraSoldierEntityRenderer(context));
-        cir.setReturnValue(copy);
+        try {
+            Map<EntityType<?>, EntityRenderer<?, ?>> copy = new HashMap<>(cir.getReturnValue());
+            copy.put(SpectraEntities.SPECTRA_SOLDIER, new SpectraSoldierEntityRenderer(context));
+            cir.setReturnValue(copy);
+        } catch (Throwable t) {
+            // Рендерер не встал — игра продолжается без него, а не крашится при входе в мир.
+            System.err.println("[VoidSpectra] soldier renderer registration failed: " + t);
+        }
     }
 }

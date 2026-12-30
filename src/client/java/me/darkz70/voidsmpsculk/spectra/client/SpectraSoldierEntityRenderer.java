@@ -2,6 +2,9 @@ package me.darkz70.voidsmpsculk.spectra.client;
 
 import me.darkz70.voidsmpsculk.spectra.entity.SpectraSoldierEntity;
 import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
@@ -26,7 +29,16 @@ public class SpectraSoldierEntityRenderer extends LivingEntityRenderer<SpectraSo
     }
 
     public SpectraSoldierEntityRenderer(EntityRendererProvider.Context context) {
-        super(context, new PlayerModel(context.bakeLayer(MODEL_LAYER), false), 0.5f);
+        super(context, new PlayerModel(bakeSoldier(context), false), 0.5f);
+    }
+
+    /** bakeLayer может упасть при загрузке мира (слой ещё не в EntityModelSet) — тогда печём меш напрямую. */
+    private static ModelPart bakeSoldier(EntityRendererProvider.Context context) {
+        try {
+            return context.bakeLayer(MODEL_LAYER);
+        } catch (Throwable t) {
+            return LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64).bakeRoot();
+        }
     }
 
     @Override

@@ -97,7 +97,21 @@ public final class SpectraManager {
 
     // ================= тик сервера =================
 
+    private static boolean tickWarned = false;
+
     public static void tickServer(MinecraftServer server) {
+        try {
+            tickServerInner(server);
+        } catch (Throwable t) {
+            if (!tickWarned) {
+                tickWarned = true;
+                System.err.println("[VoidSpectra] tickServer error (further suppressed): " + t);
+                t.printStackTrace();
+            }
+        }
+    }
+
+    private static void tickServerInner(MinecraftServer server) {
         tickCounter++;
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
