@@ -1,19 +1,19 @@
 package me.darkz70.voidsmpsculk.spectra.network;
 
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 
 /**
- * Сетевые пакеты «Власти Спектры» (современный Fabric CustomPayload API).
+ * Сетевые пакеты «Власти Спектры» (Fabric CustomPayload, mojmap-имена под 26.x).
  *
  * C2S {@link MenuActionPayload} — одно универсальное действие из меню:
  *   action: "open_menu" | "set_base" | "rts_mode" | "rts_exit" | "set_target" | "retreat_here"
  *         | "create_soldier" | "equip" | "create_regiment" | "rename_regiment"
  *         | "toggle_regiment" | "assign" | "summon_legion" | "summon_regiment" | "summon_soldier"
- *   a, b: числовые аргументы (id бойца/полка, режим, tier, entityId цели)
+ *   a, b, c: числовые аргументы (id бойца/полка, режим, tier, entityId цели, координаты)
  *   text: имя полка и т.п.
  *
  * S2C {@link MenuSnapshotPayload} — снимок армии для обновления экранов.
@@ -25,19 +25,21 @@ public final class SpectraPayloads {
     private SpectraPayloads() {}
 
     public static void registerTypes() {
-        PayloadTypeRegistry.playC2S().register(MenuActionPayload.ID, MenuActionPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(MenuSnapshotPayload.ID, MenuSnapshotPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(MenuActionPayload.TYPE, MenuActionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(MenuSnapshotPayload.TYPE, MenuSnapshotPayload.STREAM_CODEC);
     }
 
     // ---------------- C2S: действие из меню ----------------
 
-    public record MenuActionPayload(String action, int a, int b, int c, String text) implements CustomPayload {
+    public record MenuActionPayload(String action, int a, int b, int c, String text) implements CustomPacketPayload {
 
-        public static final CustomPayload.Id<MenuActionPayload> ID =
-                new CustomPayload.Id<>(Identifier.of(MOD_ID, "menu_action"));
+        public static final CustomPacketPayload.Type<MenuActionPayload> TYPE =
+                new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(MOD_ID, "menu_action"));
 
-        public static final PacketCodec<PacketByteBuf, MenuActionPayload> CODEC =
-                PacketCodec.of(MenuActionPayload::write, MenuActionPayload::new);
+        public static final StreamCodec<RegistryFriendlyByteBuf, MenuActionPayload> STREAM_CODEC =
+                StreamCodec.of(
+                        (buf, payload) -> payload.write(buf),
+                        buf -> new MenuActionPayload(buf));
 
         public MenuActionPayload(String action) {
             this(action, -1, -1, -1, "");
@@ -64,35 +66,37 @@ public final class SpectraPayloads {
             this(action, -1, -1, -1, text == null ? "" : text);
         }
 
-        private void write(PacketByteBuf buf) {
-            buf.writeString(action, 64);
+        private void write(RegistryFriendlyByteBuf buf) {
+            buf.writeUtf(action, 64);
             buf.writeInt(a);
             buf.writeInt(b);
             buf.writeInt(c);
-            buf.writeString(text == null ? "" : text, 64);
+            buf.writeUtf(text == null ? "" : text, 64);
         }
 
-        private MenuActionPayload(PacketByteBuf buf) {
-            this(buf.readString(64), buf.readInt(), buf.readInt(), buf.readInt(), buf.readString(64));
+        private MenuActionPayload(RegistryFriendlyByteBuf buf) {
+            this(buf.readUtf(64), buf.readInt(), buf.readInt(), buf.readInt(), buf.readUtf(64));
         }
 
         @Override
-        public Id<? extends CustomPayload> getId() {
-            return ID;
+        public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+            return TYPE;
         }
     }
 
     // ---------------- S2C: снимок армии ----------------
 
-    public record MenuSnapshotPayload(SpectraSnapshot snapshot) implements CustomPayload {
+    public record MenuSnapshotPayload(SpectraSnapshot snapshot) implements CustomPacketPayload {
 
-        public static final CustomPayload.Id<MenuSnapshotPayload> ID =
-                new CustomPayload.Id<>(Identifier.of(MOD_ID, "menu_snapshot"));
+        public static final CustomPacketPayload.Type<MenuSnapshotPayload> TYPE =
+                new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(MOD_ID, "menu_snapshot"));
 
-        public static final PacketCodec<PacketByteBuf, MenuSnapshotPayload> CODEC =
-                PacketCodec.of(MenuSnapshotPayload::write, MenuSnapshotPayload::new);
+        public static final StreamCodec<RegistryFriendlyByteBuf, MenuSnapshotPayload> STREAM_CODEC =
+                StreamCodec.of(
+                        (buf, payload) -> payload.write(buf),
+                        buf -> new MenuSnapshotPayload(buf));
 
-        private void write(PacketByteBuf buf) {
+        private void write(RegistryFriendlyByteBuf buf) {
             SpectraSnapshot s = snapshot;
             buf.writeBoolean(s.openMain);
             buf.writeInt(s.soldierCount);
@@ -108,7 +112,7 @@ public final class SpectraPayloads {
             buf.writeInt(s.regiments.size());
             for (SpectraSnapshot.RegimentView r : s.regiments) {
                 buf.writeInt(r.id);
-                buf.writeString(r.name, 64);
+                buf.writeUtf(r.name, 64);
                 buf.writeBoolean(r.enabled);
                 buf.writeBoolean(r.locked);
                 buf.writeInt(r.count);
@@ -123,11 +127,11 @@ public final class SpectraPayloads {
             }
         }
 
-        private MenuSnapshotPayload(PacketByteBuf buf) {
+        private MenuSnapshotPayload(RegistryFriendlyByteBuf buf) {
             this(read(buf));
         }
 
-        private static SpectraSnapshot read(PacketByteBuf buf) {
+        private static SpectraSnapshot read(RegistryFriendlyByteBuf buf) {
             SpectraSnapshot s = new SpectraSnapshot();
             s.openMain = buf.readBoolean();
             s.soldierCount = buf.readInt();
@@ -144,7 +148,7 @@ public final class SpectraPayloads {
             for (int i = 0; i < rc; i++) {
                 SpectraSnapshot.RegimentView r = new SpectraSnapshot.RegimentView();
                 r.id = buf.readInt();
-                r.name = buf.readString(64);
+                r.name = buf.readUtf(64);
                 r.enabled = buf.readBoolean();
                 r.locked = buf.readBoolean();
                 r.count = buf.readInt();
@@ -164,8 +168,8 @@ public final class SpectraPayloads {
         }
 
         @Override
-        public Id<? extends CustomPayload> getId() {
-            return ID;
+        public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+            return TYPE;
         }
     }
 }

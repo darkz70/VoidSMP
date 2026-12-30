@@ -19,81 +19,44 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up JDK 21
+      - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Resolve latest Fabric versions for Minecraft 26.4
+      - name: Resolve Fabric versions for Minecraft 26.4
         shell: bash
         run: |
           set -uo pipefail
           MC=$(grep -E '^minecraft_version=' gradle.properties | cut -d= -f2 | tr -d ' \r')
           echo "Target Minecraft: $MC"
+          java -version || true
 
-          curl -fsSL https://maven.fabricmc.net/net/fabricmc/yarn/yarn/maven-metadata.xml -o yarn-meta.xml || true
           curl -fsSL https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml -o api-meta.xml || true
-          curl -fsSL https://maven.fabricmc.net/net/fabricmc/fabric-loader/fabric-loader/maven-metadata.xml -o loader-meta.xml || true
-          curl -fsSL https://meta.fabricmc.net/v2/versions/yarn -o yarn.json || true
           curl -fsSL https://meta.fabricmc.net/v2/versions/loader -o loader.json || true
-          curl -fsSL https://meta.fabricmc.net/v2/versions/game -o game.json || true
-          curl -fsSL https://meta.fabricmc.net/v2/versions/intermediary -o intermediary.json || true
-          curl -fsSL https://maven.fabricmc.net/net/fabricmc/fabric-loom/fabric-loom/maven-metadata.xml -o loom-meta.xml || true
 
-          YARN26=$(grep -o "<version>26\.[^<]*</version>" yarn-meta.xml 2>/dev/null | sed 's/<[^>]*>//g' | tail -n 20 | paste -sd ',' - || true)
-          YARNLAST=$(grep -o "<version>[^<]*</version>" yarn-meta.xml 2>/dev/null | sed 's/<[^>]*>//g' | tail -n 3 | paste -sd ',' - || true)
-          LOADERLAST=$(grep -o "<version>[^<]*</version>" loader-meta.xml 2>/dev/null | sed 's/<[^>]*>//g' | tail -n 3 | paste -sd ',' - || true)
-          GAME26=$(tr ',' '\n' < game.json 2>/dev/null | grep -o "26\.[0-9.]*" | sort -u | paste -sd ',' - || true)
-          YARNJ26=$(python3 -c "
-          import json
-          try:
-              data=json.load(open('yarn.json'))
-              vs=[d['version'] for d in data if d.get('version','').startswith('26.')]
-              print(','.join(vs[-25:]))
-          except Exception as e:
-              print('ERR'+str(e))
-          ")
-          YARNJLAST=$(python3 -c "
-          import json
-          try:
-              data=json.load(open('yarn.json'))
-              vs=[d['version'] for d in data]
-              print(','.join(vs[-3:]))
-          except Exception as e:
-              print('ERR'+str(e))
-          ")
-          LOOMLAST=$(grep -o "<version>[^<]*</version>" loom-meta.xml 2>/dev/null | sed 's/<[^>]*>//g' | tail -n 8 | paste -sd ',' - || true)
-          INTER26=$(python3 -c "
-          import json
-          try:
-              data=json.load(open('intermediary.json'))
-              vs=[d['version'] for d in data if d.get('version','').startswith('26.')]
-              print(','.join(vs[:10]) + ('...total='+str(len(vs)) if vs else 'NONE'))
-          except Exception as e:
-              print('ERR'+str(e))
-          ")
-          SIZES=$(wc -c yarn-meta.xml api-meta.xml loader-meta.xml yarn.json loader.json game.json 2>/dev/null | paste -sd ';' - || true)
+          LOOM=""
+          LOOMDIAG=""
+          for url in \
+            "https://maven.fabricmc.net/fabric-loom/fabric-loom.gradle.plugin/maven-metadata.xml" \
+            "https://plugins.gradle.org/m2/fabric-loom/fabric-loom.gradle.plugin/maven-metadata.xml" \
+            "https://maven.fabricmc.net/net/fabricmc/fabric-loom/net.fabricmc.fabric-loom.gradle.plugin/maven-metadata.xml" \
+            "https://maven.fabricmc.net/net/fabricmc/fabric-loom/fabric-loom/maven-metadata.xml"
+          do
+            if curl -fsSL "$url" -o loom-meta.xml 2>/dev/null; then
+              ver=$(grep -o "<version>[^<]*</version>" loom-meta.xml | sed 's/<[^>]*>//g' | sort -V | tail -n 1 || true)
+              LOOMDIAG="${LOOMDIAG} OK($ver):$url"
+              if [ -z "$LOOM" ] && [ -n "$ver" ]; then LOOM="$ver"; fi
+            else
+              LOOMDIAG="${LOOMDIAG} FAIL:$url"
+            fi
+          done
 
-          YARN=$(grep -o "<version>${MC}+build\.[0-9]*</version>" yarn-meta.xml 2>/dev/null | sed 's/<[^>]*>//g' | sort -V | tail -n 1 || true)
-          if [ -z "$YARN" ]; then
-            YARN=$(python3 -c "
-          import json,sys
-          try:
-              data=json.load(open('yarn.json'))
-              vs=[d['version'] for d in data if d.get('version','').startswith('${MC}')]
-              vs.sort(key=lambda v:int(v.rsplit('.',1)[-1]))
-              print(vs[-1] if vs else '')
-          except Exception as e:
-              print('')
-          ")
-          fi
-          LOADER=$(grep -o "<version>[0-9][^<]*</version>" loader-meta.xml 2>/dev/null | sed 's/<[^>]*>//g' | grep -vE "SNAPSHOT|alpha|beta" | sort -V | tail -n 1 || true)
-          if [ -z "$LOADER" ]; then
-            LOADER=$(python3 -c "
+          LOADER=$(python3 -c "
           import json
           try:
               data=json.load(open('loader.json'))
@@ -102,30 +65,39 @@ jobs:
           except Exception:
               print('')
           ")
-          fi
           API=$(grep -o "<version>[^<]*+${MC}</version>" api-meta.xml 2>/dev/null | sed 's/<[^>]*>//g' | sort -V | tail -n 1 || true)
 
-          echo "yarn_mappings=$YARN"
           echo "loader_version=$LOADER"
           echo "fabric_api_version=$API"
+          echo "loom_version=$LOOM"
 
-          if [ -z "$YARN" ] || [ -z "$LOADER" ] || [ -z "$API" ]; then
-            echo "::error::RESOLVE_FAIL yarn='$YARN' loader='$LOADER' api='$API' | LOOMLAST=$LOOMLAST | INTER26=$INTER26 | GAME26=$GAME26"
+          if [ -z "$LOADER" ] || [ -z "$API" ] || [ -z "$LOOM" ]; then
+            echo "::error::RESOLVE_FAIL loader='$LOADER' api='$API' loom='$LOOM' | LOOMDIAG=$LOOMDIAG"
             exit 1
           fi
 
-          sed -i -E "s/^yarn_mappings=.*/yarn_mappings=${YARN}/" gradle.properties
           sed -i -E "s/^loader_version=.*/loader_version=${LOADER}/" gradle.properties
           sed -i -E "s/^fabric_api_version=.*/fabric_api_version=${API}/" gradle.properties
+          sed -i -E "s/^loom_version=.*/loom_version=${LOOM}/" gradle.properties
           echo "--- gradle.properties after resolve ---"
           cat gradle.properties
 
       - name: Build with Gradle
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           gradle --version
-          gradle build --stacktrace --no-daemon
+          gradle build --stacktrace --no-daemon > gradle-build.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            echo "--- compile errors (as annotations) ---"
+            grep -E "error:|FAILED|What went wrong" -A2 gradle-build.log | head -n 120 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            echo "--- tail of build log ---"
+            tail -n 120 gradle-build.log
+            exit $code
+          fi
           echo "--- build/libs ---"
           ls -la build/libs || true
 

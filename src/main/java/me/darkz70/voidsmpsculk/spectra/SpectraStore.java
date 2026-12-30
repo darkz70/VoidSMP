@@ -7,7 +7,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.WorldSavePath;
+import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -43,7 +43,7 @@ public final class SpectraStore {
     }
 
     private static Path file(MinecraftServer server) {
-        return server.getSavePath(WorldSavePath.ROOT).resolve(FILE_NAME);
+        return server.getWorldPath(LevelResource.ROOT).resolve(FILE_NAME);
     }
 
     public static synchronized void load(MinecraftServer server) {

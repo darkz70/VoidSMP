@@ -62,5 +62,6 @@
   "spectra.info.base_none": "Base: not set",
   "spectra.msg.given": "§aPower of Spectra given to %s§a.",
   "spectra.msg.received": "§5You received the §fPower of Spectra§5! Press G.",
-  "spectra.msg.max_regiments": "§cRegiment limit reached (8)."
+  "spectra.msg.max_regiments": "§cRegiment limit reached (8).",
+  "key.category.voidspectra.spectra": "Power of Spectra"
 }

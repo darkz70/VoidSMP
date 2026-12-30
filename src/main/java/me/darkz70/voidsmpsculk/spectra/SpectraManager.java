@@ -6,34 +6,34 @@ import me.darkz70.voidsmpsculk.spectra.network.SpectraPayloads;
 import me.darkz70.voidsmpsculk.spectra.network.SpectraSnapshot;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.mob.HostileEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * Вся серверная логика «Власти Спектры»: владелец, армия, РТС, тотем, генерал.
+ * Вся серверная логика «Власти Спектры» (mojmap-имена, Minecraft 26.x):
+ * владелец, армия, РТС, тотем, генерал.
  */
 public final class SpectraManager {
 
@@ -47,9 +47,9 @@ public final class SpectraManager {
         // Тотем: если кулдаун истёк и игрок с Властью получает смертельный урон —
         // отменяем смерть, телепортируем на базу, убиваем всех кроме генерала.
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, damageAmount) -> {
-            if (!(entity instanceof ServerPlayerEntity player)) return true;
+            if (!(entity instanceof ServerPlayer player)) return true;
             if (!hasPower(player)) return true;
-            SpectraArmyData army = SpectraStore.get(player.getUuid());
+            SpectraArmyData army = SpectraStore.get(player.getUUID());
             if (army == null) return true;
             long now = System.currentTimeMillis();
             if (army.totemReadyAt > now) return true; // кулдаун ещё идёт — обычная смерть
@@ -75,7 +75,7 @@ public final class SpectraManager {
             // владелец — на базу (или в точку спавна мира)
             teleportPlayerToBase(player, army);
             player.setHealth((float) SpectraConfig.OWNER_MAX_HEALTH);
-            player.clearStatusEffects();
+            player.removeAllEffects();
             if (player.getServer() != null) SpectraStore.save(player.getServer());
 
             msg(player, "spectra.msg.totem");
@@ -89,7 +89,7 @@ public final class SpectraManager {
             if (!(attacker instanceof SpectraSoldierEntity soldier)) return true;
             UUID owner = soldier.getOwnerUuid();
             if (owner == null) return true;
-            if (entity instanceof ServerPlayerEntity p && p.getUuid().equals(owner)) return false;
+            if (entity instanceof ServerPlayer p && p.getUUID().equals(owner)) return false;
             if (entity instanceof SpectraSoldierEntity other && owner.equals(other.getOwnerUuid())) return false;
             return true;
         });
@@ -100,19 +100,19 @@ public final class SpectraManager {
     public static void tickServer(MinecraftServer server) {
         tickCounter++;
 
-        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+        for (ServerPlayer player : server.getPlayerManager().getPlayers()) {
             boolean holding = hasPower(player);
 
             // тело владельца: 4 сердца + дебаффы, пока держит Власть
             applyOwnerBody(player, holding);
 
-            SpectraArmyData army = SpectraStore.get(player.getUuid());
+            SpectraArmyData army = SpectraStore.get(player.getUUID());
             if (!holding) {
                 if (army != null && army.rtsActive) exitRts(army);
                 continue;
             }
 
-            army = SpectraStore.getOrCreate(player.getUuid());
+            army = SpectraStore.getOrCreate(player.getUUID());
             ensureGeneral(player, army);
 
             // возрождение генерала через 20 минут — рядом с владельцем
@@ -144,9 +144,9 @@ public final class SpectraManager {
         if (tickCounter % 6000L == 0L) SpectraStore.save(server); // автосейв раз в 5 минут
     }
 
-    private static void applyOwnerBody(ServerPlayerEntity player, boolean holding) {
+    private static void applyOwnerBody(ServerPlayer player, boolean holding) {
         double desired = holding ? SpectraConfig.OWNER_MAX_HEALTH : 20.0;
-        var attr = player.getAttributeInstance(EntityAttributes.MAX_HEALTH);
+        var attr = player.getAttribute(Attributes.MAX_HEALTH);
         if (attr != null && Math.abs(attr.getBaseValue() - desired) > 0.01) {
             attr.setBaseValue(desired);
         }
@@ -155,28 +155,28 @@ public final class SpectraManager {
                 player.setHealth((float) SpectraConfig.OWNER_MAX_HEALTH);
             }
             if (tickCounter % 20L == 0L) {
-                player.addStatusEffect(new StatusEffectInstance(StatusEffects.WEAKNESS, 60, SpectraConfig.OWNER_WEAKNESS, false, false, true));
-                player.addStatusEffect(new StatusEffectInstance(StatusEffects.MINING_FATIGUE, 60, SpectraConfig.OWNER_MINING_FATIGUE, false, false, true));
-                player.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 60, SpectraConfig.OWNER_SLOWNESS, false, false, true));
+                player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, SpectraConfig.OWNER_WEAKNESS, false, false, true));
+                player.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 60, SpectraConfig.OWNER_MINING_FATIGUE, false, false, true));
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, SpectraConfig.OWNER_SLOWNESS, false, false, true));
             }
         }
     }
 
     /** Тело в РТС стоит на месте; спам шифта выкидывает владельца из РТС. */
-    private static void tickRtsOwner(ServerPlayerEntity player, SpectraArmyData army) {
+    private static void tickRtsOwner(ServerPlayer player, SpectraArmyData army) {
         if (!army.generalAlive()) {
             exitRts(army);
             msg(player, "spectra.msg.rts_no_general");
             return;
         }
         if (army.rtsAnchor != null) {
-            player.setVelocity(Vec3d.ZERO);
-            if (player.getPos().distanceTo(army.rtsAnchor) > 0.75) {
-                player.teleport(army.rtsAnchor.x, army.rtsAnchor.y, army.rtsAnchor.z);
+            player.setDeltaMovement(Vec3.ZERO);
+            if (player.position().distanceTo(army.rtsAnchor) > 0.75) {
+                player.teleportTo(army.rtsAnchor.x, army.rtsAnchor.y, army.rtsAnchor.z);
             }
         }
 
-        boolean sneaking = player.isSneaking();
+        boolean sneaking = player.isShiftKeyDown();
         long now = System.currentTimeMillis();
         if (sneaking != army.wasSneaking) {
             army.wasSneaking = sneaking;
@@ -205,7 +205,7 @@ public final class SpectraManager {
 
     // ================= ИИ бойцов =================
 
-    private static void tickSoldier(ServerPlayerEntity owner, SpectraArmyData army,
+    private static void tickSoldier(ServerPlayer owner, SpectraArmyData army,
                                     SpectraArmyData.SoldierData data, SpectraSoldierEntity e) {
         // отключённый полк — боец стоит и ничего не делает (генерал не отключается)
         if (!data.general && data.regimentId >= 0) {
@@ -217,20 +217,20 @@ public final class SpectraManager {
         }
 
         boolean generalDead = !army.generalAlive();
-        Vec3d ownerPos = owner.getPos();
+        Vec3 ownerPos = owner.position();
         LivingEntity target = null;
-        Vec3d dest = ownerPos;
+        Vec3 dest = ownerPos;
 
         if (army.rtsActive && !generalDead) {
             switch (army.rtsMode) {
                 case SpectraConfig.MODE_ESCORT -> {
                     dest = formationPos(ownerPos, army, data, 3.0);
                     target = nearestEnemyPlayerTo(e, ownerPos, 16.0, owner);
-                    if (target == null) target = nearestEnemyPlayerTo(e, e.getPos(), 10.0, owner);
+                    if (target == null) target = nearestEnemyPlayerTo(e, e.position(), 10.0, owner);
                 }
                 case SpectraConfig.MODE_RETREAT -> {
                     boolean coiled = System.currentTimeMillis() - army.lastOrderAt > SpectraConfig.RTS_COIL_DELAY_MS;
-                    Vec3d centre = coiled ? ownerPos : (army.retreatPoint != null ? army.retreatPoint : ownerPos);
+                    Vec3 centre = coiled ? ownerPos : (army.retreatPoint != null ? army.retreatPoint : ownerPos);
                     double radius = coiled ? 2.0 : 3.0; // «скручивание»: плотное кольцо вокруг владельца
                     dest = formationPos(centre, army, data, radius);
                     double seeRange = coiled ? 5.0 : 12.0;
@@ -239,7 +239,7 @@ public final class SpectraManager {
                 default -> { // MODE_ATTACK
                     target = rtsTarget(e, army);
                     if (target == null) target = nearestEnemyPlayerTo(e, ownerPos, 24.0, owner);
-                    dest = target != null ? target.getPos() : formationPos(ownerPos, army, data, 4.0);
+                    dest = target != null ? target.position() : formationPos(ownerPos, army, data, 4.0);
                 }
             }
         } else if (generalDead) {
@@ -252,52 +252,52 @@ public final class SpectraManager {
                 dest = formationPos(ownerPos, army, data, 2.0);
             } else {
                 SpectraArmyData.SoldierData gen = army.general();
-                Vec3d anchor = (gen != null && gen.entity != null && gen.entity.isAlive())
-                        ? gen.entity.getPos() : ownerPos;
+                Vec3 anchor = (gen != null && gen.entity != null && gen.entity.isAlive())
+                        ? gen.entity.position() : ownerPos;
                 dest = formationPos(anchor, army, data, 3.0);
             }
-            target = nearestEnemyPlayerTo(e, e.getPos(), 16.0, owner);
+            target = nearestEnemyPlayerTo(e, e.position(), 16.0, owner);
         }
 
         if (target == null) target = nearestHostileMob(e);
 
         if (target != null && target.isAlive()) {
-            double dist = e.getPos().distanceTo(target.getPos());
+            double dist = e.position().distanceTo(target.position());
             if (dist <= 2.9) {
                 e.stopMoving();
                 e.tryAttackWithCooldown(target);
                 return;
             }
-            e.setGoal(target.getPos());
+            e.setGoal(target.position());
             return;
         }
 
-        if (e.getPos().distanceTo(dest) <= 1.2) e.stopMoving();
+        if (e.position().distanceTo(dest) <= 1.2) e.stopMoving();
         else e.setGoal(dest);
     }
 
-    private static Vec3d formationPos(Vec3d centre, SpectraArmyData army, SpectraArmyData.SoldierData data, double radius) {
+    private static Vec3 formationPos(Vec3 centre, SpectraArmyData army, SpectraArmyData.SoldierData data, double radius) {
         int idx = Math.max(0, army.soldiers.indexOf(data));
         int total = Math.max(1, army.soldiers.size());
         double angle = idx * (Math.PI * 2.0 / total) + Math.toRadians(idx * 37.0);
-        return new Vec3d(centre.x + Math.cos(angle) * radius, centre.y, centre.z + Math.sin(angle) * radius);
+        return new Vec3(centre.x + Math.cos(angle) * radius, centre.y, centre.z + Math.sin(angle) * radius);
     }
 
     private static LivingEntity rtsTarget(SpectraSoldierEntity e, SpectraArmyData army) {
         if (army.rtsTargetEntityId <= 0) return null;
-        if (!(e.getWorld() instanceof ServerWorld world)) return null;
-        Entity ent = world.getEntityById(army.rtsTargetEntityId);
+        if (!(e.level() instanceof ServerLevel level)) return null;
+        Entity ent = level.getEntity(army.rtsTargetEntityId);
         return (ent instanceof LivingEntity le && le.isAlive()) ? le : null;
     }
 
-    private static LivingEntity nearestEnemyPlayerTo(SpectraSoldierEntity soldier, Vec3d centre, double range, ServerPlayerEntity owner) {
-        if (!(soldier.getWorld() instanceof ServerWorld world)) return null;
+    private static LivingEntity nearestEnemyPlayerTo(SpectraSoldierEntity soldier, Vec3 centre, double range, ServerPlayer owner) {
+        if (!(soldier.level() instanceof ServerLevel level)) return null;
         LivingEntity best = null;
         double bestSq = range * range;
-        for (ServerPlayerEntity p : playersOf(world)) {
-            if (p.getUuid().equals(owner.getUuid())) continue;
+        for (ServerPlayer p : playersOf(level)) {
+            if (p.getUUID().equals(owner.getUUID())) continue;
             if (!p.isAlive() || p.isSpectator()) continue;
-            double dSq = p.getPos().distanceTo(centre);
+            double dSq = p.position().distanceTo(centre);
             if (dSq < bestSq) {
                 bestSq = dSq;
                 best = p;
@@ -307,12 +307,12 @@ public final class SpectraManager {
     }
 
     private static LivingEntity nearestHostileMob(SpectraSoldierEntity soldier) {
-        if (!(soldier.getWorld() instanceof ServerWorld world)) return null;
-        Box box = soldier.getBoundingBox().expand(12.0);
+        if (!(soldier.level() instanceof ServerLevel level)) return null;
+        AABB box = soldier.getBoundingBox().inflate(12.0);
         LivingEntity best = null;
         double bestSq = 12.0 * 12.0;
-        for (HostileEntity mob : world.getEntitiesByClass(HostileEntity.class, box, m -> m.isAlive() && !(m instanceof SpectraSoldierEntity))) {
-            double dSq = mob.getPos().distanceTo(soldier.getPos());
+        for (Monster mob : level.getEntitiesOfClass(Monster.class, box, m -> m.isAlive() && !(m instanceof SpectraSoldierEntity))) {
+            double dSq = mob.position().distanceTo(soldier.position());
             if (dSq < bestSq) {
                 bestSq = dSq;
                 best = mob;
@@ -321,21 +321,21 @@ public final class SpectraManager {
         return best;
     }
 
-    private static List<ServerPlayerEntity> playersOf(ServerWorld world) {
-        List<ServerPlayerEntity> out = new ArrayList<>();
-        if (world.getServer() == null) return out;
-        for (ServerPlayerEntity p : world.getServer().getPlayerManager().getPlayerList()) {
-            if (p.getWorld() == world) out.add(p);
+    private static List<ServerPlayer> playersOf(ServerLevel level) {
+        List<ServerPlayer> out = new ArrayList<>();
+        if (level.getServer() == null) return out;
+        for (ServerPlayer p : level.getServer().getPlayerManager().getPlayers()) {
+            if (p.level() == level) out.add(p);
         }
         return out;
     }
 
     public static boolean hasEnemyPlayerNear(SpectraSoldierEntity soldier, double radius) {
-        if (!(soldier.getWorld() instanceof ServerWorld world)) return false;
-        for (ServerPlayerEntity p : world.getPlayers()) {
-            if (p.getUuid().equals(soldier.getOwnerUuid())) continue;
+        if (!(soldier.level() instanceof ServerLevel level)) return false;
+        for (ServerPlayer p : playersOf(level)) {
+            if (p.getUUID().equals(soldier.getOwnerUuid())) continue;
             if (!p.isAlive() || p.isSpectator()) continue;
-            if (p.getPos().distanceTo(soldier.getPos()) <= radius) return true;
+            if (p.position().distanceTo(soldier.position()) <= radius) return true;
         }
         return false;
     }
@@ -345,14 +345,15 @@ public final class SpectraManager {
     public static void onSoldierDeath(SpectraSoldierEntity entity, DamageSource source) {
         UUID ownerUuid = entity.getOwnerUuid();
         if (ownerUuid == null) return;
-        MinecraftServer server = entity.getServer();
+        if (!(entity.level() instanceof ServerLevel level)) return;
+        MinecraftServer server = level.getServer();
         if (server == null) return;
         SpectraArmyData army = SpectraStore.get(ownerUuid);
         if (army == null) return;
         SpectraArmyData.SoldierData data = army.soldierById(entity.getSoldierId());
         if (data == null) return;
 
-        ServerPlayerEntity owner = server.getPlayerManager().getPlayer(ownerUuid);
+        ServerPlayer owner = server.getPlayerManager().getPlayer(ownerUuid);
         data.entity = null;
 
         if (data.general) {
@@ -368,7 +369,7 @@ public final class SpectraManager {
 
     // ================= спавн / телепорты =================
 
-    private static void ensureGeneral(ServerPlayerEntity player, SpectraArmyData army) {
+    private static void ensureGeneral(ServerPlayer player, SpectraArmyData army) {
         SpectraArmyData.SoldierData gen = army.general();
         if (gen == null) {
             gen = new SpectraArmyData.SoldierData(army.nextSoldierId++, true);
@@ -382,86 +383,90 @@ public final class SpectraManager {
 
     private static SpectraSoldierEntity findEntityAnywhere(MinecraftServer server, UUID owner, int soldierId) {
         if (server == null) return null;
-        for (ServerWorld world : server.getWorlds()) {
-            for (SpectraSoldierEntity e : world.getEntitiesByType(SpectraEntities.SPECTRA_SOLDIER,
-                    ent -> ent.getSoldierId() == soldierId && owner.equals(ent.getOwnerUuid()))) {
-                return e;
+        for (ServerLevel level : server.getAllLevels()) {
+            for (Entity ent : level.getAllEntities()) {
+                if (ent instanceof SpectraSoldierEntity e
+                        && e.getSoldierId() == soldierId && owner.equals(e.getOwnerUuid())) {
+                    return e;
+                }
             }
         }
         return null;
     }
 
-    private static void reconcile(ServerPlayerEntity owner, SpectraArmyData army) {
-        ServerWorld world = owner.getServerWorld();
+    private static void reconcile(ServerPlayer owner, SpectraArmyData army) {
+        ServerLevel level = owner.serverLevel();
         for (SpectraArmyData.SoldierData s : army.soldiers) {
             SpectraSoldierEntity found = null;
             if (s.entity != null && s.entity.isAlive() && !s.entity.isRemoved()) found = s.entity;
             if (found == null) {
-                for (SpectraSoldierEntity e : world.getEntitiesByType(SpectraEntities.SPECTRA_SOLDIER,
-                        ent -> ent.getSoldierId() == s.id && army.owner.equals(ent.getOwnerUuid()))) {
-                    found = e;
-                    break;
+                for (Entity ent : level.getAllEntities()) {
+                    if (ent instanceof SpectraSoldierEntity e
+                            && e.getSoldierId() == s.id && army.owner.equals(e.getOwnerUuid())) {
+                        found = e;
+                        break;
+                    }
                 }
             }
             s.entity = found;
         }
     }
 
-    private static SpectraSoldierEntity spawnSoldierNear(ServerPlayerEntity owner, SpectraArmyData army,
+    private static SpectraSoldierEntity spawnSoldierNear(ServerPlayer owner, SpectraArmyData army,
                                                          SpectraArmyData.SoldierData data) {
-        ServerWorld world = owner.getServerWorld();
-        SpectraSoldierEntity e = new SpectraSoldierEntity(SpectraEntities.SPECTRA_SOLDIER, world);
-        Vec3d pos = findSafePos(world, owner.getPos());
-        e.refreshPositionAndAngles(pos.x, pos.y, pos.z, owner.getYaw(), 0.0f);
+        ServerLevel level = owner.serverLevel();
+        SpectraSoldierEntity e = new SpectraSoldierEntity(SpectraEntities.SPECTRA_SOLDIER, level);
+        Vec3 pos = findSafePos(level, owner.position());
+        e.snapTo(pos.x, pos.y, pos.z, owner.getYRot(), 0.0f);
         e.bind(army.owner, data.id, data.general);
         if (!data.general || data.tier > 0) e.applyTierEquipment(data.tier);
-        world.spawnEntity(e);
+        level.addFreshEntity(e);
         data.entity = e;
         return e;
     }
 
-    private static void teleportSoldierTo(ServerPlayerEntity owner, SpectraArmyData army, SpectraArmyData.SoldierData data) {
+    private static void teleportSoldierTo(ServerPlayer owner, SpectraArmyData army, SpectraArmyData.SoldierData data) {
         reconcile(owner, army);
         SpectraSoldierEntity e = data.entity;
         if ((e == null || !e.isAlive()) && owner.getServer() != null) {
             e = findEntityAnywhere(owner.getServer(), army.owner, data.id);
         }
-        Vec3d pos = findSafePos(owner.getServerWorld(), owner.getPos());
+        Vec3 pos = findSafePos(owner.serverLevel(), owner.position());
         if (e == null || !e.isAlive()) {
             spawnSoldierNear(owner, army, data);
             return;
         }
-        if (e.getWorld() != owner.getWorld()) {
+        if (e.level() != owner.level()) {
             e.discard();
             spawnSoldierNear(owner, army, data);
             return;
         }
-        e.refreshPositionAndAngles(pos.x, pos.y, pos.z, owner.getYaw(), 0.0f);
-        e.setVelocity(Vec3d.ZERO);
+        e.snapTo(pos.x, pos.y, pos.z, owner.getYRot(), 0.0f);
+        e.setDeltaMovement(Vec3.ZERO);
         e.stopMoving();
         data.entity = e;
     }
 
-    private static void teleportPlayerToBase(ServerPlayerEntity player, SpectraArmyData army) {
+    private static void teleportPlayerToBase(ServerPlayer player, SpectraArmyData army) {
         MinecraftServer server = player.getServer();
         if (army.base != null && server != null) {
             try {
-                Identifier dimId = Identifier.tryParse(army.base.dimension);
+                ResourceLocation dimId = ResourceLocation.tryParse(army.base.dimension);
                 if (dimId != null) {
-                    ServerWorld dest = server.getWorld(RegistryKey.of(RegistryKeys.WORLD, dimId));
+                    ServerLevel dest = server.getLevel(ResourceKey.create(Registries.DIMENSION, dimId));
                     if (dest != null) {
-                        player.teleport(dest, army.base.x, army.base.y, army.base.z, player.getYaw(), player.getPitch());
+                        player.teleportTo(dest, army.base.x, army.base.y, army.base.z, player.getYRot(), player.getXRot());
                         return;
                     }
                 }
             } catch (Exception ignored) {}
         }
-        BlockPos spawn = player.getWorld().getSpawnPos();
-        player.teleport(spawn.getX() + 0.5, spawn.getY() + 1.0, spawn.getZ() + 0.5);
+        BlockPos spawn = player.level().getSharedSpawnPos();
+        player.teleportTo(spawn.getX() + 0.5, spawn.getY() + 1.0, spawn.getZ() + 0.5);
     }
 
-    private static Vec3d findSafePos(ServerWorld world, Vec3d centre) {
-        BlockPos base = BlockPos.ofFloored(centre);
+    private static Vec3 findSafePos(ServerLevel level, Vec3 centre) {
+        BlockPos base = BlockPos.containing(centre);
         for (int ring = 0; ring < 6; ring++) {
             double r = 1.5 + ring;
             for (int i = 0; i < 8; i++) {
@@ -470,10 +475,10 @@ public final class SpectraManager {
                 int z = base.getZ() + (int) Math.round(Math.sin(a) * r);
                 for (int dy = 2; dy >= -3; dy--) {
                     BlockPos feet = new BlockPos(x, base.getY() + dy, z);
-                    if (!world.getBlockState(feet).isAir()) continue;
-                    if (!world.getBlockState(feet.up()).isAir()) continue;
-                    if (world.getBlockState(feet.down()).isAir()) continue;
-                    return Vec3d.ofCenter(feet);
+                    if (!level.getBlockState(feet).isAir()) continue;
+                    if (!level.getBlockState(feet.above()).isAir()) continue;
+                    if (level.getBlockState(feet.below()).isAir()) continue;
+                    return Vec3.atCenterOf(feet);
                 }
             }
         }
@@ -482,9 +487,9 @@ public final class SpectraManager {
 
     // ================= действия из меню =================
 
-    public static void handleAction(ServerPlayerEntity player, SpectraPayloads.MenuActionPayload payload) {
+    public static void handleAction(ServerPlayer player, SpectraPayloads.MenuActionPayload payload) {
         String action = payload.action() == null ? "" : payload.action();
-        SpectraArmyData army = SpectraStore.getOrCreate(player.getUuid());
+        SpectraArmyData army = SpectraStore.getOrCreate(player.getUUID());
 
         if ("open_menu".equals(action)) {
             if (hasPower(player)) ensureGeneral(player, army);
@@ -504,7 +509,7 @@ public final class SpectraManager {
         switch (action) {
             case "set_base" -> {
                 army.base = new SpectraArmyData.BaseData(
-                        player.getWorld().getRegistryKey().getValue().toString(),
+                        player.level().dimension().location().toString(),
                         player.getX(), player.getY(), player.getZ());
                 msg(player, "spectra.msg.base_set");
             }
@@ -520,58 +525,54 @@ public final class SpectraManager {
             }
             case "retreat_here" -> {
                 enterRts(player, army, SpectraConfig.MODE_RETREAT);
-                army.retreatPoint = new Vec3d(payload.a(), payload.b(), payload.c());
+                army.retreatPoint = new Vec3(payload.a(), payload.b(), payload.c());
                 army.lastOrderAt = now;
             }
             case "create_soldier" -> {
                 if (army.soldierCount() >= SpectraConfig.MAX_SOLDIERS) {
                     msg(player, "spectra.msg.max_soldiers");
-                    break;
-                }
-                if (!countItem(player, Items.DIAMOND_BLOCK, SpectraConfig.COST_DIAMOND_BLOCK)
+                } else if (!countItem(player, Items.DIAMOND_BLOCK, SpectraConfig.COST_DIAMOND_BLOCK)
                         || !countItem(player, Items.GOLDEN_APPLE, SpectraConfig.COST_GOLDEN_APPLE)) {
                     msg(player, "spectra.msg.need_items");
-                    break;
+                } else {
+                    consumeItem(player, Items.DIAMOND_BLOCK, SpectraConfig.COST_DIAMOND_BLOCK);
+                    consumeItem(player, Items.GOLDEN_APPLE, SpectraConfig.COST_GOLDEN_APPLE);
+                    SpectraArmyData.SoldierData s = new SpectraArmyData.SoldierData(army.nextSoldierId++, false);
+                    army.soldiers.add(s);
+                    spawnSoldierNear(player, army, s);
+                    msg(player, "spectra.msg.soldier_created");
                 }
-                consumeItem(player, Items.DIAMOND_BLOCK, SpectraConfig.COST_DIAMOND_BLOCK);
-                consumeItem(player, Items.GOLDEN_APPLE, SpectraConfig.COST_GOLDEN_APPLE);
-                SpectraArmyData.SoldierData s = new SpectraArmyData.SoldierData(army.nextSoldierId++, false);
-                army.soldiers.add(s);
-                spawnSoldierNear(player, army, s);
-                msg(player, "spectra.msg.soldier_created");
             }
             case "equip" -> {
                 SpectraArmyData.SoldierData s = army.soldierById(payload.a());
                 int tier = payload.b();
                 if (s == null || s.general || s.tier >= tier || (tier != 1 && tier != 2)) {
                     msg(player, "spectra.msg.no_such");
-                    break;
+                } else {
+                    Item costItem = tier == 1 ? Items.DIAMOND : Items.NETHERITE_INGOT;
+                    int cost = tier == 1 ? SpectraConfig.COST_EQUIP_DIAMOND : SpectraConfig.COST_EQUIP_NETHERITE;
+                    if (!countItem(player, costItem, cost)) {
+                        msg(player, "spectra.msg.need_items");
+                    } else {
+                        consumeItem(player, costItem, cost);
+                        s.tier = tier;
+                        if (s.entity != null && s.entity.isAlive()) {
+                            s.entity.clearEquipmentAndReset();
+                            s.entity.applyTierEquipment(tier);
+                        }
+                        msg(player, "spectra.msg.equip_ok");
+                    }
                 }
-                Item costItem = tier == 1 ? Items.DIAMOND : Items.NETHERITE_INGOT;
-                int cost = tier == 1 ? SpectraConfig.COST_EQUIP_DIAMOND : SpectraConfig.COST_EQUIP_NETHERITE;
-                if (!countItem(player, costItem, cost)) {
-                    msg(player, "spectra.msg.need_items");
-                    break;
-                }
-                consumeItem(player, costItem, cost);
-                s.tier = tier;
-                if (s.entity != null && s.entity.isAlive()) {
-                    for (EquipmentSlot slot : EquipmentSlot.values()) s.entity.equipStack(slot, ItemStack.EMPTY);
-                    s.entity.getInventory().clear();
-                    s.entity.getInventory().insertStack(new ItemStack(Items.COBBLESTONE, 32));
-                    s.entity.applyTierEquipment(tier);
-                }
-                msg(player, "spectra.msg.equip_ok");
             }
             case "create_regiment" -> {
                 if (army.regiments.size() >= SpectraConfig.MAX_REGIMENTS) {
                     msg(player, "spectra.msg.max_regiments");
-                    break;
+                } else {
+                    String name = cleanName(payload.text());
+                    if (name.isEmpty()) name = "Полк " + (army.regiments.size() + 1);
+                    army.regiments.add(new SpectraArmyData.RegimentData(army.nextRegimentId++, name));
+                    msg(player, "spectra.msg.regiment_created");
                 }
-                String name = cleanName(payload.text());
-                if (name.isEmpty()) name = "Полк " + (army.regiments.size() + 1);
-                army.regiments.add(new SpectraArmyData.RegimentData(army.nextRegimentId++, name));
-                msg(player, "spectra.msg.regiment_created");
             }
             case "rename_regiment" -> {
                 SpectraArmyData.RegimentData r = army.regimentById(payload.a());
@@ -592,35 +593,35 @@ public final class SpectraManager {
             case "summon_legion" -> {
                 if (army.legionReadyAt > now) {
                     msg(player, "spectra.msg.summon_cd", formatRemaining(army.legionReadyAt - now));
-                    break;
-                }
-                army.legionReadyAt = now + SpectraConfig.CD_LEGION_SUMMON;
-                for (SpectraArmyData.SoldierData s : new ArrayList<>(army.soldiers)) {
-                    if (!s.general && s.regimentId >= 0) {
-                        SpectraArmyData.RegimentData r = army.regimentById(s.regimentId);
-                        if (r != null && !r.enabled) continue; // отключённые полки не призываются
+                } else {
+                    army.legionReadyAt = now + SpectraConfig.CD_LEGION_SUMMON;
+                    for (SpectraArmyData.SoldierData s : new ArrayList<>(army.soldiers)) {
+                        if (!s.general && s.regimentId >= 0) {
+                            SpectraArmyData.RegimentData r = army.regimentById(s.regimentId);
+                            if (r != null && !r.enabled) continue; // отключённые полки не призываются
+                        }
+                        teleportSoldierTo(player, army, s);
                     }
-                    teleportSoldierTo(player, army, s);
                 }
             }
             case "summon_regiment" -> {
                 SpectraArmyData.RegimentData r = army.regimentById(payload.a());
                 if (r == null) {
                     msg(player, "spectra.msg.no_such");
-                    break;
-                }
-                r.enabled = true;
-                for (SpectraArmyData.SoldierData s : army.soldiers) {
-                    if (!s.general && s.regimentId == r.id) teleportSoldierTo(player, army, s);
+                } else {
+                    r.enabled = true;
+                    for (SpectraArmyData.SoldierData s : army.soldiers) {
+                        if (!s.general && s.regimentId == r.id) teleportSoldierTo(player, army, s);
+                    }
                 }
             }
             case "summon_soldier" -> {
                 SpectraArmyData.SoldierData s = army.soldierById(payload.a());
                 if (s == null) {
                     msg(player, "spectra.msg.no_such");
-                    break;
+                } else {
+                    teleportSoldierTo(player, army, s);
                 }
-                teleportSoldierTo(player, army, s);
             }
             default -> {
                 // неизвестное действие — просто обновим снимок
@@ -635,7 +636,7 @@ public final class SpectraManager {
         return (mode >= 0 && mode <= 2) ? mode : SpectraConfig.MODE_ATTACK;
     }
 
-    private static void enterRts(ServerPlayerEntity player, SpectraArmyData army, int mode) {
+    private static void enterRts(ServerPlayer player, SpectraArmyData army, int mode) {
         if (!army.generalAlive()) {
             msg(player, "spectra.msg.rts_no_general");
             return;
@@ -643,17 +644,17 @@ public final class SpectraManager {
         boolean wasActive = army.rtsActive;
         army.rtsActive = true;
         army.rtsMode = mode;
-        army.rtsAnchor = player.getPos();
+        army.rtsAnchor = player.position();
         army.lastOrderAt = System.currentTimeMillis();
         if (mode == SpectraConfig.MODE_RETREAT && army.retreatPoint == null) {
-            army.retreatPoint = player.getPos();
+            army.retreatPoint = player.position();
         }
         if (!wasActive) msg(player, "spectra.msg.rts_enter");
     }
 
     // ================= снимок для клиента =================
 
-    public static void sendSnapshot(ServerPlayerEntity player, SpectraArmyData army, boolean openMain) {
+    public static void sendSnapshot(ServerPlayer player, SpectraArmyData army, boolean openMain) {
         long now = System.currentTimeMillis();
         SpectraSnapshot s = new SpectraSnapshot();
         s.openMain = openMain;
@@ -692,29 +693,29 @@ public final class SpectraManager {
 
     // ================= утилиты =================
 
-    public static boolean hasPower(ServerPlayerEntity player) {
-        for (int i = 0; i < player.getInventory().size(); i++) {
-            if (player.getInventory().getStack(i).isOf(SpectraItems.SPECTRA_POWER)) return true;
+    public static boolean hasPower(ServerPlayer player) {
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (player.getInventory().getItem(i).is(SpectraItems.SPECTRA_POWER)) return true;
         }
         return false;
     }
 
-    private static boolean countItem(ServerPlayerEntity player, Item item, int min) {
+    private static boolean countItem(ServerPlayer player, Item item, int min) {
         int total = 0;
-        for (int i = 0; i < player.getInventory().size(); i++) {
-            ItemStack st = player.getInventory().getStack(i);
-            if (st.isOf(item)) total += st.getCount();
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack st = player.getInventory().getItem(i);
+            if (st.is(item)) total += st.getCount();
         }
         return total >= min;
     }
 
-    private static void consumeItem(ServerPlayerEntity player, Item item, int count) {
+    private static void consumeItem(ServerPlayer player, Item item, int count) {
         int remaining = count;
-        for (int i = 0; i < player.getInventory().size() && remaining > 0; i++) {
-            ItemStack st = player.getInventory().getStack(i);
-            if (!st.isOf(item)) continue;
+        for (int i = 0; i < player.getInventory().getContainerSize() && remaining > 0; i++) {
+            ItemStack st = player.getInventory().getItem(i);
+            if (!st.is(item)) continue;
             int take = Math.min(remaining, st.getCount());
-            st.decrement(take);
+            st.shrink(take);
             remaining -= take;
         }
     }
@@ -732,11 +733,11 @@ public final class SpectraManager {
         return min > 0 ? (min + " мин " + sec + " с") : (sec + " с");
     }
 
-    public static void msg(ServerPlayerEntity player, String key, String... args) {
+    public static void msg(ServerPlayer player, String key, String... args) {
         if (args == null || args.length == 0) {
-            player.sendMessage(Text.translatable(key), false);
+            player.sendSystemMessage(Component.translatable(key));
         } else {
-            player.sendMessage(Text.translatable(key, (Object[]) args), false);
+            player.sendSystemMessage(Component.translatable(key, (Object[]) args));
         }
     }
 }

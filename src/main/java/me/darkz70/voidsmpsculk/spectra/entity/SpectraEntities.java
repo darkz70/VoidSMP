@@ -1,24 +1,23 @@
 package me.darkz70.voidsmpsculk.spectra.entity;
 
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.SpawnGroup;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 
 public final class SpectraEntities {
 
-    public static final Identifier SOLDIER_ID = Identifier.of("voidspectra", "spectra_soldier");
+    public static final ResourceLocation SOLDIER_ID = ResourceLocation.fromNamespaceAndPath("voidspectra", "spectra_soldier");
 
     public static final EntityType<SpectraSoldierEntity> SPECTRA_SOLDIER = Registry.register(
-            Registries.ENTITY_TYPE,
+            BuiltInRegistries.ENTITY_TYPE,
             SOLDIER_ID,
-            EntityType.Builder.create(SpectraSoldierEntity::new, SpawnGroup.MISC)
-                    .dimensions(0.6f, 1.8f)
-                    .trackedUpdateRate(10)
-                    .build(RegistryKey.of(RegistryKeys.ENTITY_TYPE, SOLDIER_ID))
+            EntityType.Builder.of(SpectraSoldierEntity::new, MobCategory.MISC)
+                    .sized(0.6f, 1.8f)
+                    .build(ResourceKey.create(Registries.ENTITY_TYPE, SOLDIER_ID))
     );
 
     private SpectraEntities() {}

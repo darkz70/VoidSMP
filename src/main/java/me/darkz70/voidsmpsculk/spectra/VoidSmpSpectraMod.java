@@ -8,16 +8,16 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.v1.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.item.ItemStack;
-import net.minecraft.server.command.CommandManager;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.text.Text;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 
-import static net.minecraft.server.command.CommandManager.argument;
-import static net.minecraft.server.command.CommandManager.literal;
+import static net.minecraft.commands.Commands.argument;
+import static net.minecraft.commands.Commands.literal;
 
 /**
- * VoidSMP: Власть Спектры (Fabric, корень репозитория, пакет voidsmpsculk.spectra).
+ * VoidSMP: Власть Спектры (Fabric, mojmap-имена под Minecraft 26.x).
  */
 public class VoidSmpSpectraMod implements ModInitializer {
 
@@ -41,37 +41,37 @@ public class VoidSmpSpectraMod implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             dispatcher.register(literal("spectra")
                     .then(literal("give")
-                            .requires(src -> src.hasPermissionLevel(2))
-                            .then(argument("player", net.minecraft.command.argument.EntityArgumentType.player())
+                            .requires(src -> src.hasPermission(2))
+                            .then(argument("player", EntityArgument.player())
                                     .executes(ctx -> {
-                                        ServerPlayerEntity target = net.minecraft.command.argument.EntityArgumentType.getPlayer(ctx, "player");
-                                        target.getInventory().insertStack(new ItemStack(SpectraItems.SPECTRA_POWER));
-                                        ctx.getSource().sendFeedback(() -> Text.translatable("spectra.msg.given", target.getName().getString()), true);
-                                        target.sendMessage(Text.translatable("spectra.msg.received"), false);
+                                        ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
+                                        target.getInventory().add(new ItemStack(SpectraItems.SPECTRA_POWER));
+                                        ctx.getSource().sendSuccess(() -> Component.translatable("spectra.msg.given", target.getName().getString()), true);
+                                        target.sendSystemMessage(Component.translatable("spectra.msg.received"));
                                         return 1;
                                     }))
                             .executes(ctx -> {
-                                ServerPlayerEntity self = ctx.getSource().getPlayerOrThrow();
-                                self.getInventory().insertStack(new ItemStack(SpectraItems.SPECTRA_POWER));
+                                ServerPlayer self = ctx.getSource().getPlayerOrThrow();
+                                self.getInventory().add(new ItemStack(SpectraItems.SPECTRA_POWER));
                                 return 1;
                             }))
                     .then(literal("info").executes(ctx -> {
-                        ServerPlayerEntity player = ctx.getSource().getPlayerOrThrow();
-                        SpectraArmyData army = SpectraStore.getOrCreate(player.getUuid());
-                        ctx.getSource().sendFeedback(() -> Text.literal(
+                        ServerPlayer player = ctx.getSource().getPlayerOrThrow();
+                        SpectraArmyData army = SpectraStore.getOrCreate(player.getUUID());
+                        ctx.getSource().sendSuccess(() -> Component.literal(
                                 "§5Власть Спектры §7| бойцов: " + army.soldierCount() + "/35"
                                         + " | генерал: " + (army.generalAlive() ? "жив" : "мёртв")
                                         + " | база: " + (army.base != null ? "задана" : "нет")), false);
                         return 1;
                     }))
                     .then(literal("menu").executes(ctx -> {
-                        ServerPlayerEntity player = ctx.getSource().getPlayerOrThrow();
-                        SpectraArmyData army = SpectraStore.getOrCreate(player.getUuid());
+                        ServerPlayer player = ctx.getSource().getPlayerOrThrow();
+                        SpectraArmyData army = SpectraStore.getOrCreate(player.getUUID());
                         SpectraManager.sendSnapshot(player, army, true);
                         return 1;
                     }))
                     .then(literal("help").executes(ctx -> {
-                        ctx.getSource().sendFeedback(() -> Text.literal(
+                        ctx.getSource().sendSuccess(() -> Component.literal(
                                 "§5/spectra give [игрок] §7- выдать Власть Спектры\n"
                                         + "§5/spectra menu §7- открыть меню (или клавиша G)\n"
                                         + "§5/spectra info §7- состояние армии"), false);

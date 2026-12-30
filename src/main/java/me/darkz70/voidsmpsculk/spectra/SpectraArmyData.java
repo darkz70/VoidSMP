@@ -1,7 +1,7 @@
 package me.darkz70.voidsmpsculk.spectra;
 
 import me.darkz70.voidsmpsculk.spectra.entity.SpectraSoldierEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,8 +30,8 @@ public final class SpectraArmyData {
     public boolean rtsActive = false;
     public int rtsMode = SpectraConfig.MODE_ATTACK;
     public int rtsTargetEntityId = -1;       // цель армии в РТС (-1 = нет)
-    public Vec3d retreatPoint = null;        // точка скручивания (по умолчанию — позиция владельца)
-    public Vec3d rtsAnchor = null;           // где стоит тело владельца во время РТС
+    public Vec3 retreatPoint = null;         // точка скручивания (по умолчанию — позиция владельца)
+    public Vec3 rtsAnchor = null;            // где стоит тело владельца во время РТС
     public long lastOrderAt = 0L;            // последний приказ (для правила «10с -> скручивание»)
     public boolean wasSneaking = false;
     public long shiftWindowStart = 0L;
@@ -85,16 +85,12 @@ public final class SpectraArmyData {
             this.z = z;
         }
 
-        public Vec3d toVec3d() {
-            return new Vec3d(x, y, z);
+        public Vec3 toVec3() {
+            return new Vec3(x, y, z);
         }
     }
 
     // ---------- удобные геттеры ----------
-
-    public long now() {
-        return System.currentTimeMillis();
-    }
 
     public boolean generalAlive() {
         return generalRespawnAt < 0L;
@@ -115,8 +111,8 @@ public final class SpectraArmyData {
         return null;
     }
 
-    /** Бойцы-солдаты без генерала (генерал в лимит 35? — ТЗ: армия до 35; считаем только солдат,
-     *  генерал — отдельная постоянная единица. Если хочешь в лимит — поправь здесь.) */
+    /** Бойцы-солдаты без генерала. Лимит 35 по ТЗ считаем только по солдатам;
+     *  генерал — отдельная постоянная единица. */
     public int soldierCount() {
         int n = 0;
         for (SoldierData s : soldiers) if (!s.general) n++;

@@ -1,61 +1,79 @@
 package me.darkz70.voidsmpsculk.spectra.entity;
 
 import me.darkz70.voidsmpsculk.spectra.SpectraConfig;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.ai.attribute.DefaultAttributeContainer;
-import net.minecraft.entity.ai.control.MoveControl;
-import net.minecraft.entity.ai.pathing.Path;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.mob.PathAwareEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import me.darkz70.voidsmpsculk.spectra.SpectraManagerAccess;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BlockState;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.UUID;
 
 /**
- * Боец Спектры (или генерал): игрокоподобная сущность с чёрным скином.
- * ИИ здесь нет ванильного — движением рулит {@code SpectraManager.tickSoldier},
- * который вызывает setGoal()/attackTarget() через публичные методы ниже.
- * Это надёжнее, чем Goal-селекторы под разные версии маппингов.
+ * Боец Спектры (или генерал): игрокоподобная сущность с чёрным скином (mojmap-имена, 26.x).
+ * Движением рулит {@code SpectraManager.tickSoldier} через setGoal()/атаку.
  */
-public class SpectraSoldierEntity extends PathAwareEntity {
+public class SpectraSoldierEntity extends PathfinderMob {
 
     private UUID ownerUuid;
     private int soldierId = -1;
     private boolean general = false;
 
+    /** Свой инвентарь бойца (булыжник на строительство, запасные тотемы). */
+    private final SimpleContainer inventory = new SimpleContainer(9);
+
     // состояние ломания блока
     private BlockPos breakingPos = null;
     private int breakProgress = 0;
     private int attackCooldown = 0;
-    private Vec3d goal = null;
+    private Vec3 goal = null;
 
-    public SpectraSoldierEntity(EntityType<? extends SpectraSoldierEntity> type, World world) {
-        super(type, world);
-        this.setEquipmentDropChance(EquipmentSlot.HEAD, 0.0f);
-        this.setEquipmentDropChance(EquipmentSlot.CHEST, 0.0f);
-        this.setEquipmentDropChance(EquipmentSlot.LEGS, 0.0f);
-        this.setEquipmentDropChance(EquipmentSlot.FEET, 0.0f);
-        this.setEquipmentDropChance(EquipmentSlot.MAINHAND, 0.0f);
-        this.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.0f);
-        // у бойцов всегда есть немного булыжника на строительство
-        this.getInventory().insertStack(new ItemStack(Items.COBBLESTONE, 32));
+    public SpectraSoldierEntity(EntityType<? extends PathfinderMob> type, Level level) {
+        super(type, level);
+        this.setDropChance(EquipmentSlot.HEAD, 0.0f);
+        this.setDropChance(EquipmentSlot.CHEST, 0.0f);
+        this.setDropChance(EquipmentSlot.LEGS, 0.0f);
+        this.setDropChance(EquipmentSlot.FEET, 0.0f);
+        this.setDropChance(EquipmentSlot.MAINHAND, 0.0f);
+        this.setDropChance(EquipmentSlot.OFFHAND, 0.0f);
+        this.inventory.addItem(new ItemStack(Items.COBBLESTONE, 32));
     }
 
-    public static DefaultAttributeContainer.Builder createAttributes() {
-        return PathAwareEntity.createMobAttributes()
-                .add(EntityAttributes.MAX_HEALTH, SpectraConfig.SOLDIER_MAX_HEALTH)
-                .add(EntityAttributes.MOVEMENT_SPEED, 0.27)
-                .add(EntityAttributes.ATTACK_DAMAGE, 3.0)
-                .add(EntityAttributes.ARMOR, 0.0)
-                .add(EntityAttributes.FOLLOW_RANGE, 48.0);
+    public static AttributeSupplier.Builder createAttributes() {
+        return PathfinderMob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, SpectraConfig.SOLDIER_MAX_HEALTH)
+                .add(Attributes.MOVEMENT_SPEED, 0.27)
+                .add(Attributes.ATTACK_DAMAGE, 3.0)
+                .add(Attributes.ARMOR, 0.0)
+                .add(Attributes.FOLLOW_RANGE, 48.0);
+    }
+
+    public SimpleContainer getSpectraInventory() {
+        return inventory;
+    }
+
+    /** Сброс снаряжения перед новой экипировкой: слоты пусты, в инвентаре снова булыжник. */
+    public void clearEquipmentAndReset() {
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            this.setItemSlot(slot, ItemStack.EMPTY);
+        }
+        inventory.clearContent();
+        inventory.addItem(new ItemStack(Items.COBBLESTONE, 32));
     }
 
     // ---------------- привязка к владельцу/записи ----------------
@@ -64,12 +82,12 @@ public class SpectraSoldierEntity extends PathAwareEntity {
         this.ownerUuid = owner;
         this.soldierId = soldierId;
         this.general = general;
-        var maxHealth = getAttributeInstance(EntityAttributes.MAX_HEALTH);
+        var maxHealth = this.getAttribute(Attributes.MAX_HEALTH);
         double hp = general ? SpectraConfig.GENERAL_MAX_HEALTH : SpectraConfig.SOLDIER_MAX_HEALTH;
         if (maxHealth != null) maxHealth.setBaseValue(hp);
         this.setHealth((float) hp);
         if (general) {
-            setCustomName(net.minecraft.text.Text.literal(SpectraConfig.GENERAL_NAME));
+            setCustomName(Component.literal(SpectraConfig.GENERAL_NAME));
             setCustomNameVisible(true);
         } else {
             setCustomName(null);
@@ -92,31 +110,31 @@ public class SpectraSoldierEntity extends PathAwareEntity {
     /** Положить снаряжение по тиру. Снаряжение никогда не выпадает (dropChance=0). */
     public void applyTierEquipment(int tier) {
         if (tier == SpectraConfig.TIER_DIAMOND) {
-            equipStack(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
-            equipStack(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
-            equipStack(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
-            equipStack(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
-            equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
-            equipStack(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+            this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+            this.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+            this.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+            this.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+            this.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+            this.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
         } else if (tier == SpectraConfig.TIER_NETHERITE) {
-            equipStack(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
-            equipStack(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
-            equipStack(EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
-            equipStack(EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
-            equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.NETHERITE_SWORD));
+            this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
+            this.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
+            this.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
+            this.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
+            this.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.NETHERITE_SWORD));
             // 3 тотема: 1 в офхенд (сработает ванильно), 2 в инвентарь как запас
-            equipStack(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
-            this.getInventory().insertStack(new ItemStack(Items.TOTEM_OF_UNDYING, 2));
+            this.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+            this.inventory.addItem(new ItemStack(Items.TOTEM_OF_UNDYING, 2));
         }
     }
 
     // ---------------- движение/бой (вызывается менеджером) ----------------
 
-    public void setGoal(Vec3d goal) {
+    public void setGoal(Vec3 goal) {
         this.goal = goal;
     }
 
-    public Vec3d getGoal() {
+    public Vec3 getGoal() {
         return goal;
     }
 
@@ -125,7 +143,7 @@ public class SpectraSoldierEntity extends PathAwareEntity {
     }
 
     /** Атака с кулдауном в 1 секунду (tryAttack учитывает предмет в руке). */
-    public boolean tryAttackWithCooldown(net.minecraft.entity.LivingEntity target) {
+    public boolean tryAttackWithCooldown(LivingEntity target) {
         if (attackCooldown > 0) return false;
         if (target == null || !target.isAlive()) return false;
         getLookControl().lookAt(target, 30.0f, 30.0f);
@@ -144,21 +162,21 @@ public class SpectraSoldierEntity extends PathAwareEntity {
         super.tick();
         if (attackCooldown > 0) attackCooldown--;
 
-        if (!(getWorld() instanceof ServerWorld serverWorld)) return;
+        if (!(level() instanceof ServerLevel serverLevel)) return;
 
         // движение к цели
         if (goal != null) {
-            double distSq = getPos().distanceTo(goal);
+            double distSq = position().distanceToSqr(goal);
             if (distSq < 1.0) {
                 getNavigation().stop();
             } else {
                 // Пересчитываем путь раз в полсекунды, а не каждый тик
-                if (serverWorld.getTime() % 10L == 0L) {
-                    Path path = getNavigation().findPathTo(goal.x, goal.y, goal.z, 1);
-                    if (path != null) getNavigation().startMovingAlong(path, 1.0);
-                    else getNavigation().startMovingTo(goal.x, goal.y, goal.z, 1.0);
+                if (serverLevel.getGameTime() % 10L == 0L) {
+                    Path path = getNavigation().createPath(goal.x, goal.y, goal.z, 1);
+                    if (path != null) getNavigation().moveTo(path, 1.0);
+                    else getNavigation().moveTo(goal.x, goal.y, goal.z, 1.0);
                 }
-                maybeBreakOrPlace(serverWorld);
+                maybeBreakOrPlace(serverLevel);
             }
         }
     }
@@ -167,35 +185,35 @@ public class SpectraSoldierEntity extends PathAwareEntity {
      * Если впереди блок, мешающий идти, и рядом есть враг-игрок (ПВП-контекст) —
      * ломает его вдвое медленнее игрока. Если под ногами провал — ставит булыжник.
      */
-    private void maybeBreakOrPlace(ServerWorld world) {
+    private void maybeBreakOrPlace(ServerLevel level) {
         if (goal == null) return;
         if (!SpectraManagerAccess.pvpContext(this)) return; // только в ПВП
 
-        Vec3d facing = Vec3d.fromPolar(0.0f, getYaw()).multiply(0.9);
-        BlockPos feet = getBlockPos().add((int) Math.round(facing.x), 0, (int) Math.round(facing.z));
-        BlockPos head = feet.up();
+        Vec3 facing = Vec3.fromPolar(0.0f, getYRot()).multiply(0.9);
+        BlockPos feet = blockPosition().offset((int) Math.round(facing.x), 0, (int) Math.round(facing.z));
+        BlockPos head = feet.above();
 
         BlockPos obstacle = null;
-        if (isSolid(world, feet)) obstacle = feet;
-        else if (isSolid(world, head)) obstacle = head;
+        if (isSolid(level, feet)) obstacle = feet;
+        else if (isSolid(level, head)) obstacle = head;
 
         if (obstacle != null) {
-            BlockState state = world.getBlockState(obstacle);
-            float hardness = state.getHardness(world, obstacle);
+            BlockState state = level.getBlockState(obstacle);
+            float hardness = state.getDestroySpeed(level, obstacle);
             if (hardness < 0.0f) { // бедрок и т.п. не ломаем
                 breakingPos = null;
                 breakProgress = 0;
                 return;
             }
             if (!obstacle.equals(breakingPos)) {
-                breakingPos = obstacle.toImmutable();
+                breakingPos = obstacle.immutable();
                 breakProgress = 0;
             }
             // Тиков на блок: как у игрока hardness*30, но боец в 2 раза медленнее
             int needed = Math.max(8, (int) (hardness * 30.0 / SpectraConfig.BLOCK_SPEED_MULTIPLIER));
             breakProgress++;
             if (breakProgress >= needed) {
-                world.breakBlock(breakingPos, false);
+                level.destroyBlock(breakingPos, false);
                 breakingPos = null;
                 breakProgress = 0;
             }
@@ -205,70 +223,65 @@ public class SpectraSoldierEntity extends PathAwareEntity {
             breakProgress = 0;
         }
 
-        // мост через провал: под ногами воздух и цель дальше — ставим свой булыжник
-        BlockPos below = getBlockPos().down();
-        if (world.getBlockState(below).isAir() && getPos().getY() - goal.y < 2.0) {
+        // мост через провал: под ногами воздух и цель не сильно ниже — ставим свой булыжник
+        BlockPos below = blockPosition().below();
+        if (level.getBlockState(below).isAir() && position().y - goal.y < 2.0) {
             ItemStack cobble = findCobble();
             if (!cobble.isEmpty()) {
-                BlockPos placeAt = getBlockPos().add((int) Math.round(facing.x), -1, (int) Math.round(facing.z));
-                if (world.getBlockState(placeAt).isAir()) {
-                    world.setBlockState(placeAt, net.minecraft.block.Blocks.COBBLESTONE.getDefaultState());
-                    cobble.decrement(1);
+                BlockPos placeAt = blockPosition().offset((int) Math.round(facing.x), -1, (int) Math.round(facing.z));
+                if (level.getBlockState(placeAt).isAir()) {
+                    level.setBlock(placeAt, Blocks.COBBLESTONE.defaultBlockState(), 3);
+                    cobble.shrink(1);
                 }
             }
         }
     }
 
     private ItemStack findCobble() {
-        for (int i = 0; i < getInventory().size(); i++) {
-            ItemStack s = getInventory().getStack(i);
-            if (s.isOf(Items.COBBLESTONE)) return s;
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack s = inventory.getItem(i);
+            if (s.is(Items.COBBLESTONE)) return s;
         }
         return ItemStack.EMPTY;
     }
 
-    private boolean isSolid(World world, BlockPos pos) {
-        BlockState s = world.getBlockState(pos);
-        return !s.isAir() && !s.getCollisionShape(world, pos).isEmpty();
+    private boolean isSolid(Level level, BlockPos pos) {
+        BlockState s = level.getBlockState(pos);
+        return !s.isAir() && !s.getCollisionShape(level, pos).isEmpty();
     }
 
     // ---------------- смерть/сохранение ----------------
 
     @Override
-    public void onDeath(net.minecraft.entity.damage.DamageSource source) {
-        super.onDeath(source);
-        if (getWorld() instanceof ServerWorld) {
+    public void die(DamageSource source) {
+        super.die(source);
+        if (level() instanceof ServerLevel) {
             SpectraManagerAccess.onSoldierDeath(this, source);
         }
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        if (ownerUuid != null) nbt.putUuid("SpectraOwner", ownerUuid);
-        nbt.putInt("SpectraSoldierId", soldierId);
-        nbt.putBoolean("SpectraGeneral", general);
+    protected void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        if (ownerUuid != null) tag.putUUID("SpectraOwner", ownerUuid);
+        tag.putInt("SpectraSoldierId", soldierId);
+        tag.putBoolean("SpectraGeneral", general);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        if (nbt.containsUuid("SpectraOwner")) ownerUuid = nbt.getUuid("SpectraOwner");
-        soldierId = nbt.getInt("SpectraSoldierId");
-        general = nbt.getBoolean("SpectraGeneral");
+    protected void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.contains("SpectraOwner")) ownerUuid = tag.getUUID("SpectraOwner");
+        soldierId = tag.getInt("SpectraSoldierId");
+        general = tag.getBoolean("SpectraGeneral");
         if (general) {
-            setCustomName(net.minecraft.text.Text.literal(SpectraConfig.GENERAL_NAME));
+            setCustomName(Component.literal(SpectraConfig.GENERAL_NAME));
             setCustomNameVisible(true);
         }
     }
 
     @Override
-    public boolean canImmediatelyDespawn(double distanceSquared) {
+    protected boolean removeWhenFarAway(double distanceSquared) {
         return false; // бойцы не деспавнятся сами
-    }
-
-    @Override
-    protected MoveControl getMoveControl() {
-        return super.getMoveControl();
     }
 }

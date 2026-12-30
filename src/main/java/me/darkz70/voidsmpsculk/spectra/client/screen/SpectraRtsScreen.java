@@ -2,9 +2,9 @@ package me.darkz70.voidsmpsculk.spectra.client.screen;
 
 import me.darkz70.voidsmpsculk.spectra.network.SpectraPayloads;
 import me.darkz70.voidsmpsculk.spectra.network.SpectraSnapshot;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 
 /**
  * Экран РТС: атака / сопровождение / скручивание, цель под прицелом, точка отхода.
@@ -35,7 +35,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
         y += 24;
         addButton("§cЦель под прицелом — атаковать", x, y, w, 20, () -> {
             int targetId = -1;
-            if (client != null && client.crosshairTarget instanceof EntityHitResult ehr
+            if (minecraft != null && minecraft.hitResult instanceof EntityHitResult ehr
                     && ehr.getType() == HitResult.Type.ENTITY) {
                 targetId = ehr.getEntity().getId();
             }
@@ -43,26 +43,25 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
         });
         y += 24;
         addButton("§9Отход = точка под ногами", x, y, w, 20, () -> {
-            if (client == null || client.player == null) return;
-            int bx = client.player.getBlockPos().getX();
-            int by = client.player.getBlockPos().getY();
-            int bz = client.player.getBlockPos().getZ();
+            if (minecraft == null || minecraft.player == null) return;
+            int bx = minecraft.player.blockPosition().getX();
+            int by = minecraft.player.blockPosition().getY();
+            int bz = minecraft.player.blockPosition().getZ();
             send(new SpectraPayloads.MenuActionPayload("retreat_here", bx, by, bz));
         });
         y += 24;
         addButton("§aВ бой — закрыть меню", x, y, w, 20, () -> {
-            if (client != null) client.setScreen(null);
+            if (minecraft != null) minecraft.setScreen(null);
         });
         y += 24;
-        addButton("§7Выйти из РТС", x, y, w, 20, () -> {
-            send(new SpectraPayloads.MenuActionPayload("rts_exit"));
-        });
+        addButton("§7Выйти из РТС", x, y, w, 20, () ->
+                send(new SpectraPayloads.MenuActionPayload("rts_exit")));
         y += 24;
         addButton("§7Назад", x, y, w, 20, this::backToMain);
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         renderBackground(context, mouseX, mouseY, delta);
         drawCentered(context, "§6Режим РТС", 24, 0xFFFFFF);
         drawInfo(context, 40);

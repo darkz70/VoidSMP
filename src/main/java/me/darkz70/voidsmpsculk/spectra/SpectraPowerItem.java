@@ -1,31 +1,32 @@
 package me.darkz70.voidsmpsculk.spectra;
 
-import net.minecraft.client.item.TooltipType;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 
 import java.util.List;
 
 /**
  * «Власть Спектры» — предмет-триггер. Меню открывается по G (клиентский биндинг);
  * пока предмет в инвентаре, сервер держит дебаффы владельца.
+ * Имена — официальные Mojang (mojmap), как требует Minecraft 26.x без Yarn.
  */
 public class SpectraPowerItem extends Item {
 
-    public SpectraPowerItem(Settings settings) {
-        super(settings);
+    public SpectraPowerItem(Properties properties) {
+        super(properties);
     }
 
     @Override
-    public void appendTooltip(ItemStack stack, TooltipContext context, List<Text> tooltip, TooltipType type) {
-        tooltip.add(Text.translatable("spectra.power.lore1"));
-        tooltip.add(Text.translatable("spectra.power.lore2"));
-        tooltip.add(Text.translatable("spectra.power.lore3"));
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        tooltip.add(Component.translatable("spectra.power.lore1"));
+        tooltip.add(Component.translatable("spectra.power.lore2"));
+        tooltip.add(Component.translatable("spectra.power.lore3"));
     }
 
     @Override
-    public boolean hasGlint(ItemStack stack) {
+    public boolean isFoil(ItemStack stack) {
         return true;
     }
 }

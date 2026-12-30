@@ -2,7 +2,7 @@ package me.darkz70.voidsmpsculk.spectra.client.screen;
 
 import me.darkz70.voidsmpsculk.spectra.network.SpectraPayloads;
 import me.darkz70.voidsmpsculk.spectra.network.SpectraSnapshot;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.List;
 
@@ -63,8 +63,8 @@ public class SpectraSummonScreen extends SpectraBaseScreen {
         }
 
         int half = w / 2 - 2;
-        addButton("§7◀", x, y, half, 20, () -> { page = Math.max(0, page - 1); clearChildren(); init(); });
-        addButton("§7▶", x + half + 4, y, half, 20, () -> { page++; clearChildren(); init(); });
+        addButton("§7◀", x, y, half, 20, () -> { page = Math.max(0, page - 1); clearWidgets(); init(); });
+        addButton("§7▶", x + half + 4, y, half, 20, () -> { page++; clearWidgets(); init(); });
         y += 24;
         addButton("§7Назад", x, y, w, 20, this::backToMain);
     }
@@ -78,7 +78,7 @@ public class SpectraSummonScreen extends SpectraBaseScreen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         renderBackground(context, mouseX, mouseY, delta);
         drawCentered(context, "§aПризыв Армии", 24, 0xFFFFFF);
         drawInfo(context, 40);

@@ -3,30 +3,29 @@ package me.darkz70.voidsmpsculk.spectra.client.screen;
 import me.darkz70.voidsmpsculk.spectra.network.SpectraPayloads;
 import me.darkz70.voidsmpsculk.spectra.network.SpectraSnapshot;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Базовый экран «Власти Спектры»: сводка армии сверху, обновление по снимку с сервера.
- * Снимок приходит после каждого действия — экран перестраивается (setSnapshot).
+ * Базовый экран «Власти Спектры» (mojmap): сводка армии сверху, обновление по снимку с сервера.
  */
 public abstract class SpectraBaseScreen extends Screen {
 
     protected SpectraSnapshot snapshot;
 
     protected SpectraBaseScreen(String titleKey, SpectraSnapshot snapshot) {
-        super(Text.translatable(titleKey));
+        super(Component.translatable(titleKey));
         this.snapshot = snapshot;
     }
 
     public void setSnapshot(SpectraSnapshot snapshot) {
         this.snapshot = snapshot;
-        clearChildren();
+        clearWidgets();
         init();
     }
 
@@ -34,11 +33,11 @@ public abstract class SpectraBaseScreen extends Screen {
         ClientPlayNetworking.send(payload);
     }
 
-    protected ButtonWidget addButton(String text, int x, int y, int w, int h, Runnable onPress) {
-        ButtonWidget btn = ButtonWidget.builder(Text.literal(text), b -> onPress.run())
-                .dimensions(x, y, w, h)
+    protected Button addButton(String text, int x, int y, int w, int h, Runnable onPress) {
+        Button btn = Button.builder(Component.literal(text), b -> onPress.run())
+                .bounds(x, y, w, h)
                 .build();
-        addDrawableChild(btn);
+        addRenderableWidget(btn);
         return btn;
     }
 
@@ -46,8 +45,8 @@ public abstract class SpectraBaseScreen extends Screen {
         return width / 2;
     }
 
-    protected void drawCentered(DrawContext context, String text, int y, int color) {
-        context.drawCenteredTextWithShadow(textRenderer, Text.literal(text), width / 2, y, color);
+    protected void drawCentered(GuiGraphics context, String text, int y, int color) {
+        context.drawCenteredString(font, Component.literal(text), width / 2, y, color);
     }
 
     protected List<String> infoLines() {
@@ -64,7 +63,7 @@ public abstract class SpectraBaseScreen extends Screen {
         return lines;
     }
 
-    protected void drawInfo(DrawContext context, int startY) {
+    protected void drawInfo(GuiGraphics context, int startY) {
         int y = startY;
         for (String line : infoLines()) {
             drawCentered(context, line, y, 0xFFAAAAAA);
@@ -92,6 +91,6 @@ public abstract class SpectraBaseScreen extends Screen {
     }
 
     protected void backToMain() {
-        if (client != null) client.setScreen(new SpectraMainMenuScreen(snapshot));
+        if (minecraft != null) minecraft.setScreen(new SpectraMainMenuScreen(snapshot));
     }
 }

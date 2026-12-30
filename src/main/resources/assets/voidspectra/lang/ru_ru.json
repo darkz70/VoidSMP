@@ -62,5 +62,6 @@
   "spectra.info.base_none": "База: не задана",
   "spectra.msg.given": "§aВласть Спектры выдана игроку %s§a.",
   "spectra.msg.received": "§5Ты получил §fВласть Спектры§5! Нажми G.",
-  "spectra.msg.max_regiments": "§cЛимит полков достигнут (8)."
+  "spectra.msg.max_regiments": "§cЛимит полков достигнут (8).",
+  "key.category.voidspectra.spectra": "Власть Спектры"
 }
