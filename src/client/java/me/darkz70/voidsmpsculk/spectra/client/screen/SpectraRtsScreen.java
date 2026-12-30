@@ -22,6 +22,10 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     private int microIndex = 0;
     /** Выбранные кликом бойцы (RON-стиль): приказы уходят всем выбранным. */
     private final Set<Integer> microSelection = new LinkedHashSet<>();
+    // протяжка выборки рамкой
+    private boolean dragging = false;
+    private boolean dragShift = false;
+    private double dragStartX, dragStartY, dragCurX, dragCurY;
 
     public SpectraRtsScreen(SpectraSnapshot snapshot) {
         super("spectra.rts.title", snapshot);
@@ -108,13 +112,29 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     // выбрать (Shift — добавить в выбор), ПКМ — приказ выбранным по прицелу, колесо — зум камеры.
 
     @Override
+    public void mouseMoved(double mouseX, double mouseY) {
+        super.mouseMoved(mouseX, mouseY);
+        if (minecraft == null || minecraft.player == null) return;
+        // панорама к краям экрана, как в RON
+        double yawRad = Math.toRadians(minecraft.player.getYRot() + SpectraClientState.yawOffset);
+        double fx = -Math.sin(yawRad), fz = Math.cos(yawRad);
+        double rx = -Math.cos(yawRad), rz = -Math.sin(yawRad);
+        double step = 2.0;
+        if (mouseX < 28) { SpectraClientState.offsetX -= rx * step; SpectraClientState.offsetZ -= rz * step; }
+        if (mouseX > width - 28) { SpectraClientState.offsetX += rx * step; SpectraClientState.offsetZ += rz * step; }
+        if (mouseY < 28) { SpectraClientState.offsetX += fx * step; SpectraClientState.offsetZ += fz * step; }
+        if (mouseY > height - 28) { SpectraClientState.offsetX -= fx * step; SpectraClientState.offsetZ -= fz * step; }
+        SpectraClientState.clampOffset();
+    }
+
+    @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
         if (minecraft == null || minecraft.player == null) return false;
         boolean shift = (event.modifiers() & 1) != 0; // GLFW_MOD_SHIFT в модификаторах события
         int button = event.button();
         if (button == 0) {
-            Entity hit = raycastEntity();
+            Entity hit = raycastEntityAt(event.x(), event.y());
             if (hit instanceof SpectraSoldierEntity se && se.getSoldierId() > 0
                     && minecraft.player.getUUID().equals(se.getOwnerUuid())) {
                 int id = se.getSoldierId();
@@ -127,21 +147,21 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
                 init();
                 return true;
             }
-            if (!shift && !microSelection.isEmpty()) {
-                microSelection.clear();
-                clearWidgets();
-                init();
-            }
+            // пустое место — начинаем протяжку выборки рамкой, как в RON
+            dragging = true;
+            dragShift = shift;
+            dragStartX = dragCurX = event.x();
+            dragStartY = dragCurY = event.y();
             return true;
         }
         if (button == 1) {
             String ids = selectedIdsText();
             if (ids.isEmpty()) return true;
-            Entity target = raycastEntity();
+            Entity target = raycastEntityAt(event.x(), event.y());
             if (target != null && target.isAlive() && !(target instanceof SpectraSoldierEntity)) {
                 send(new SpectraPayloads.MenuActionPayload("rts_micro_attack", target.getId(), ids));
             } else {
-                BlockPos bp = raycastBlockPos();
+                BlockPos bp = raycastBlockPosAt(event.x(), event.y());
                 if (bp != null) {
                     send(new SpectraPayloads.MenuActionPayload("rts_micro_move", bp.getX(), bp.getY(), bp.getZ(), ids));
                 }
@@ -149,6 +169,53 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             return true;
         }
         return false;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (dragging) {
+            dragCurX = event.x();
+            dragCurY = event.y();
+            return true;
+        }
+        return super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (dragging && event.button() == 0) {
+            dragging = false;
+            finishBoxSelect();
+            return true;
+        }
+        return super.mouseReleased(event);
+    }
+
+    private void finishBoxSelect() {
+        double x0 = Math.min(dragStartX, dragCurX), x1 = Math.max(dragStartX, dragCurX);
+        double y0 = Math.min(dragStartY, dragCurY), y1 = Math.max(dragStartY, dragCurY);
+        boolean tiny = (x1 - x0) < 6 && (y1 - y0) < 6;
+        if (tiny) {
+            if (!dragShift && !microSelection.isEmpty()) {
+                microSelection.clear();
+                clearWidgets();
+                init();
+            }
+            return;
+        }
+        if (!dragShift) microSelection.clear();
+        if (minecraft == null || minecraft.level == null || minecraft.player == null) return;
+        double[] out = new double[2];
+        for (Entity e : minecraft.level.entitiesForRendering()) {
+            if (!(e instanceof SpectraSoldierEntity se) || se.getSoldierId() <= 0) continue;
+            if (!minecraft.player.getUUID().equals(se.getOwnerUuid())) continue;
+            Vec3 c = se.position().add(0, se.getBbHeight() * 0.5, 0);
+            if (projectToScreen(c, out) && out[0] >= x0 && out[0] <= x1 && out[1] >= y0 && out[1] <= y1) {
+                microSelection.add(se.getSoldierId());
+            }
+        }
+        clearWidgets();
+        init();
     }
 
     @Override
@@ -191,9 +258,65 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
         return SpectraClientState.rtsViewDir(minecraft.player.getYRot() + SpectraClientState.yawOffset);
     }
 
+    private double fovDegrees() {
+        try {
+            return minecraft.options.fov().get();
+        } catch (Throwable t) {
+            return 70.0;
+        }
+    }
+
+    private Vec3 cameraRight(Vec3 fwd) {
+        return new Vec3(-fwd.z, 0, fwd.x).normalize();
+    }
+
+    /** Луч из камеры через точку курсора (анпроекция без матриц: базис камеры известен). */
+    private Vec3 cursorRayDir(double mx, double my) {
+        float yaw = minecraft.player.getYRot() + SpectraClientState.yawOffset;
+        Vec3 fwd = SpectraClientState.rtsViewDir(yaw);
+        Vec3 right = cameraRight(fwd);
+        Vec3 up = right.cross(fwd);
+        double aspect = (double) Math.max(1, width) / Math.max(1, height);
+        double tanHalf = Math.tan(Math.toRadians(fovDegrees() * 0.5));
+        double ndcX = (mx / Math.max(1, width)) * 2.0 - 1.0;
+        double ndcY = 1.0 - (my / Math.max(1, height)) * 2.0;
+        return fwd.add(right.scale(ndcX * tanHalf * aspect)).add(up.scale(ndcY * tanHalf)).normalize();
+    }
+
+    /** Мировая точка -> экранные координаты (для рамки выбора). */
+    private boolean projectToScreen(Vec3 world, double[] out) {
+        Vec3 camPos = rayOrigin();
+        float yaw = minecraft.player.getYRot() + SpectraClientState.yawOffset;
+        Vec3 fwd = SpectraClientState.rtsViewDir(yaw);
+        Vec3 right = cameraRight(fwd);
+        Vec3 up = right.cross(fwd);
+        Vec3 v = world.subtract(camPos);
+        double z = v.dot(fwd);
+        if (z <= 0.1) return false;
+        double aspect = (double) Math.max(1, width) / Math.max(1, height);
+        double tanHalf = Math.tan(Math.toRadians(fovDegrees() * 0.5));
+        double ndcX = v.dot(right) / (z * tanHalf * aspect);
+        double ndcY = v.dot(up) / (z * tanHalf);
+        out[0] = (ndcX * 0.5 + 0.5) * width;
+        out[1] = (0.5 - ndcY * 0.5) * height;
+        return true;
+    }
+
+    private Entity raycastEntityAt(double mx, double my) {
+        return raycastEntityDir(cursorRayDir(mx, my));
+    }
+
+    private BlockPos raycastBlockPosAt(double mx, double my) {
+        return raycastBlockPosDir(cursorRayDir(mx, my));
+    }
+
     private BlockPos raycastBlockPos() {
+        return raycastBlockPosDir(rayDir());
+    }
+
+    private BlockPos raycastBlockPosDir(Vec3 d) {
         if (minecraft == null || minecraft.level == null) return null;
-        Vec3 o = rayOrigin(), d = rayDir();
+        Vec3 o = rayOrigin();
         for (double t = 0.5; t <= 96.0; t += 0.5) {
             Vec3 pt = o.add(d.scale(t));
             BlockPos bp = BlockPos.containing(pt);
@@ -203,8 +326,12 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     }
 
     private Entity raycastEntity() {
+        return raycastEntityDir(rayDir());
+    }
+
+    private Entity raycastEntityDir(Vec3 d) {
         if (minecraft == null || minecraft.level == null) return null;
-        Vec3 o = rayOrigin(), d = rayDir();
+        Vec3 o = rayOrigin();
         Entity best = null;
         double bestT = 96.0;
         for (Entity e : minecraft.level.entitiesForRendering()) {
@@ -226,8 +353,17 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     public void extractRenderState(GuiGraphicsExtractor context) {
         drawCentered(context, "§6Режим РТС", 24, 0xFFFFFF);
         drawInfo(context, 40);
-        drawCentered(context, "§8WASD — обзор, Q/E — поворот, колесо/пробел/shift — зум. ЛКМ по бойцу — выбрать (Shift+), ПКМ — приказ.", height / 2 + 104, 0xFF888888);
+        drawCentered(context, "§8WASD/края экрана — обзор, Q/E — поворот, колесо — зум. ЛКМ — боец, протяжка — рамка, ПКМ — приказ.", height / 2 + 104, 0xFF888888);
         drawCentered(context, "§8Тело заменено НПЦ-копией (игрок невидим): его смерть — ваша смерть. Генерал мёртв — РТС недоступен.", height / 2 + 116, 0xFF888888);
+        if (dragging) {
+            int x0 = (int) Math.min(dragStartX, dragCurX), x1 = (int) Math.max(dragStartX, dragCurX);
+            int y0 = (int) Math.min(dragStartY, dragCurY), y1 = (int) Math.max(dragStartY, dragCurY);
+            context.fill(x0, y0, x1, y1, 0x2A00FF88);
+            context.fill(x0, y0, x1, y0 + 1, 0xAA00FF88);
+            context.fill(x0, y1 - 1, x1, y1, 0xAA00FF88);
+            context.fill(x0, y0, x0 + 1, y1, 0xAA00FF88);
+            context.fill(x1 - 1, y0, x1, y1, 0xAA00FF88);
+        }
         super.extractRenderState(context);
     }
 }
