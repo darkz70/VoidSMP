@@ -266,11 +266,7 @@ public class SpectraSoldierEntity extends PathfinderMob {
 
     // ---------------- смерть/сохранение ----------------
 
-    /** Смерти бойцов не идут в общий чат: владелец получает spectra.msg.* лично (SpectraManager). */
-    @Override
-    protected boolean shouldShowDeathMessage() {
-        return false;
-    }
+    // TODO 26.4: хук подавления ванильного death-broadcast переименован — имя уточняется пробой CI.
 
     @Override
     public void die(DamageSource source) {
