@@ -114,7 +114,7 @@ jobs:
                   for j in range(max(0, i-4), min(len(lines), i+24)):
                       if j not in seen:
                           seen.add(j); win.append(lines[j])
-          errs = win[:220] if win else lines[:60]
+          errs = win[:60] if win else lines[:40]
 
           merged = None
           for pat in ("~/.gradle/caches/fabric-loom/**/minecraft-merged.jar", "~/.gradle/caches/fabric-loom/**/minecraft-client.jar"):
@@ -234,10 +234,10 @@ jobs:
                   "### gradle.properties\n```\n" + props + "\n```\n"
                   "### errors\n```\n" + "\n".join(errs) + "\n```\n\n"
                   "### merged entries\n```\n" + "\n".join(merged_entries[:120]) + "\n```\n\n"
-                  "### javap\n```\n" + "\n".join(javap_lines[:520]) + "\n```\n\n"
+                  "### javap\n```\n" + "\n".join(javap_lines[:200]) + "\n```\n\n"
                   "### fabric renderer entries\n```\n" + "\n".join(fab_lines) + "\n```\n\n"
-                  "### fabric javap\n```\n" + "\n".join(fabjavap[:160]) + "\n```\n\n"
-                  "### tail\n```\n" + "\n".join(lines[-50:]) + "\n```")[:60000]
+                  "### fabric javap\n```\n" + "\n".join(fabjavap[:280]) + "\n```\n\n"
+                  "### tail\n```\n" + "\n".join(lines[-15:]) + "\n```")[:60000]
           req = urllib.request.Request(
               "https://api.github.com/repos/${{ github.repository }}/issues/1/comments",
               data=json.dumps({"body": body}).encode(),
