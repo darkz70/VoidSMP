@@ -162,6 +162,12 @@ if (!holding) {
             // сверяем живые сущности каждые 20 тиков
             if (tickCounter % 20L == 0L) reconcile(player, army);
 
+            if (army.rtsReturn != null && !player.isDeadOrDying()) {
+                Vec3 rp = army.rtsReturn;
+                army.rtsReturn = null;
+                player.setDeltaMovement(Vec3.ZERO);
+                player.teleportTo(rp.x, rp.y, rp.z); // выход из РТС — обратно в своё тело на якоре
+            }
             if (army.rtsActive) {
                 tickRtsOwner(player, army);
             }
@@ -322,6 +328,7 @@ if (!holding) {
     }
 
     private static void exitRts(SpectraArmyData army) {
+        if (army.rtsAnchor != null) army.rtsReturn = army.rtsAnchor; // тело вернётся на якорь в след. тике
         army.rtsActive = false;
         army.rtsPanX = 0;
         army.rtsPanZ = 0;

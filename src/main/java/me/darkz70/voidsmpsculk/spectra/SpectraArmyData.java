@@ -32,6 +32,7 @@ public final class SpectraArmyData {
     public int rtsTargetEntityId = -1;       // цель армии в РТС (-1 = нет)
     public Vec3 retreatPoint = null;         // точка скручивания (по умолчанию — позиция владельца)
     public Vec3 rtsAnchor = null;            // где стоит тело владельца во время РТС
+    public transient Vec3 rtsReturn = null;  // точка возврата тела при выходе из РТС (якорь)
     public long lastOrderAt = 0L;            // последний приказ (для правила «10с -> скручивание»)
     public boolean wasSneaking = false;
     public long shiftWindowStart = 0L;

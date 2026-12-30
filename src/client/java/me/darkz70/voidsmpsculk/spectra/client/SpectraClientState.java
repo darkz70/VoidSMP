@@ -19,16 +19,40 @@ public final class SpectraClientState {
     public static volatile double offsetZ = 0.0;
     /** Поворот РТС-камеры клавишами Q/E (градусы от направления тела). */
     public static volatile float yawOffset = 0.0f;
+    /** Якорь РТС-камеры (позиция тела при входе в РТС): камера считается от якоря + пан,
+     *  а не от живого тела — серверные телепорты тела ради чанков больше не трясут картинку. */
+    public static volatile double anchorX = 0.0, anchorY = 0.0, anchorZ = 0.0;
+    public static volatile boolean anchorValid = false;
+    public static volatile long anchorEpoch = 0;
+    /** Антидубль выхода из РТС: Esc в экране (onClose) + Esc в клиентском тике. */
+    public static volatile long lastRtsExitSentMs = 0;
 
     private SpectraClientState() {}
 
     public static void applySnapshot(SpectraSnapshot snapshot) {
         latest = snapshot;
         if (snapshot != null) {
-            if (snapshot.rtsActive && !rtsActive) resetOffset();
+            if (snapshot.rtsActive && !rtsActive) {
+                resetOffset();
+                net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+                if (mc != null && mc.player != null) captureAnchor(mc.player.position());
+            }
             rtsActive = snapshot.rtsActive;
-            if (!rtsActive) resetOffset();
+            if (!rtsActive) { resetOffset(); anchorValid = false; }
         }
+    }
+
+    public static void captureAnchor(net.minecraft.world.phys.Vec3 pos) {
+        anchorX = pos.x;
+        anchorY = pos.y;
+        anchorZ = pos.z;
+        anchorValid = true;
+        anchorEpoch++;
+    }
+
+    /** База РТС-камеры: якорь + клиентский пан (Y задаёт террейн под точкой обзора). */
+    public static net.minecraft.world.phys.Vec3 anchorBase(double baseY) {
+        return new net.minecraft.world.phys.Vec3(anchorX + offsetX, baseY, anchorZ + offsetZ);
     }
 
     public static void resetOffset() {

@@ -34,6 +34,13 @@ public class SpectraMainMenuScreen extends SpectraBaseScreen {
         addButton("§eТочка базы = здесь", x, y, w, 20, () ->
                 send(new SpectraPayloads.MenuActionPayload("set_base")));
         y += 24;
+        if (snapshot != null && snapshot.rtsActive) {
+            addButton("§cВыйти из РТС", x, y, w, 20, () -> {
+                send(new SpectraPayloads.MenuActionPayload("rts_exit"));
+                if (minecraft != null) minecraft.setScreenAndShow(null);
+            });
+            y += 24;
+        }
         addButton("§7Закрыть", x, y, w, 20, () -> {
             if (minecraft != null) minecraft.setScreenAndShow(null);
         });

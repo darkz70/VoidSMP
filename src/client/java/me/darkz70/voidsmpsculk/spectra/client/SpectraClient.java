@@ -1,6 +1,7 @@
 package me.darkz70.voidsmpsculk.spectra.client;
 
 import me.darkz70.voidsmpsculk.spectra.client.screen.SpectraBaseScreen;
+import me.darkz70.voidsmpsculk.spectra.client.screen.SpectraRtsScreen;
 import me.darkz70.voidsmpsculk.spectra.client.screen.SpectraMainMenuScreen;
 import me.darkz70.voidsmpsculk.spectra.entity.SpectraEntities;
 import me.darkz70.voidsmpsculk.spectra.network.SpectraPayloads;
@@ -76,6 +77,7 @@ public class SpectraClient implements ClientModInitializer {
 
             if (SpectraClientState.rtsActive) {
                 tickRtsCameraInput(client);
+                tickRtsExitKey();
             }
         });
     }
@@ -86,9 +88,27 @@ public class SpectraClient implements ClientModInitializer {
         if (client == null) return;
         if (snapshot.openMain) {
             client.setScreenAndShow(new SpectraMainMenuScreen(snapshot));
+        } else if (!SpectraClientState.rtsActive
+                && SpectraClientState.activeBaseScreen instanceof SpectraRtsScreen) {
+            client.setScreenAndShow(null); // РТС выключен (сервер) — РТС-экран больше не нужен
         } else if (SpectraClientState.activeBaseScreen != null) {
             SpectraClientState.activeBaseScreen.setSnapshot(snapshot);
         }
+    }
+
+    private static boolean prevEscDown = false;
+
+    /** Esc в РТС = выход из РТС (страховка к onClose экрана РТС; антидубль 500мс там же). */
+    private static void tickRtsExitKey() {
+        boolean esc = InputConstants.isKeyDown(InputConstants.getKey("key.keyboard.escape").getValue());
+        if (esc && !prevEscDown) {
+            long now = System.currentTimeMillis();
+            if (now - SpectraClientState.lastRtsExitSentMs > 500) {
+                SpectraClientState.lastRtsExitSentMs = now;
+                ClientPlayNetworking.send(new SpectraPayloads.MenuActionPayload("rts_exit"));
+            }
+        }
+        prevEscDown = esc;
     }
 
     /** WASD — пан обзора (±150), пробел/shift — зум камеры относительно тела. */

@@ -109,8 +109,10 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             if (minecraft != null) minecraft.setScreenAndShow(null);
         });
         y += 24;
-        addButton("§7Выйти из РТС", x, y, w, 20, () ->
-                send(new SpectraPayloads.MenuActionPayload("rts_exit")));
+        addButton("§cВыйти из РТС (Esc)", x, y, w, 20, () -> {
+            sendExitRts();
+            if (minecraft != null) minecraft.setScreenAndShow(null);
+        });
         y += 24;
         addButton("§7Назад", x, y, w, 20, this::backToMain);
         contentBottom = y + 20 + scrollOff;
@@ -143,6 +145,22 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             this.argb = rgb;
             this.until = System.currentTimeMillis() + 600;
         }
+    }
+
+    /** Приказ серверу выйти из РТС (антидубль: кнопка / Esc экрана / Esc в клиентском тике). */
+    private void sendExitRts() {
+        long now = System.currentTimeMillis();
+        if (now - SpectraClientState.lastRtsExitSentMs > 500) {
+            SpectraClientState.lastRtsExitSentMs = now;
+            send(new SpectraPayloads.MenuActionPayload("rts_exit"));
+        }
+    }
+
+    /** Esc в РТС-экране = выход из РТС целиком (а не только закрытие экрана). */
+    @Override
+    public void onClose() {
+        sendExitRts();
+        super.onClose();
     }
 
     @Override
@@ -737,7 +755,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     public void extractRenderState(GuiGraphicsExtractor context) {
         drawCentered(context, "§6Режим РТС", 24, 0xFFFFFF);
         drawInfo(context, 40);
-        drawCentered(context, "§8WASD/края/MMB — обзор, Q/E и Alt+ПКМ — поворот, колесо — зум. ЛКМ — боец, рамка — группа, ПКМ — приказ, Alt+ПКМ клик — в бой.", height / 2 + 104, 0xFF888888);
+        drawCentered(context, "§8WASD/края/MMB — обзор, Q/E и Alt+ПКМ — поворот, колесо — зум. ЛКМ — боец, рамка — группа, ПКМ — приказ, Alt+ПКМ клик — в бой. Esc — выход из РТС.", height / 2 + 104, 0xFF888888);
         drawCentered(context, "§8Тело заменено НПЦ-копией (игрок невидим): его смерть — ваша смерть. Генерал мёртв — РТС недоступен.", height / 2 + 116, 0xFF888888);
         if (dragMode == 1) {
             int x0 = (int) Math.min(dragStartX, dragCurX), x1 = (int) Math.max(dragStartX, dragCurX);
