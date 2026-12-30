@@ -26,6 +26,7 @@ public class SpectraClient implements ClientModInitializer {
     public static KeyMapping rtsForward, rtsBack, rtsLeft, rtsRight, rtsUp, rtsDown, rtsRotL, rtsRotR;
     public static KeyMapping rtsStop, rtsCtrl;
     public static final java.util.List<KeyMapping> rtsGroupKeys = new java.util.ArrayList<>();
+    public static final java.util.List<KeyMapping> rtsBookmarks = new java.util.ArrayList<>();
     private static final KeyMapping.Category MENU_CATEGORY =
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath("voidspectra", "spectra"));
 
@@ -56,6 +57,10 @@ public class SpectraClient implements ClientModInitializer {
         for (int i = 1; i <= 9; i++) {
             rtsGroupKeys.add(new KeyMapping("key.voidspectra.rts_group_" + i,
                     InputConstants.getKey("key.keyboard." + i).getValue(), MENU_CATEGORY));
+        }
+        for (int i = 1; i <= 4; i++) {
+            rtsBookmarks.add(new KeyMapping("key.voidspectra.rts_bookmark_" + i,
+                    InputConstants.getKey("key.keyboard.f" + i).getValue(), MENU_CATEGORY));
         }
 
         ClientPlayNetworking.registerGlobalReceiver(

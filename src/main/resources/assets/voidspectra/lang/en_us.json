@@ -75,7 +75,6 @@
   "spectra.msg.rts_body_dead": "Your RTS NPC body died — a new copy will appear",
   "key.voidspectra.rts_rot_l": "RTS: rotate left",
   "key.voidspectra.rts_rot_r": "RTS: rotate right",
-
   "key.voidspectra.rts_stop": "RTS: stop",
   "key.voidspectra.rts_ctrl": "RTS: group modifier (Ctrl)",
   "key.voidspectra.rts_group_1": "RTS: group 1",
@@ -86,5 +85,9 @@
   "key.voidspectra.rts_group_6": "RTS: group 6",
   "key.voidspectra.rts_group_7": "RTS: group 7",
   "key.voidspectra.rts_group_8": "RTS: group 8",
-  "key.voidspectra.rts_group_9": "RTS: group 9"
+  "key.voidspectra.rts_group_9": "RTS: group 9",
+  "key.voidspectra.rts_bookmark_1": "RTS: camera bookmark 1",
+  "key.voidspectra.rts_bookmark_2": "RTS: camera bookmark 2",
+  "key.voidspectra.rts_bookmark_3": "RTS: camera bookmark 3",
+  "key.voidspectra.rts_bookmark_4": "RTS: camera bookmark 4"
 }

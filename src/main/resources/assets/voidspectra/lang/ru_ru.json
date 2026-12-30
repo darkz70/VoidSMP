@@ -75,7 +75,6 @@
   "spectra.msg.rts_body_dead": "НПЦ-тело в РТС погибло — появится новая копия",
   "key.voidspectra.rts_rot_l": "РТС: повернуть влево",
   "key.voidspectra.rts_rot_r": "РТС: повернуть вправо",
-
   "key.voidspectra.rts_stop": "РТС: стоп",
   "key.voidspectra.rts_ctrl": "РТС: модификатор групп (Ctrl)",
   "key.voidspectra.rts_group_1": "РТС: группа 1",
@@ -86,5 +85,9 @@
   "key.voidspectra.rts_group_6": "РТС: группа 6",
   "key.voidspectra.rts_group_7": "РТС: группа 7",
   "key.voidspectra.rts_group_8": "РТС: группа 8",
-  "key.voidspectra.rts_group_9": "РТС: группа 9"
+  "key.voidspectra.rts_group_9": "РТС: группа 9",
+  "key.voidspectra.rts_bookmark_1": "РТС: закладка камеры 1",
+  "key.voidspectra.rts_bookmark_2": "РТС: закладка камеры 2",
+  "key.voidspectra.rts_bookmark_3": "РТС: закладка камеры 3",
+  "key.voidspectra.rts_bookmark_4": "РТС: закладка камеры 4"
 }

@@ -123,6 +123,27 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     private final java.util.Map<Integer, java.util.Set<Integer>> controlGroups = new java.util.HashMap<>();
     private final boolean[] prevDigit = new boolean[10];
     private boolean prevStop = false;
+    // позиция курсора (для непрерывной панорамы к краям в tick, как в RON)
+    private double lastMouseX = -1, lastMouseY = -1;
+    // плавный перелёт камеры (миникарта/закладки)
+    private double animFromX, animFromZ, animToX, animToZ;
+    private long animStartMs = 0;
+    // закладки камеры F1-F4: [offsetX, offsetZ, yawOffset, offsetY]
+    private final java.util.Map<Integer, double[]> bookmarks = new java.util.HashMap<>();
+    private final boolean[] prevBookmark = new boolean[5];
+    // маркеры приказов в мире (зелёный=идти, красный=атака, оранжевый=attack-move)
+    private final java.util.List<OrderMarker> orderMarkers = new java.util.ArrayList<>();
+
+    private static final class OrderMarker {
+        final Vec3 pos;
+        final long until;
+        final int argb;
+        OrderMarker(Vec3 pos, int rgb) {
+            this.pos = pos;
+            this.argb = rgb;
+            this.until = System.currentTimeMillis() + 600;
+        }
+    }
 
     @Override
     public void tick() {
@@ -154,22 +175,16 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             if (!ids.isEmpty()) send(new SpectraPayloads.MenuActionPayload("rts_stop", ids));
         }
         prevStop = stopDown;
+        stepPanAnim();
+        stepEdgePan();
+        handleBookmarks();
     }
 
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
         super.mouseMoved(mouseX, mouseY);
-        if (minecraft == null || minecraft.player == null) return;
-        // панорама к краям экрана, как в RON
-        double yawRad = Math.toRadians(minecraft.player.getYRot() + SpectraClientState.yawOffset);
-        double fx = -Math.sin(yawRad), fz = Math.cos(yawRad);
-        double rx = -Math.cos(yawRad), rz = -Math.sin(yawRad);
-        double step = 2.0;
-        if (mouseX < 28) { SpectraClientState.offsetX -= rx * step; SpectraClientState.offsetZ -= rz * step; }
-        if (mouseX > width - 28) { SpectraClientState.offsetX += rx * step; SpectraClientState.offsetZ += rz * step; }
-        if (mouseY < 28) { SpectraClientState.offsetX += fx * step; SpectraClientState.offsetZ += fz * step; }
-        if (mouseY > height - 28) { SpectraClientState.offsetX -= fx * step; SpectraClientState.offsetZ -= fz * step; }
-        SpectraClientState.clampOffset();
+        lastMouseX = mouseX;
+        lastMouseY = mouseY;
     }
 
     @Override
@@ -185,6 +200,10 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             dragCurY = event.y();
             return true;
         }
+        if (button == 0 && !alt && isOverMinimap(event.x(), event.y())) {
+            jumpToMinimap(event.x(), event.y());
+            return true;
+        }
         if (button == 0) {
             if (alt) { // Alt+ЛКМ — панорама вместо выбора (RON)
                 dragMode = 2;
@@ -196,6 +215,27 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             if (hit instanceof SpectraSoldierEntity se && se.getSoldierId() > 0
                     && minecraft.player.getUUID().equals(se.getOwnerUuid())) {
                 int id = se.getSoldierId();
+                if (doubleClick) {
+                    // двойной клик: выбрать всех своих того же тира на экране (RON)
+                    microSelection.clear();
+                    if (se.isGeneralEntity()) {
+                        microSelection.add(id);
+                    } else {
+                        Integer tier = tierOf(id);
+                        if (tier != null && snapshot != null) {
+                            for (SpectraSnapshot.SoldierView v : snapshot.soldiers) {
+                                if (!v.general && v.tier == tier) microSelection.add(v.id);
+                            }
+                        }
+                        if (microSelection.isEmpty()) microSelection.add(id);
+                    }
+                    int idx = indexOfSoldier(id);
+                    if (idx >= 0) microIndex = idx;
+                    clearWidgets();
+                    init();
+                    playClick(1.4f);
+                    return true;
+                }
                 if (!shift) microSelection.clear();
                 if (microSelection.contains(id)) microSelection.remove(id);
                 else microSelection.add(id);
@@ -203,6 +243,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
                 if (idx >= 0) microIndex = idx;
                 clearWidgets();
                 init();
+                playClick(1.3f);
                 return true;
             }
             // пустое место — начинаем протяжку выборки рамкой, как в RON
@@ -228,14 +269,17 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             boolean ordered = false;
             if (target != null && target.isAlive() && !(target instanceof SpectraSoldierEntity)) {
                 send(new SpectraPayloads.MenuActionPayload("rts_micro_attack", target.getId(), ids));
+                spawnMarker(target.position(), 0xFF3333);
                 ordered = true;
             } else {
                 BlockPos bp = raycastBlockPosAt(event.x(), event.y());
                 if (bp != null) {
                     send(new SpectraPayloads.MenuActionPayload("rts_micro_move", bp.getX(), bp.getY(), bp.getZ(), ids));
+                    spawnMarker(new Vec3(bp.getX() + 0.5, bp.getY() + 1.0, bp.getZ() + 0.5), 0x33FF66);
                     ordered = true;
                 }
             }
+            if (ordered) playClick(0.9f);
             if (ordered && minecraft != null) minecraft.setScreenAndShow(null); // приказ отдан — экран закрываем
             if (!ordered) markInvalid(event.x(), event.y());
             return true;
@@ -269,6 +313,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
         double yawRad = Math.toRadians(minecraft.player.getYRot() + SpectraClientState.yawOffset);
         double fx = -Math.sin(yawRad), fz = Math.cos(yawRad);
         double rx = -Math.cos(yawRad), rz = -Math.sin(yawRad);
+        animStartMs = 0;
         SpectraClientState.offsetX -= (rx * dx - fx * dy) * scale;
         SpectraClientState.offsetZ -= (rz * dx - fz * dy) * scale;
         SpectraClientState.clampOffset();
@@ -308,7 +353,192 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             return;
         }
         send(new SpectraPayloads.MenuActionPayload("rts_micro_attackmove", bp.getX(), bp.getY(), bp.getZ(), ids));
+        spawnMarker(new Vec3(bp.getX() + 0.5, bp.getY() + 1.0, bp.getZ() + 0.5), 0xFFAA33);
+        playClick(1.0f);
         if (minecraft != null) minecraft.setScreenAndShow(null);
+    }
+
+    private void stepEdgePan() {
+        if (minecraft == null || minecraft.player == null || lastMouseX < 0) return;
+        double yawRad = Math.toRadians(minecraft.player.getYRot() + SpectraClientState.yawOffset);
+        double fx = -Math.sin(yawRad), fz = Math.cos(yawRad);
+        double rx = -Math.cos(yawRad), rz = -Math.sin(yawRad);
+        double step = Math.max(0.4, SpectraClientState.orthoHeight() * 0.02);
+        boolean moved = false;
+        if (lastMouseX < 28) { SpectraClientState.offsetX -= rx * step; SpectraClientState.offsetZ -= rz * step; moved = true; }
+        if (lastMouseX > width - 28) { SpectraClientState.offsetX += rx * step; SpectraClientState.offsetZ += rz * step; moved = true; }
+        if (lastMouseY < 28) { SpectraClientState.offsetX += fx * step; SpectraClientState.offsetZ += fz * step; moved = true; }
+        if (lastMouseY > height - 28) { SpectraClientState.offsetX -= fx * step; SpectraClientState.offsetZ -= fz * step; moved = true; }
+        if (moved) {
+            animStartMs = 0;
+            SpectraClientState.clampOffset();
+        }
+    }
+
+    private void startPanAnim(double toX, double toZ) {
+        animFromX = SpectraClientState.offsetX;
+        animFromZ = SpectraClientState.offsetZ;
+        animToX = Math.max(-150.0, Math.min(150.0, toX));
+        animToZ = Math.max(-150.0, Math.min(150.0, toZ));
+        animStartMs = System.currentTimeMillis();
+    }
+
+    private void stepPanAnim() {
+        if (animStartMs == 0) return;
+        double t = (System.currentTimeMillis() - animStartMs) / 400.0;
+        if (t >= 1.0) {
+            SpectraClientState.offsetX = animToX;
+            SpectraClientState.offsetZ = animToZ;
+            animStartMs = 0;
+        } else {
+            double s = t * t * (3.0 - 2.0 * t);
+            SpectraClientState.offsetX = animFromX + (animToX - animFromX) * s;
+            SpectraClientState.offsetZ = animFromZ + (animToZ - animFromZ) * s;
+        }
+        SpectraClientState.clampOffset();
+    }
+
+    private void handleBookmarks() {
+        boolean ctrl = SpectraClient.rtsCtrl != null && SpectraClient.rtsCtrl.isDown();
+        for (int i = 1; i <= 4; i++) {
+            KeyMapping km = (SpectraClient.rtsBookmarks != null && i - 1 < SpectraClient.rtsBookmarks.size())
+                    ? SpectraClient.rtsBookmarks.get(i - 1) : null;
+            boolean down = km != null && km.isDown();
+            if (down && !prevBookmark[i]) {
+                double[] b = bookmarks.get(i);
+                if (ctrl || b == null) {
+                    bookmarks.put(i, new double[]{SpectraClientState.offsetX, SpectraClientState.offsetZ,
+                            SpectraClientState.yawOffset, SpectraClientState.offsetY});
+                } else {
+                    SpectraClientState.yawOffset = (float) b[2];
+                    SpectraClientState.offsetY = b[3];
+                    startPanAnim(b[0], b[1]);
+                }
+            }
+            prevBookmark[i] = down;
+        }
+    }
+
+    private Integer tierOf(int id) {
+        if (snapshot == null) return null;
+        for (SpectraSnapshot.SoldierView v : snapshot.soldiers) {
+            if (v.id == id) return v.tier;
+        }
+        return null;
+    }
+
+    private void playClick(float pitch) {
+        try {
+            if (minecraft != null) {
+                minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                        net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, pitch));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void spawnMarker(Vec3 pos, int rgb) {
+        orderMarkers.add(new OrderMarker(pos, rgb | 0xFF000000));
+        if (orderMarkers.size() > 6) orderMarkers.remove(0);
+    }
+
+    private void drawOrderMarkers(GuiGraphicsExtractor context) {
+        long now = System.currentTimeMillis();
+        orderMarkers.removeIf(m -> now > m.until);
+        if (minecraft == null || minecraft.level == null) return;
+        double[] out = new double[2];
+        for (OrderMarker m : orderMarkers) {
+            if (!projectToScreen(m.pos, out)) continue;
+            double life = (m.until - now) / 600.0;
+            int alpha = (int) (255 * Math.max(0.0, Math.min(1.0, life)));
+            int col = (alpha << 24) | (m.argb & 0xFFFFFF);
+            int s = (int) (5 + 13 * (1.0 - life));
+            int cx = (int) out[0], cy = (int) out[1];
+            for (int i = -s; i <= s; i++) {
+                context.fill(cx + i, cy - s + Math.abs(i), cx + i + 1, cy - s + Math.abs(i) + 1, col);
+                context.fill(cx + i, cy + s - Math.abs(i), cx + i + 1, cy + s - Math.abs(i) + 1, col);
+            }
+        }
+    }
+
+    // Миникарта как в RON: террейn, точки юнитов, рамка обзора; клик — перелёт камеры.
+    private static final int MAP_SIZE = 110;
+    private static final int MAP_SPAN = 256;
+
+    private boolean isOverMinimap(double mx, double my) {
+        int x0 = 12, y0 = height - MAP_SIZE - 12;
+        return mx >= x0 && mx < x0 + MAP_SIZE && my >= y0 && my < y0 + MAP_SIZE;
+    }
+
+    private void jumpToMinimap(double mx, double my) {
+        double dx = (mx - (12 + MAP_SIZE / 2.0)) * ((double) MAP_SPAN / MAP_SIZE);
+        double dz = (my - (height - MAP_SIZE - 12 + MAP_SIZE / 2.0)) * ((double) MAP_SPAN / MAP_SIZE);
+        startPanAnim(SpectraClientState.offsetX + dx, SpectraClientState.offsetZ + dz);
+    }
+
+    private void drawMinimap(GuiGraphicsExtractor context) {
+        if (minecraft == null || minecraft.level == null || minecraft.player == null) return;
+        int mx = 12, my = height - MAP_SIZE - 12;
+        Vec3 c = minecraft.player.position();
+        context.fill(mx, my, mx + MAP_SIZE, my + MAP_SIZE, 0xCC0A0A0A);
+        int cells = 16;
+        int cell = MAP_SIZE / cells;
+        for (int i = 0; i < cells; i++) {
+            for (int j = 0; j < cells; j++) {
+                int wx = (int) Math.floor(c.x) + (i - cells / 2) * (MAP_SPAN / cells);
+                int wz = (int) Math.floor(c.z) + (j - cells / 2) * (MAP_SPAN / cells);
+                BlockPos hp = minecraft.level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, new BlockPos(wx, 0, wz));
+                int col = minimapColor(minecraft.level.getBlockState(hp.below()));
+                context.fill(mx + i * cell, my + j * cell, mx + i * cell + cell, my + j * cell + cell, col);
+            }
+        }
+        for (Entity e : minecraft.level.entitiesForRendering()) {
+            int col = 0;
+            int sz = 3;
+            if (e instanceof SpectraSoldierEntity se && se.getSoldierId() > 0
+                    && minecraft.player.getUUID().equals(se.getOwnerUuid())) {
+                col = se.isGeneralEntity() ? 0xFF33DDFF : 0xFF33FF66;
+                sz = se.isGeneralEntity() ? 4 : 3;
+            } else if (e instanceof net.minecraft.world.entity.player.Player) {
+                if (e == minecraft.player) continue;
+                col = 0xFFFF3333;
+            } else if (e instanceof net.minecraft.world.entity.monster.Monster) {
+                col = 0xFFFF9933;
+            }
+            if (col == 0) continue;
+            double dx = e.getX() - c.x, dz = e.getZ() - c.z;
+            if (Math.abs(dx) > MAP_SPAN / 2.0 || Math.abs(dz) > MAP_SPAN / 2.0) continue;
+            int px = mx + (int) ((dx / MAP_SPAN + 0.5) * MAP_SIZE);
+            int py = my + (int) ((dz / MAP_SPAN + 0.5) * MAP_SIZE);
+            context.fill(px - sz / 2, py - sz / 2, px - sz / 2 + sz, py - sz / 2 + sz, col);
+        }
+        double orthoH = SpectraClientState.orthoHeight();
+        double aspect = (double) Math.max(1, width) / Math.max(1, height);
+        int vw = (int) (orthoH * aspect / MAP_SPAN * MAP_SIZE);
+        int vh = (int) (orthoH / MAP_SPAN * MAP_SIZE);
+        int cx = mx + MAP_SIZE / 2, cy = my + MAP_SIZE / 2;
+        int frame = 0x99FFFFFF;
+        context.fill(cx - vw / 2, cy - vh / 2, cx + vw / 2, cy - vh / 2 + 1, frame);
+        context.fill(cx - vw / 2, cy + vh / 2 - 1, cx + vw / 2, cy + vh / 2, frame);
+        context.fill(cx - vw / 2, cy - vh / 2, cx - vw / 2 + 1, cy + vh / 2, frame);
+        context.fill(cx + vw / 2 - 1, cy - vh / 2, cx + vw / 2, cy + vh / 2, frame);
+        context.fill(mx, my, mx + MAP_SIZE, my + 1, 0xFF555555);
+        context.fill(mx, my + MAP_SIZE - 1, mx + MAP_SIZE, my + MAP_SIZE, 0xFF555555);
+        context.fill(mx, my, mx + 1, my + MAP_SIZE, 0xFF555555);
+        context.fill(mx + MAP_SIZE - 1, my, mx + MAP_SIZE, my + MAP_SIZE, 0xFF555555);
+    }
+
+    private int minimapColor(net.minecraft.world.level.block.state.BlockState st) {
+        try {
+            if (!st.getFluidState().isEmpty()) {
+                return st.getFluidState().isSourceOfType(net.minecraft.world.level.material.Fluids.LAVA) ? 0xFFE65C00 : 0xFF2A4FD7;
+            }
+            if (st.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)) return 0xFF3E7A2E;
+            if (st.is(net.minecraft.world.level.block.Blocks.SAND) || st.is(net.minecraft.world.level.block.Blocks.RED_SAND)) return 0xFFD9C98A;
+            return 0xFF5A5A4A;
+        } catch (Throwable t) {
+            return 0xFF3A3A3A;
+        }
     }
 
     private void markInvalid(double x, double y) {
@@ -334,6 +564,16 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             context.fill(cx - s, cy + s - t, cx - s + 1, cy + s, col);
             context.fill(cx + s - t, cy + s - 1, cx + s, cy + s, col);
             context.fill(cx + s - 1, cy + s - t, cx + s, cy + s, col);
+            // HP-бар над выбранным, как у юнитов в RON
+            float frac = se.getMaxHealth() > 0 ? se.getHealth() / se.getMaxHealth() : 1.0f;
+            int bw = 26;
+            int bx = cx - bw / 2, by = cy - 15;
+            context.fill(bx, by, bx + bw, by + 3, 0xAA000000);
+            int fw = (int) (bw * frac);
+            if (fw > 0) {
+                int barCol = frac > 0.5f ? 0xFF33FF66 : (frac > 0.25f ? 0xFFFFCC33 : 0xFFFF3333);
+                context.fill(bx, by, bx + fw, by + 3, barCol);
+            }
         }
     }
 
@@ -517,5 +757,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
         drawSelectionMarkers(context);
         drawInvalidMark(context);
         super.extractRenderState(context);
+        drawOrderMarkers(context);
+        drawMinimap(context);
     }
 }
