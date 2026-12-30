@@ -18,6 +18,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
@@ -127,6 +128,7 @@ public final class SpectraManager {
 if (!holding) {
                 if (army != null) {
                     if (army.rtsActive) exitRts(army);
+                    syncOwnerBody(player, army); // уберёт тело РТС и вернёт видимость
                     // Армия слушается, только пока владелец держит Власть: останавливаем всех бойцов.
                     for (SpectraArmyData.SoldierData s : army.soldiers) {
                         if (s.entity != null && s.entity.isAlive()) s.entity.stopMoving();
@@ -154,6 +156,7 @@ if (!holding) {
             if (army.rtsActive) {
                 tickRtsOwner(player, army);
             }
+            syncOwnerBody(player, army);
 
             // ИИ бойцов
             for (SpectraArmyData.SoldierData s : army.soldiers) {
@@ -217,6 +220,89 @@ if (!holding) {
         }
     }
 
+    /**
+     * НПЦ-тело владельца в РТС (как просил Лёша, вид — по аналогии с Reign of Nether):
+     * на месте тела стоит копия с тем же ником, скином (клиент) и снаряжением;
+     * сам игрок невидим. Смерть тела = смерть игрока (см. onOwnerBodyDeath).
+     */
+    private static void syncOwnerBody(ServerPlayer player, SpectraArmyData army) {
+        boolean want = army.rtsActive && !player.isDeadOrDying();
+        SpectraSoldierEntity body = army.ownerBody;
+        if (!want) {
+            if (body != null) {
+                body.discard();
+                army.ownerBody = null;
+            }
+            if (player.isInvisible()) player.setInvisible(false);
+            return;
+        }
+        if (body == null || body.isRemoved() || !body.isAlive()) {
+            body = findExistingOwnerBody(player);
+        }
+        if (body == null || body.isRemoved() || !body.isAlive()) {
+            body = spawnOwnerBody(player, army);
+        }
+        if (body == null) return;
+        army.ownerBody = body;
+        if (!player.isInvisible()) player.setInvisible(true);
+        if (tickCounter % 20L == 0L) copyPlayerEquipment(player, body);
+    }
+
+    private static SpectraSoldierEntity findExistingOwnerBody(ServerPlayer player) {
+        if (!(player.level() instanceof ServerLevel level)) return null;
+        for (Entity ent : level.getAllEntities()) {
+            if (ent instanceof SpectraSoldierEntity e && player.getUUID().equals(e.getOwnerBodyUuid())) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    private static SpectraSoldierEntity spawnOwnerBody(ServerPlayer player, SpectraArmyData army) {
+        if (!(player.level() instanceof ServerLevel level)) return null;
+        SpectraSoldierEntity body = new SpectraSoldierEntity(SpectraEntities.SPECTRA_SOLDIER, level);
+        body.snapTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+        body.bind(army.owner, -2, false);
+        body.setOwnerBodyUuid(player.getUUID());
+        var pMax = player.getAttribute(Attributes.MAX_HEALTH);
+        double hp = pMax != null ? pMax.getBaseValue() : SpectraConfig.OWNER_MAX_HEALTH;
+        var bMax = body.getAttribute(Attributes.MAX_HEALTH);
+        if (bMax != null) bMax.setBaseValue(hp);
+        body.setHealth(player.getHealth());
+        body.setCustomName(player.getName());
+        body.setCustomNameVisible(true);
+        copyPlayerEquipment(player, body);
+        level.addFreshEntity(body);
+        msg(player, "spectra.msg.rts_body");
+        return body;
+    }
+
+    private static void copyPlayerEquipment(ServerPlayer player, SpectraSoldierEntity body) {
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack s = player.getItemBySlot(slot);
+            body.setItemSlot(slot, s == null ? ItemStack.EMPTY : s.copy());
+        }
+    }
+
+    /** Смерть НПЦ-тела в РТС убивает самого игрока. */
+    public static void onOwnerBodyDeath(SpectraSoldierEntity body) {
+        UUID ownerUuid = body.getOwnerBodyUuid();
+        if (ownerUuid == null) return;
+        if (!(body.level() instanceof ServerLevel level)) return;
+        MinecraftServer server = level.getServer();
+        if (server == null) return;
+        ServerPlayer owner = server.getPlayerList().getPlayer(ownerUuid);
+        if (owner == null) return;
+        SpectraArmyData army = SpectraStore.get(ownerUuid);
+        if (army != null) {
+            army.ownerBody = null;
+            if (army.rtsActive) exitRts(army);
+        }
+        if (owner.isAlive()) {
+            owner.hurtServer(level, level.damageSources().genericKill(), Float.MAX_VALUE);
+        }
+    }
+
     private static void exitRts(SpectraArmyData army) {
         army.rtsActive = false;
         army.rtsTargetEntityId = -1;
@@ -234,6 +320,7 @@ if (!holding) {
         if (!data.general && data.regimentId >= 0) {
             SpectraArmyData.RegimentData reg = army.regimentById(data.regimentId);
             if (reg != null && !reg.enabled) {
+                e.setTerrainAssist(false);
                 e.stopMoving();
                 return;
             }
@@ -241,6 +328,7 @@ if (!holding) {
 
         // Микро-контроль (РТС): личный приказ этому бойцу важнее общих режимов армии.
         if (data.microGoal != null || data.microTargetId != null) {
+            e.setTerrainAssist(true); // идёт к цели по приказу — можно ломать/строить
             if (data.microTargetId != null) {
                 LivingEntity mt = null;
                 if (e.level() instanceof ServerLevel lvl) {
@@ -317,6 +405,8 @@ if (!holding) {
         }
 
         if (target == null) target = nearestHostileMob(e);
+        // Строить/ломать разрешаем только к боевой цели или в РТС-режиме; обычное следование — нет.
+        e.setTerrainAssist(army.rtsActive || target != null);
 
         if (target != null && target.isAlive()) {
             double dist = e.position().distanceTo(target.position());
@@ -572,7 +662,7 @@ if (!holding) {
         return sb.toString().trim();
     }
 
-    /** Генерал всегда Obsessed_Spectra; обычный боец — ник, если задан, иначе никакого ника. */
+    /** Генерал всегда Obsessed_Spectra; обычный боец — ник, если задан, иначе «___». */
     private static void applySoldierName(SpectraSoldierEntity e, SpectraArmyData.SoldierData d) {
         if (d.general) {
             e.setCustomName(Component.literal(SpectraConfig.GENERAL_NAME));
@@ -581,8 +671,8 @@ if (!holding) {
             e.setCustomName(Component.literal(d.name));
             e.setCustomNameVisible(true);
         } else {
-            e.setCustomName(null);
-            e.setCustomNameVisible(false);
+            e.setCustomName(Component.literal("___"));
+            e.setCustomNameVisible(true);
         }
     }
 

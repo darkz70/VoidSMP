@@ -24,7 +24,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     protected void init() {
         int w = 220;
         int x = centerX() - w / 2;
-        int y = height / 2 - 70;
+        int y = height / 2 - 70 - scrollOff;
         int mode = snapshot == null ? -1 : snapshot.rtsMode;
         boolean active = snapshot != null && snapshot.rtsActive;
 
@@ -93,23 +93,17 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
                 send(new SpectraPayloads.MenuActionPayload("rts_exit")));
         y += 24;
         addButton("§7Назад", x, y, w, 20, this::backToMain);
+        contentBottom = y + 20 + scrollOff;
     }
 
     // Ванильный hitResult работает только на ~4.5 блока от тела — в РТС луч строим сами от смещённой камеры.
 
     private Vec3 rayOrigin() {
-        var p = minecraft.player;
-        return new Vec3(
-                p.getX() + SpectraClientState.offsetX,
-                p.getY() + 2.62 + SpectraClientState.offsetY,
-                p.getZ() + SpectraClientState.offsetZ);
+        return SpectraClientState.rtsCameraPos(minecraft.player.position(), minecraft.player.getYRot());
     }
 
     private Vec3 rayDir() {
-        float yawRad = (float) Math.toRadians(minecraft.player.getYRot());
-        float pitchRad = (float) Math.toRadians(minecraft.player.getXRot());
-        float cp = (float) Math.cos(pitchRad);
-        return new Vec3(-Math.sin(yawRad) * cp, -Math.sin(pitchRad), Math.cos(yawRad) * cp);
+        return SpectraClientState.rtsViewDir(minecraft.player.getYRot());
     }
 
     private BlockPos raycastBlockPos() {
@@ -147,8 +141,8 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     public void extractRenderState(GuiGraphicsExtractor context) {
         drawCentered(context, "§6Режим РТС", 24, 0xFFFFFF);
         drawInfo(context, 40);
-        drawCentered(context, "§8WASD — вид ±50, пробел/shift — высота ±7. Микро: ◀▶ выбрать бойца, приказы — по прицелу.", height / 2 + 104, 0xFF888888);
-        drawCentered(context, "§8Тело стоит на месте: смерть тела = смерть игрока. Генерал мёртв — РТС недоступен.", height / 2 + 116, 0xFF888888);
+        drawCentered(context, "§8WASD — обзор ±150, пробел/shift — зум. Микро: ◀▶ выбрать бойца, приказы — по прицелу.", height / 2 + 104, 0xFF888888);
+        drawCentered(context, "§8Тело заменено НПЦ-копией (игрок невидим): его смерть — ваша смерть. Генерал мёртв — РТС недоступен.", height / 2 + 116, 0xFF888888);
         super.extractRenderState(context);
     }
 }

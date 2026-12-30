@@ -43,7 +43,7 @@ public class SpectraArmyScreen extends SpectraBaseScreen {
         int w = 300;
         int x = centerX() - w / 2;
         int half = w / 2 - 2;
-        int y = 84;
+        int y = 84 - scrollOff;
 
         addButton("§aСоздать бойца §7(1 блок алмаза + 2 золотых яблока)", x, y, w, 20, () -> {
             String soldierName = soldierNameField == null ? "" : soldierNameField.getValue();
@@ -88,6 +88,7 @@ public class SpectraArmyScreen extends SpectraBaseScreen {
 
         if (snapshot == null) {
             addButton("§7Назад", x, y, w, 20, this::backToMain);
+            contentBottom = y + 20 + scrollOff;
             return;
         }
 
@@ -166,6 +167,13 @@ public class SpectraArmyScreen extends SpectraBaseScreen {
         }
 
         addButton("§7Назад", x, y, w, 20, this::backToMain);
+        contentBottom = y + 20 + scrollOff;
+    }
+
+    @Override
+    protected void saveInputs() {
+        if (nameField != null) savedNameText = nameField.getValue();
+        if (soldierNameField != null) savedSoldierName = soldierNameField.getValue();
     }
 
     private String regimentName(int regimentId) {

@@ -34,6 +34,10 @@ public class SpectraSoldierEntity extends PathfinderMob {
     private UUID ownerUuid;
     private int soldierId = -1;
     private boolean general = false;
+    /** Не null только у НПЦ-тела владельца в РТС: его смерть = смерть игрока. */
+    private UUID ownerBodyUuid = null;
+    /** Можно ли ломать/строить блоки (только на пути к боевой/РТС-цели). */
+    private boolean terrainAssist = false;
 
     /** Свой инвентарь бойца (булыжник на строительство, запасные тотемы). */
     private final SimpleContainer inventory = new SimpleContainer(9);
@@ -106,6 +110,22 @@ public class SpectraSoldierEntity extends PathfinderMob {
 
     public boolean isGeneralEntity() {
         return general;
+    }
+
+    public UUID getOwnerBodyUuid() {
+        return ownerBodyUuid;
+    }
+
+    public void setOwnerBodyUuid(UUID ownerBodyUuid) {
+        this.ownerBodyUuid = ownerBodyUuid;
+    }
+
+    public boolean isTerrainAssist() {
+        return terrainAssist;
+    }
+
+    public void setTerrainAssist(boolean terrainAssist) {
+        this.terrainAssist = terrainAssist;
     }
 
     /** Положить снаряжение по тиру. Снаряжение никогда не выпадает (dropChance=0). */
@@ -199,8 +219,7 @@ public class SpectraSoldierEntity extends PathfinderMob {
      * ломает его вдвое медленнее игрока. Если под ногами провал — ставит булыжник.
      */
     private void maybeBreakOrPlace(ServerLevel level) {
-        if (goal == null) return;
-        if (!SpectraManagerAccess.pvpContext(this)) return; // только в ПВП
+        if (goal == null || !terrainAssist) return; // ломаем/строим только к цели (бой/приказ РТС)
 
         double yawRad = Math.toRadians(getYRot());
         Vec3 facing = new Vec3(-Math.sin(yawRad) * 0.9, 0, Math.cos(yawRad) * 0.9);
@@ -237,10 +256,27 @@ public class SpectraSoldierEntity extends PathfinderMob {
             breakProgress = 0;
         }
 
+        // столб вверх к высокой цели: прыжок, подстановка блока под себя в падении
+        if (goal.y - position().y > 1.5) {
+            if (onGround()) {
+                setDeltaMovement(getDeltaMovement().x, 0.42, getDeltaMovement().z);
+            } else if (getDeltaMovement().y < 0.05) {
+                BlockPos belowFeet = blockPosition().below();
+                if (level.getBlockState(belowFeet).isAir()) {
+                    ItemStack cob = findCobbleOrRestock();
+                    if (!cob.isEmpty()) {
+                        level.setBlock(belowFeet, Blocks.COBBLESTONE.defaultBlockState(), 3);
+                        cob.shrink(1);
+                    }
+                }
+            }
+            return;
+        }
+
         // мост через провал: под ногами воздух и цель не сильно ниже — ставим свой булыжник
         BlockPos below = blockPosition().below();
         if (level.getBlockState(below).isAir() && position().y - goal.y < 2.0) {
-            ItemStack cobble = findCobble();
+            ItemStack cobble = findCobbleOrRestock();
             if (!cobble.isEmpty()) {
                 BlockPos placeAt = blockPosition().offset((int) Math.round(facing.x), -1, (int) Math.round(facing.z));
                 if (level.getBlockState(placeAt).isAir()) {
@@ -249,6 +285,16 @@ public class SpectraSoldierEntity extends PathfinderMob {
                 }
             }
         }
+    }
+
+    /** Булыжник из инвентаря; закончился — армия Спектры подкидывает ещё (стройку к цели не прерываем). */
+    private ItemStack findCobbleOrRestock() {
+        ItemStack s = findCobble();
+        if (s.isEmpty()) {
+            inventory.addItem(new ItemStack(Items.COBBLESTONE, 64));
+            s = findCobble();
+        }
+        return s;
     }
 
     private ItemStack findCobble() {
@@ -272,7 +318,11 @@ public class SpectraSoldierEntity extends PathfinderMob {
     public void die(DamageSource source) {
         super.die(source);
         if (level() instanceof ServerLevel) {
-            SpectraManagerAccess.onSoldierDeath(this, source);
+            if (ownerBodyUuid != null) {
+                SpectraManagerAccess.onOwnerBodyDeath(this);
+            } else {
+                SpectraManagerAccess.onSoldierDeath(this, source);
+            }
         }
     }
 
@@ -282,6 +332,7 @@ public class SpectraSoldierEntity extends PathfinderMob {
         if (ownerUuid != null) out.putString("SpectraOwner", ownerUuid.toString());
         out.putInt("SpectraSoldierId", soldierId);
         out.putBoolean("SpectraGeneral", general);
+        if (ownerBodyUuid != null) out.putString("SpectraOwnerBody", ownerBodyUuid.toString());
     }
 
     @Override
@@ -292,6 +343,9 @@ public class SpectraSoldierEntity extends PathfinderMob {
         });
         soldierId = in.read("SpectraSoldierId", com.mojang.serialization.Codec.INT).orElse(-1);
         general = in.read("SpectraGeneral", com.mojang.serialization.Codec.BOOL).orElse(false);
+        in.read("SpectraOwnerBody", com.mojang.serialization.Codec.STRING).ifPresent(s -> {
+            try { ownerBodyUuid = UUID.fromString(s); } catch (IllegalArgumentException ignored) { }
+        });
         if (general) {
             setCustomName(Component.literal(SpectraConfig.GENERAL_NAME));
             setCustomNameVisible(true);

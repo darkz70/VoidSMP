@@ -19,6 +19,11 @@ public abstract class SpectraBaseScreen extends Screen {
 
     protected SpectraSnapshot snapshot;
 
+    /** Вертикальный скролл содержимого (колесо мыши): сдвиг пересобирает экран. */
+    protected int scrollOff = 0;
+    /** Нижняя граница содержимого без сдвига (выставляют экраны в конце init). */
+    protected int contentBottom = 0;
+
     protected SpectraBaseScreen(String titleKey, SpectraSnapshot snapshot) {
         super(Component.translatable(titleKey));
         this.snapshot = snapshot;
@@ -33,8 +38,45 @@ public abstract class SpectraBaseScreen extends Screen {
 
     public void setSnapshot(SpectraSnapshot snapshot) {
         this.snapshot = snapshot;
+        scrollOff = Math.min(scrollOff, maxScroll());
         clearWidgets();
         init();
+    }
+
+    protected int maxScroll() {
+        return Math.max(0, contentBottom - (height - 4));
+    }
+
+    /** Перед пересборкой при скролле сохранить тексты полей (переопределяют экраны с EditBox). */
+    protected void saveInputs() {
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        int max = maxScroll();
+        if (max <= 0) return false;
+        int delta = (int) Math.round(scrollY * 30.0);
+        if (delta == 0) return true;
+        int next = Math.max(0, Math.min(max, scrollOff - delta));
+        if (next != scrollOff) {
+            scrollOff = next;
+            saveInputs();
+            clearWidgets();
+            init();
+        }
+        return true;
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        super.extractRenderState(context);
+        int max = maxScroll();
+        if (max > 0 && height > 0) {
+            int thumbH = Math.max(16, height * height / (height + max));
+            int thumbY = (int) ((height - thumbH) * (scrollOff / (double) max));
+            context.fill(width - 6, 0, width - 2, height, 0x55000000);
+            context.fill(width - 6, thumbY, width - 2, thumbY + thumbH, 0xAAFFFFFF);
+        }
     }
 
     protected void send(SpectraPayloads.MenuActionPayload payload) {

@@ -22,7 +22,7 @@ public class SpectraSummonScreen extends SpectraBaseScreen {
     protected void init() {
         int w = 280;
         int x = centerX() - w / 2;
-        int y = 86;
+        int y = 86 - scrollOff;
 
         String legionLabel = "§6Призвать легион (вся армия)"
                 + (snapshot != null && snapshot.legionCdRemainingMs > 0
@@ -31,7 +31,10 @@ public class SpectraSummonScreen extends SpectraBaseScreen {
                 send(new SpectraPayloads.MenuActionPayload("summon_legion")));
         y += 28;
 
-        if (snapshot == null) return;
+        if (snapshot == null) {
+            contentBottom = y - 8 + scrollOff;
+            return;
+        }
 
         // полки -> телепорт к себе
         for (SpectraSnapshot.RegimentView r : snapshot.regiments) {
@@ -67,6 +70,7 @@ public class SpectraSummonScreen extends SpectraBaseScreen {
         addButton("§7▶", x + half + 4, y, half, 20, () -> { page++; clearWidgets(); init(); });
         y += 24;
         addButton("§7Назад", x, y, w, 20, this::backToMain);
+        contentBottom = y + 20 + scrollOff;
     }
 
     private String tierName(int tier) {

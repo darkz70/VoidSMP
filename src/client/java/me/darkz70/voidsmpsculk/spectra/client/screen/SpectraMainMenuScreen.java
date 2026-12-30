@@ -17,7 +17,7 @@ public class SpectraMainMenuScreen extends SpectraBaseScreen {
     protected void init() {
         int w = 220;
         int x = centerX() - w / 2;
-        int y = height / 2 - 46;
+        int y = height / 2 - 46 - scrollOff;
 
         addButton("§6Режим РТС", x, y, w, 20, () -> {
             if (minecraft != null) minecraft.setScreenAndShow(new SpectraRtsScreen(snapshot));
@@ -37,6 +37,7 @@ public class SpectraMainMenuScreen extends SpectraBaseScreen {
         addButton("§7Закрыть", x, y, w, 20, () -> {
             if (minecraft != null) minecraft.setScreenAndShow(null);
         });
+        contentBottom = y + 20 + scrollOff;
     }
 
     @Override

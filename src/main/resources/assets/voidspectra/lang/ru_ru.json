@@ -70,5 +70,6 @@
   "key.voidspectra.rts_right": "РТС: вправо",
   "key.voidspectra.rts_up": "РТС: вверх",
   "key.voidspectra.rts_down": "РТС: вниз",
-  "spectra.msg.soldier_named": "Боец назван: %s"
+  "spectra.msg.soldier_named": "Боец назван: %s",
+  "spectra.msg.rts_body": "Тело в РТС заменено НПЦ-копией: его смерть — ваша смерть"
 }

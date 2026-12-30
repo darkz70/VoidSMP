@@ -17,4 +17,8 @@ public final class SpectraManagerAccess {
     public static void onSoldierDeath(SpectraSoldierEntity entity, DamageSource source) {
         SpectraManager.onSoldierDeath(entity, source);
     }
+
+    public static void onOwnerBodyDeath(SpectraSoldierEntity entity) {
+        SpectraManager.onOwnerBodyDeath(entity);
+    }
 }

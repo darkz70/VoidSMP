@@ -76,7 +76,7 @@ public class SpectraClient implements ClientModInitializer {
         }
     }
 
-    /** WASD — горизонталь (±50), пробел вверх / shift или C вниз (±7) относительно тела. */
+    /** WASD — пан обзора (±150), пробел/shift — зум камеры относительно тела. */
     private static void tickRtsCameraInput(Minecraft client) {
         double yaw = Math.toRadians(client.player.getYRot());
         double fx = -Math.sin(yaw), fz = Math.cos(yaw);          // вперёд

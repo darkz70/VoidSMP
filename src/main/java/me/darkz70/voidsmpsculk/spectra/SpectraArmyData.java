@@ -36,6 +36,7 @@ public final class SpectraArmyData {
     public boolean wasSneaking = false;
     public long shiftWindowStart = 0L;
     public int shiftToggles = 0;
+    public transient SpectraSoldierEntity ownerBody = null; // НПЦ-тело владельца в РТС (не сохраняется)
 
     public static final class SoldierData {
         public int id;

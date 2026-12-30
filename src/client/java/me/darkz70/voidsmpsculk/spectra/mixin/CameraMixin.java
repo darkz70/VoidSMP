@@ -14,14 +14,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * РТС-камера (26.4): тело игрока стоит на месте (сервер его держит), а камера
- * дополнительно смещается на клиентский offset (WASD/пробел/shift),
- * ограниченный лимитами ±50 по горизонтали и ±7 по вертикали.
+ * смещается на клиентский offset (WASD — пан ±150, пробел/shift — зум)
+ * с фиксированным наклоном вниз 50° — вид как в Reign of Nether.
  */
 @Mixin(Camera.class)
 public abstract class CameraMixin {
 
     @Shadow
     protected abstract void setPosition(Vec3 pos);
+
+    @Shadow
+    protected abstract void setRotation(float yRot, float xRot);
 
     @Inject(method = "update", at = @At("TAIL"))
     private void voidspectra$applyRtsOffset(DeltaTracker deltaTracker, CallbackInfo ci) {
@@ -32,11 +35,7 @@ public abstract class CameraMixin {
         Entity focused = self.entity();
         if (focused != client.player) return;
 
-        Vec3 base = focused.position();
-        setPosition(new Vec3(
-                base.x + SpectraClientState.offsetX,
-                base.y + SpectraClientState.offsetY + 1.0,
-                base.z + SpectraClientState.offsetZ
-        ));
+        setPosition(SpectraClientState.rtsCameraPos(focused.position(), focused.getYRot()));
+        setRotation(focused.getYRot(), SpectraClientState.RTS_PITCH);
     }
 }

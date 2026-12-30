@@ -70,5 +70,6 @@
   "key.voidspectra.rts_right": "RTS: right",
   "key.voidspectra.rts_up": "RTS: up",
   "key.voidspectra.rts_down": "RTS: down",
-  "spectra.msg.soldier_named": "Soldier named: %s"
+  "spectra.msg.soldier_named": "Soldier named: %s",
+  "spectra.msg.rts_body": "Your RTS body is now an NPC copy: its death means your death"
 }

@@ -35,14 +35,36 @@ public final class SpectraClientState {
         offsetZ = 0.0;
     }
 
-    /** Ограничения из ТЗ: ±50 по горизонтали от тела, ±7 по вертикали. */
+    /** Фиксированный наклон РТС-вида вниз (как ортографическая камера в Reign of Nether). */
+    public static final float RTS_PITCH = 50.0f;
+
+    /** Лимиты: обзор ±150 блоков от тела, зум offsetY от -7 до +80 (пробел/shift). */
     public static void clampOffset() {
         double len = Math.sqrt(offsetX * offsetX + offsetZ * offsetZ);
-        if (len > 50.0 && len > 0.0001) {
-            offsetX *= 50.0 / len;
-            offsetZ *= 50.0 / len;
+        if (len > 150.0 && len > 0.0001) {
+            offsetX *= 150.0 / len;
+            offsetZ *= 150.0 / len;
         }
-        if (offsetY > 7.0) offsetY = 7.0;
+        if (offsetY > 80.0) offsetY = 80.0;
         if (offsetY < -7.0) offsetY = -7.0;
+    }
+
+    /** Дистанция камеры за спиной фокуса по зуму (offsetY). */
+    public static double zoomDistance() {
+        return 10.0 + Math.max(0.0, offsetY);
+    }
+
+    /** Направление взгляда РТС-камеры: yaw игрока, pitch фиксированный. */
+    public static net.minecraft.world.phys.Vec3 rtsViewDir(float yawDeg) {
+        float yawRad = (float) Math.toRadians(yawDeg);
+        float pitchRad = (float) Math.toRadians(RTS_PITCH);
+        float cp = (float) Math.cos(pitchRad);
+        return new net.minecraft.world.phys.Vec3(-Math.sin(yawRad) * cp, -Math.sin(pitchRad), Math.cos(yawRad) * cp);
+    }
+
+    /** Позиция РТС-камеры: глаза фокуса + пан offset, откат назад по виду на дистанцию зума. */
+    public static net.minecraft.world.phys.Vec3 rtsCameraPos(net.minecraft.world.phys.Vec3 base, float yawDeg) {
+        net.minecraft.world.phys.Vec3 eye = new net.minecraft.world.phys.Vec3(base.x + offsetX, base.y + 1.62, base.z + offsetZ);
+        return eye.subtract(rtsViewDir(yawDeg).scale(zoomDistance()));
     }
 }

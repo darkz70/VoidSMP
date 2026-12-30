@@ -9,6 +9,8 @@ import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.world.entity.player.PlayerModelType;
@@ -16,7 +18,7 @@ import net.minecraft.world.entity.player.PlayerSkin;
 
 /**
  * Рендер бойца Спектры (26.4, state-based API): модель игрока + чёрный скин.
- * Ника (кроме генерала) нет: имя задано только генералу в сущности.
+ * Обычные бойцы — полностью чёрные; НПЦ-тело владельца в РТС — с настоящим скином игрока.
  */
 public class SpectraSoldierEntityRenderer extends LivingEntityRenderer<SpectraSoldierEntity, AvatarRenderState, PlayerModel> {
 
@@ -58,12 +60,30 @@ public class SpectraSoldierEntityRenderer extends LivingEntityRenderer<SpectraSo
 
     @Override
     public Identifier getTextureLocation(AvatarRenderState state) {
+        if (state.skin != null && state.skin.body() != null) {
+            Identifier p = state.skin.body().texturePath();
+            if (p != null && !p.equals(TEXTURE)) return p;
+        }
         return TEXTURE;
     }
 
     @Override
     public void extractRenderState(SpectraSoldierEntity entity, AvatarRenderState state, float partialTick) {
         super.extractRenderState(entity, state, partialTick);
-        state.skin = new PlayerSkin(DARK_SKIN, null, null, PlayerModelType.WIDE, false);
+        PlayerSkin skin = entity.getOwnerBodyUuid() != null ? skinOf(entity.getOwnerBodyUuid()) : null;
+        state.skin = skin != null ? skin : new PlayerSkin(DARK_SKIN, null, null, PlayerModelType.WIDE, false);
+    }
+
+    /** Настоящий скин игрока для НПЦ-тела в РТС (по UUID владельца). */
+    private static PlayerSkin skinOf(java.util.UUID uuid) {
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc == null || mc.level == null) return null;
+            if (mc.level.getPlayerByUUID(uuid) instanceof AbstractClientPlayer acp) {
+                return acp.getSkin();
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 }
