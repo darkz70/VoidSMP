@@ -1,6 +1,7 @@
 plugins {
     java
-    id("fabric-loom") version providers.gradleProperty("loom_version").get()
+    // Версию подставляет CI (Resolve Fabric versions) под актуальный релиз loom.
+    id("fabric-loom") version "0.0.0"
 }
 
 group = "me.darkz70"

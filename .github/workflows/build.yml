@@ -80,6 +80,8 @@ jobs:
           sed -i -E "s/^loader_version=.*/loader_version=${LOADER}/" gradle.properties
           sed -i -E "s/^fabric_api_version=.*/fabric_api_version=${API}/" gradle.properties
           sed -i -E "s/^loom_version=.*/loom_version=${LOOM}/" gradle.properties
+          sed -i -E "s/id\(\"fabric-loom\"\) version \"[^\"]*\"/id(\"fabric-loom\") version \"${LOOM}\"/" build.gradle.kts
+          grep -n "fabric-loom" build.gradle.kts
           echo "--- gradle.properties after resolve ---"
           cat gradle.properties
           { echo "## Resolved versions"; echo "loader=$LOADER api=$API loom=$LOOM"; } >> "$GITHUB_STEP_SUMMARY"
