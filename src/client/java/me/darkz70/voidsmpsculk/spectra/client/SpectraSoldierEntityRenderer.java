@@ -10,6 +10,9 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.resources.Identifier;
+import net.minecraft.core.ClientAsset;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.entity.player.PlayerSkin;
 
 /**
  * Рендер бойца Спектры (26.4, state-based API): модель игрока + чёрный скин.
@@ -22,6 +25,18 @@ public class SpectraSoldierEntityRenderer extends LivingEntityRenderer<SpectraSo
 
     private static final Identifier TEXTURE =
             Identifier.fromNamespaceAndPath("voidspectra", "textures/entity/spectra_soldier.png");
+
+    private static final ClientAsset.Texture DARK_SKIN = new ClientAsset.Texture() {
+        @Override
+        public Identifier id() {
+            return TEXTURE;
+        }
+
+        @Override
+        public Identifier texturePath() {
+            return TEXTURE;
+        }
+    };
 
     @Override
     public AvatarRenderState createRenderState() {
@@ -49,5 +64,6 @@ public class SpectraSoldierEntityRenderer extends LivingEntityRenderer<SpectraSo
     @Override
     public void extractRenderState(SpectraSoldierEntity entity, AvatarRenderState state, float partialTick) {
         super.extractRenderState(entity, state, partialTick);
+        state.skin = new PlayerSkin(DARK_SKIN, null, null, PlayerModelType.WIDE, false);
     }
 }
