@@ -76,7 +76,7 @@ public final class SpectraManager {
             teleportPlayerToBase(player, army);
             player.setHealth((float) SpectraConfig.OWNER_MAX_HEALTH);
             player.removeAllEffects();
-            if (player.serverLevel().getServer() != null) SpectraStore.save(player.serverLevel().getServer());
+            if (player.level().getServer() != null) SpectraStore.save(player.level().getServer());
 
             msg(player, "spectra.msg.totem");
             msg(player, "spectra.msg.base_tp");
@@ -85,7 +85,7 @@ public final class SpectraManager {
 
         // Свои бойцы не бьют владельца и друг друга.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
-            Entity attacker = source.getAttacker();
+            Entity attacker = source.getEntity();
             if (!(attacker instanceof SpectraSoldierEntity soldier)) return true;
             UUID owner = soldier.getOwnerUuid();
             if (owner == null) return true;
@@ -100,7 +100,7 @@ public final class SpectraManager {
     public static void tickServer(MinecraftServer server) {
         tickCounter++;
 
-        for (ServerPlayer player : server.getPlayerManager().getPlayers()) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             boolean holding = hasPower(player);
 
             // тело владельца: 4 сердца + дебаффы, пока держит Власть
@@ -156,8 +156,8 @@ public final class SpectraManager {
             }
             if (tickCounter % 20L == 0L) {
                 player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, SpectraConfig.OWNER_WEAKNESS, false, false, true));
-                player.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 60, SpectraConfig.OWNER_MINING_FATIGUE, false, false, true));
-                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, SpectraConfig.OWNER_SLOWNESS, false, false, true));
+                player.addEffect(new MobEffectInstance(MobEffects.MINING_FATIGUE, 60, SpectraConfig.OWNER_MINING_FATIGUE, false, false, true));
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOW_SPEED, 60, SpectraConfig.OWNER_SLOWNESS, false, false, true));
             }
         }
     }
@@ -311,7 +311,9 @@ public final class SpectraManager {
         AABB box = soldier.getBoundingBox().inflate(12.0);
         LivingEntity best = null;
         double bestSq = 12.0 * 12.0;
-        for (Monster mob : level.getEntitiesOfClass(Monster.class, box, m -> m.isAlive() && !(m instanceof SpectraSoldierEntity))) {
+        for (Entity e : level.getAllEntities()) {
+            if (!(e instanceof Monster) || !e.isAlive() || e instanceof SpectraSoldierEntity) continue;
+            LivingEntity mob = (LivingEntity) e;
             double dSq = mob.position().distanceTo(soldier.position());
             if (dSq < bestSq) {
                 bestSq = dSq;
@@ -324,7 +326,7 @@ public final class SpectraManager {
     private static List<ServerPlayer> playersOf(ServerLevel level) {
         List<ServerPlayer> out = new ArrayList<>();
         if (level.getServer() == null) return out;
-        for (ServerPlayer p : level.getServer().getPlayerManager().getPlayers()) {
+        for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
             if (p.level() == level) out.add(p);
         }
         return out;
@@ -353,7 +355,7 @@ public final class SpectraManager {
         SpectraArmyData.SoldierData data = army.soldierById(entity.getSoldierId());
         if (data == null) return;
 
-        ServerPlayer owner = server.getPlayerManager().getPlayer(ownerUuid);
+        ServerPlayer owner = server.getPlayerList().getPlayer(ownerUuid);
         data.entity = null;
 
         if (data.general) {
@@ -375,7 +377,7 @@ public final class SpectraManager {
             gen = new SpectraArmyData.SoldierData(army.nextSoldierId++, true);
             army.soldiers.add(gen);
             spawnSoldierNear(player, army, gen);
-            SpectraStore.save(player.serverLevel().getServer());
+            SpectraStore.save(player.level().getServer());
         }
         // Если сущность потеряна (чанк выгружен) — её вернёт призыв через teleportSoldierTo,
         // чтобы не плодить дубликаты каждый тик.
@@ -395,7 +397,7 @@ public final class SpectraManager {
     }
 
     private static void reconcile(ServerPlayer owner, SpectraArmyData army) {
-        ServerLevel level = owner.serverLevel();
+        ServerLevel level = (ServerLevel) owner.level();
         for (SpectraArmyData.SoldierData s : army.soldiers) {
             SpectraSoldierEntity found = null;
             if (s.entity != null && s.entity.isAlive() && !s.entity.isRemoved()) found = s.entity;
@@ -414,7 +416,7 @@ public final class SpectraManager {
 
     private static SpectraSoldierEntity spawnSoldierNear(ServerPlayer owner, SpectraArmyData army,
                                                          SpectraArmyData.SoldierData data) {
-        ServerLevel level = owner.serverLevel();
+        ServerLevel level = (ServerLevel) owner.level();
         SpectraSoldierEntity e = new SpectraSoldierEntity(SpectraEntities.SPECTRA_SOLDIER, level);
         Vec3 pos = findSafePos(level, owner.position());
         e.snapTo(pos.x, pos.y, pos.z, owner.getYRot(), 0.0f);
@@ -428,10 +430,10 @@ public final class SpectraManager {
     private static void teleportSoldierTo(ServerPlayer owner, SpectraArmyData army, SpectraArmyData.SoldierData data) {
         reconcile(owner, army);
         SpectraSoldierEntity e = data.entity;
-        if ((e == null || !e.isAlive()) && owner.serverLevel().getServer() != null) {
-            e = findEntityAnywhere(owner.serverLevel().getServer(), army.owner, data.id);
+        if ((e == null || !e.isAlive()) && owner.level().getServer() != null) {
+            e = findEntityAnywhere(owner.level().getServer(), army.owner, data.id);
         }
-        Vec3 pos = findSafePos(owner.serverLevel(), owner.position());
+        Vec3 pos = findSafePos((ServerLevel) owner.level(), owner.position());
         if (e == null || !e.isAlive()) {
             spawnSoldierNear(owner, army, data);
             return;
@@ -448,20 +450,21 @@ public final class SpectraManager {
     }
 
     private static void teleportPlayerToBase(ServerPlayer player, SpectraArmyData army) {
-        MinecraftServer server = player.serverLevel().getServer();
+        MinecraftServer server = player.level().getServer();
         if (army.base != null && server != null) {
             try {
                 Identifier dimId = Identifier.parse(army.base.dimension);
                 if (dimId != null) {
                     ServerLevel dest = server.getLevel(ResourceKey.create(Registries.DIMENSION, dimId));
                     if (dest != null) {
-                        player.teleportTo(dest, army.base.x, army.base.y, army.base.z, player.getYRot(), player.getXRot());
+                        player.teleportTo(dest, army.base.x, army.base.y, army.base.z,
+                java.util.Collections.<net.minecraft.world.entity.Relative>emptySet(), player.getYRot(), player.getXRot(), false);
                         return;
                     }
                 }
             } catch (Exception ignored) {}
         }
-        BlockPos spawn = player.level().getSharedSpawnPos();
+        BlockPos spawn = player.level().getSharedSpawnPosition();
         player.teleportTo(spawn.getX() + 0.5, spawn.getY() + 1.0, spawn.getZ() + 0.5);
     }
 
@@ -503,13 +506,13 @@ public final class SpectraManager {
             return;
         }
         ensureGeneral(player, army);
-        MinecraftServer server = player.serverLevel().getServer();
+        MinecraftServer server = player.level().getServer();
         long now = System.currentTimeMillis();
 
         switch (action) {
             case "set_base" -> {
                 army.base = new SpectraArmyData.BaseData(
-                        player.level().dimension().location().toString(),
+                        player.level().dimension().identifier().toString(),
                         player.getX(), player.getY(), player.getZ());
                 msg(player, "spectra.msg.base_set");
             }

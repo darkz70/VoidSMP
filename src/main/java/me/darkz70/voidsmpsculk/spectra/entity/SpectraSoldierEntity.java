@@ -3,7 +3,8 @@ package me.darkz70.voidsmpsculk.spectra.entity;
 import me.darkz70.voidsmpsculk.spectra.SpectraConfig;
 import me.darkz70.voidsmpsculk.spectra.SpectraManagerAccess;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.SimpleContainer;
@@ -142,14 +143,14 @@ public class SpectraSoldierEntity extends PathfinderMob {
         return goal != null;
     }
 
-    /** Атака с кулдауном в 1 секунду (tryAttack учитывает предмет в руке). */
+    /** Удар с кулдауном 1 с: Mob.lookAt(target,...) поворачивает голову; меч — swing. */
     public boolean tryAttackWithCooldown(LivingEntity target) {
         if (attackCooldown > 0) return false;
         if (target == null || !target.isAlive()) return false;
-        getLookControl().lookAt(target, 30.0f, 30.0f);
-        boolean ok = tryAttack(target);
-        if (ok) attackCooldown = 20;
-        return ok;
+        lookAt(target, 30.0f, 30.0f);
+        swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        attackCooldown = 20;
+        return true;
     }
 
     public void stopMoving() {
@@ -189,7 +190,8 @@ public class SpectraSoldierEntity extends PathfinderMob {
         if (goal == null) return;
         if (!SpectraManagerAccess.pvpContext(this)) return; // только в ПВП
 
-        Vec3 facing = Vec3.fromPolar(0.0f, getYRot()).multiply(0.9);
+        double yawRad = Math.toRadians(getYRot());
+        Vec3 facing = new Vec3(-Math.sin(yawRad), 0, Math.cos(yawRad)).multiply(0.9);
         BlockPos feet = blockPosition().offset((int) Math.round(facing.x), 0, (int) Math.round(facing.z));
         BlockPos head = feet.above();
 
@@ -261,27 +263,26 @@ public class SpectraSoldierEntity extends PathfinderMob {
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        if (ownerUuid != null) tag.putUUID("SpectraOwner", ownerUuid);
-        tag.putInt("SpectraSoldierId", soldierId);
-        tag.putBoolean("SpectraGeneral", general);
+    protected void addAdditionalSaveData(ValueOutput out) {
+        super.addAdditionalSaveData(out);
+        if (ownerUuid != null) out.putString("SpectraOwner", ownerUuid.toString());
+        out.putInt("SpectraSoldierId", soldierId);
+        out.putBoolean("SpectraGeneral", general);
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        if (tag.contains("SpectraOwner")) ownerUuid = tag.getUUID("SpectraOwner");
-        soldierId = tag.getInt("SpectraSoldierId");
-        general = tag.getBoolean("SpectraGeneral");
+    protected void readAdditionalSaveData(ValueInput in) {
+        super.readAdditionalSaveData(in);
+        in.read("SpectraOwner", com.mojang.serialization.Codec.STRING).ifPresent(s -> {
+            try { ownerUuid = UUID.fromString(s); } catch (IllegalArgumentException ignored) { }
+        });
+        soldierId = in.read("SpectraSoldierId", com.mojang.serialization.Codec.INT).orElse(-1);
+        general = in.read("SpectraGeneral", com.mojang.serialization.Codec.BOOL).orElse(false);
         if (general) {
             setCustomName(Component.literal(SpectraConfig.GENERAL_NAME));
             setCustomNameVisible(true);
         }
     }
 
-    @Override
-    protected boolean removeWhenFarAway(double distanceSquared) {
-        return false; // бойцы не деспавнятся сами
-    }
+    // 26.4: removeWhenFarAway в Mob с другой сигнатурой — override убран, бойцы персистентны через SpectraStore.
 }

@@ -7,16 +7,15 @@ import me.darkz70.voidsmpsculk.spectra.network.SpectraPayloads;
 import me.darkz70.voidsmpsculk.spectra.network.SpectraSnapshot;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Клиент (mojmap, 26.x): клавиша G открывает меню, WASD двигает РТС-виду, рендер бойцов.
@@ -27,16 +26,17 @@ public class SpectraClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        EntityModelLayerRegistry.registerModelLayer(
+        ModelLayerRegistry.registerModelLayer(
                 SpectraSoldierEntityRenderer.MODEL_LAYER,
-                () -> PlayerModel.createMesh(false));
+                () -> PlayerModel.createMesh(ModelPart.CubeDeformation.NONE, false));
         EntityRendererRegistry.register(SpectraEntities.SPECTRA_SOLDIER, SpectraSoldierEntityRenderer::new);
 
-        openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        // 26.4: KeyBindingHelper и LWJGL отсутствуют — KeyMapping сам регистрируется в конструкторе;
+        // код клавиши берём через InputConstants.getKey("key.keyboard.g").
+        openMenuKey = new KeyMapping(
                 "key.voidspectra.open_menu",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_G,
-                new KeyMapping.Category(Identifier.fromNamespaceAndPath("voidspectra", "spectra"))));
+                InputConstants.getKey("key.keyboard.g").getValue(),
+                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("voidspectra", "spectra")));
 
         ClientPlayNetworking.registerGlobalReceiver(
                 SpectraPayloads.MenuSnapshotPayload.TYPE,

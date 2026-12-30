@@ -1,6 +1,5 @@
 package me.darkz70.voidsmpsculk.spectra;
 
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -23,7 +22,6 @@ public final class SpectraItems {
 
     public static void register() {
         Registry.register(BuiltInRegistries.ITEM, POWER_ID, SPECTRA_POWER);
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT)
-                .register(entries -> entries.add(SPECTRA_POWER));
+        // 26.4: Fabric ItemGroupEvents отсутствует — предмет выдаётся командами /give.
     }
 }

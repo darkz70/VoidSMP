@@ -121,66 +121,95 @@ jobs:
               hits = glob.glob(os.path.expanduser(pat), recursive=True)
               if hits:
                   merged = hits[0]; break
-          KW = ["teleport","setScreen","getWindow","execute","screen","getPart","write","read","Type","lookAt","tryAttack","attack(","dropChance","setItemSlot","getItem","addItem","getContainerSize","contains","put","store","level()","serverLevel","destroyBlock","setBlock","getAllEntities","getEntitiesOfClass","addFreshEntity","getGameTime","getEntity","getSharedSpawn","hasPermission","sendSuccess","getPlayerOrThrow","getAttribute","addEffect","removeAllEffects","die(","snapTo","position()","blockPosition","discard","isRemoved","fromPolar","moveTo","createPath","getNavigation","getLookControl","bounds","Hint","Category","consumeClick","isDown","getServer","getPlayerManager","getPlayers","getPlayer(","getLevel","getAllLevels","getWorldPath","setId","stacksTo","isKeyPressed","fromNamespaceAndPath","tryParse","parse(","getItemBySlot","setDeltaMovement","isShiftKeyDown","sendSystemMessage","sendMessage","getUUID","getYRot","getXRot","navigate","mappings","of("]
+
+          def jar_tf(jar, needles):
+              out = []
+              if not jar: return out
+              try:
+                  with zipfile.ZipFile(jar) as z:
+                      for name in z.namelist():
+                          if any(n in name for n in needles):
+                              out.append(name)
+              except Exception as e:
+                  out.append("jar tf error: " + str(e))
+              return out
+
+          merged_entries = jar_tf(merged, ["ModelLayer", "EntityModelLayer", "AvatarRenderState", "SubmitNodeCollector", "/Relative", "TeleportTransition", "CubeDeformation", "KeyMapping", "InputConstants", "PathfinderMob", "DamageSource"])
+
+          KW = ["teleport","setScreen","getWindow","execute","screen","getPart","bakeLayer","write","read","Type","lookAt","swing","attack(","dropChance","setItemSlot","getItem","addItem","getContainerSize","contains","put","store","level()","serverLevel","destroyBlock","setBlock","getAllEntities","getEntitiesOfClass","addFreshEntity","getGameTime","getEntity","Spawn","hasPermission","sendSuccess","getPlayer","getAttribute","addEffect","removeAllEffects","die(","snapTo","position()","blockPosition","discard","isRemoved","fromPolar","moveTo","createPath","getNavigation","getLookControl","Hint","Category","consumeClick","isDown","getServer","getPlayerList","getPlayers","getLevel","getAllLevels","getWorldPath","setId","stacksTo","isKeyPressed","fromNamespaceAndPath","tryParse","parse(","getItemBySlot","setDeltaMovement","isShiftKeyDown","sendSystemMessage","sendMessage","getUUID","getYRot","getXRot","navigate","mappings","of(","identifier","location","NONE","value","getValue","skin","submit(","extractRenderState","getTextureLocation"]
           CLASSES = [
-            "net.minecraft.client.Minecraft",
-            "com.mojang.blaze3d.platform.Window",
-            "com.mojang.blaze3d.platform.InputConstants",
-            "net.minecraft.client.KeyMapping$Category",
-            "net.minecraft.client.gui.components.Button$Builder",
-            "net.minecraft.server.level.ServerPlayer",
-            "net.minecraft.world.entity.player.Inventory",
-            "net.minecraft.network.protocol.common.custom.CustomPacketPayload",
-            "net.minecraft.network.codec.StreamCodec",
-            "net.minecraft.network.RegistryFriendlyByteBuf",
-            "net.minecraft.world.entity.Mob",
-            "net.minecraft.world.entity.ai.control.LookControl",
-            "net.minecraft.world.phys.Vec3",
+            "net.minecraft.client.KeyMapping",
+            "com.mojang.blaze3d.platform.InputConstants$Key",
+            "com.mojang.blaze3d.platform.InputConstants$Type",
+            "net.minecraft.world.entity.PathfinderMob",
+            "net.minecraft.world.entity.Relative",
+            "net.minecraft.world.level.portal.TeleportTransition",
+            "net.minecraft.client.model.geom.ModelPart$CubeDeformation",
+            "net.minecraft.client.model.geom.EntityModelSet",
+            "net.minecraft.client.renderer.entity.EntityRendererProvider$Context",
+            "net.minecraft.client.renderer.entity.LivingEntityRenderer",
+            "net.minecraft.client.model.player.PlayerModel",
+            "net.minecraft.client.model.player.AvatarRenderState",
+            "net.minecraft.resources.ResourceKey",
+            "net.minecraft.core.Holder",
+            "net.minecraft.world.effect.MobEffects",
+            "net.minecraft.world.damagesource.DamageSource",
+            "net.minecraft.server.players.PlayerList",
             "net.minecraft.world.entity.Entity",
             "net.minecraft.world.level.Level",
-            "net.minecraft.server.level.ServerLevel",
-            "net.minecraft.world.level.storage.ValueInput",
-            "net.minecraft.world.level.storage.ValueOutput",
-            "net.minecraft.nbt.CompoundTag",
-            "net.minecraft.world.entity.LivingEntity",
-            "net.minecraft.server.MinecraftServer",
-            "net.minecraft.commands.CommandSourceStack",
-            "net.minecraft.client.renderer.entity.EntityRendererProvider$Context",
-            "net.minecraft.client.model.geom.ModelPart",
-            "net.minecraft.client.model.geom.EntityModelLayer",
-            "net.minecraft.world.entity.ai.navigation.PathNavigation",
           ]
           javap_lines = ["merged jar: " + str(merged)]
-          if merged:
-              for cls in CLASSES:
-                  try:
-                      out = subprocess.run(["javap", "-classpath", merged, "-p", cls], capture_output=True, text=True, timeout=30).stdout
-                      err = subprocess.run(["javap", "-classpath", merged, "-p", cls], capture_output=True, text=True, timeout=30).stderr
-                  except Exception as e:
-                      out = ""; err = "javap failed: " + str(e)
-                  keep = []
-                  for l in out.splitlines():
-                      ls = l.strip()
-                      if ls.startswith("Compiled") or "class " in ls[:30] or "interface " in ls[:30] or "record " in ls[:30] or any(k in ls for k in KW):
-                          keep.append(ls)
-                  if err.strip() and not out.strip():
-                      keep.append("ERR: " + err.strip()[:200])
-                  javap_lines.append("=== " + cls + " ===")
-                  javap_lines.extend(keep[:55])
+          for cls in CLASSES:
+              if not merged: break
+              try:
+                  r = subprocess.run(["javap", "-classpath", merged, "-p", cls], capture_output=True, text=True, timeout=30)
+                  out = r.stdout; err = r.stderr
+              except Exception as e:
+                  out = ""; err = "javap failed: " + str(e)
+              keep = []
+              for l in out.splitlines():
+                  ls = l.strip()
+                  if ls.startswith("Compiled") or "class " in ls[:30] or "interface " in ls[:30] or "record " in ls[:30] or any(k in ls for k in KW):
+                      keep.append(ls)
+              if err.strip() and not out.strip():
+                  keep.append("ERR: " + err.strip()[:200])
+              javap_lines.append("=== " + cls + " ===")
+              javap_lines.extend(keep[:55])
+
+          def find_jar(pat):
+              hits = [h for h in glob.glob(os.path.expanduser(pat), recursive=True) if "sources" not in os.path.basename(h)]
+              return sorted(hits)[-1] if hits else None
+
+          fabjavap = []
+          for label, pat, classes in [
+            ("networking", "~/.gradle/caches/modules-2/**/fabric-networking*.jar",
+             ["net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry",
+              "net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking",
+              "net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking"]),
+            ("rendering", "~/.gradle/caches/modules-2/**/fabric-rendering-v1*.jar",
+             ["net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry",
+              "net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry"]),
+          ]:
+              jar = find_jar(pat)
+              fabjavap.append("--- " + label + " jar: " + str(jar))
+              if jar:
+                  fabjavap.extend("entry: " + n for n in jar_tf(jar, ["PayloadTypeRegistry", "ModelLayerRegistry", "EntityRendererRegistry", "KeyBinding"])[:20])
+                  for cls in classes:
+                      try:
+                          r = subprocess.run(["javap", "-classpath", jar, "-p", cls], capture_output=True, text=True, timeout=30)
+                          keep = [l.strip() for l in r.stdout.splitlines() if l.strip()]
+                          if r.stderr.strip() and not keep:
+                              keep = ["ERR: " + r.stderr.strip()[:200]]
+                      except Exception as e:
+                          keep = ["javap failed: " + str(e)]
+                      fabjavap.append("=== " + cls + " ===")
+                      fabjavap.extend(keep[:40])
 
           fab_lines = []
-          for pat in ("~/.gradle/caches/modules-2/**/fabric-rendering*.jar", "~/.gradle/caches/modules-2/**/fabric-key-binding*.jar", "~/.gradle/caches/modules-2/**/fabric-item-group*.jar", "~/.gradle/caches/modules-2/**/fabric-screen*.jar", "~/.gradle/caches/modules-2/**/fabric-object-builder*.jar"):
+          for pat in ("~/.gradle/caches/modules-2/**/fabric-*.jar",):
               for jar in sorted(glob.glob(os.path.expanduser(pat), recursive=True)):
-                  base = os.path.basename(jar)
-                  if "sources" in base: continue
-                  try:
-                      with zipfile.ZipFile(jar) as z:
-                          for name in z.namelist():
-                              if any(k in name for k in ["Registry","Helper","Events","KeyMapping","EntityRenderer","ModelLayer"]):
-                                  fab_lines.append(base + ": " + name)
-                  except Exception:
-                      pass
-          fab_lines = fab_lines[:220]
+                  fab_lines.append(os.path.basename(jar))
+          fab_lines = sorted(set(fab_lines))[:120]
 
           try:
               props = open("gradle.properties").read()
@@ -190,8 +219,10 @@ jobs:
           body = ("## CI build failed run ${{ github.run_id }} commit ${{ github.sha }}\n\n"
                   "### gradle.properties\n```\n" + props + "\n```\n"
                   "### errors\n```\n" + "\n".join(errs) + "\n```\n\n"
+                  "### merged entries\n```\n" + "\n".join(merged_entries[:120]) + "\n```\n\n"
                   "### javap\n```\n" + "\n".join(javap_lines[:520]) + "\n```\n\n"
-                  "### fabric targeted\n```\n" + "\n".join(fab_lines) + "\n```\n\n"
+                  "### fabric javap\n```\n" + "\n".join(fabjavap[:300]) + "\n```\n\n"
+                  "### fabric jars\n```\n" + "\n".join(fab_lines) + "\n```\n\n"
                   "### tail\n```\n" + "\n".join(lines[-50:]) + "\n```")[:60000]
           req = urllib.request.Request(
               "https://api.github.com/repos/${{ github.repository }}/issues/1/comments",
@@ -205,6 +236,7 @@ jobs:
                   print("posted comment", r.status)
           except Exception as e:
               print("post failed:", e)
+          PYEOF
           PYEOF
           PYEOF
           PYEOF

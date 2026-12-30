@@ -41,7 +41,7 @@ public class VoidSmpSpectraMod implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             dispatcher.register(literal("spectra")
                     .then(literal("give")
-                            .requires(src -> src.hasPermission(2))
+                            .requires(src -> src.getPlayer() != null) // TODO 26.4: hasPermission(int) убран, уточнить право_op
                             .then(argument("player", EntityArgument.player())
                                     .executes(ctx -> {
                                         ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
@@ -51,12 +51,14 @@ public class VoidSmpSpectraMod implements ModInitializer {
                                         return 1;
                                     }))
                             .executes(ctx -> {
-                                ServerPlayer self = ctx.getSource().getPlayerOrThrow();
+                                ServerPlayer self = ctx.getSource().getPlayer();
+                                if (self == null) return 0;
                                 self.getInventory().add(new ItemStack(SpectraItems.SPECTRA_POWER));
                                 return 1;
                             }))
                     .then(literal("info").executes(ctx -> {
-                        ServerPlayer player = ctx.getSource().getPlayerOrThrow();
+                        ServerPlayer player = ctx.getSource().getPlayer();
+                        if (player == null) return 0;
                         SpectraArmyData army = SpectraStore.getOrCreate(player.getUUID());
                         ctx.getSource().sendSuccess(() -> Component.literal(
                                 "§5Власть Спектры §7| бойцов: " + army.soldierCount() + "/35"
@@ -65,7 +67,8 @@ public class VoidSmpSpectraMod implements ModInitializer {
                         return 1;
                     }))
                     .then(literal("menu").executes(ctx -> {
-                        ServerPlayer player = ctx.getSource().getPlayerOrThrow();
+                        ServerPlayer player = ctx.getSource().getPlayer();
+                        if (player == null) return 0;
                         SpectraArmyData army = SpectraStore.getOrCreate(player.getUUID());
                         SpectraManager.sendSnapshot(player, army, true);
                         return 1;

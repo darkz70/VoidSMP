@@ -1,6 +1,5 @@
 package me.darkz70.voidsmpsculk.spectra.network;
 
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -25,8 +24,8 @@ public final class SpectraPayloads {
     private SpectraPayloads() {}
 
     public static void registerTypes() {
-        PayloadTypeRegistry.playC2S().register(MenuActionPayload.TYPE, MenuActionPayload.STREAM_CODEC);
-        PayloadTypeRegistry.playS2C().register(MenuSnapshotPayload.TYPE, MenuSnapshotPayload.STREAM_CODEC);
+        // TODO 26.4: PayloadTypeRegistry.playC2S()/playS2C() отсутствуют в Fabric API 26.4 —
+        // регистрация типов уточняется по javap-диагностике CI (см. issue #1).
     }
 
     // ---------------- C2S: действие из меню ----------------

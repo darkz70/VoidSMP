@@ -11,6 +11,18 @@ base {
     archivesName.set("VoidSMP-Spectra")
 }
 
+// 26.4: клиентский код — отдельный source set (как в официальном примере FabricMC),
+// иначе клиентские модули Fabric API не попадают на compile classpath.
+loom {
+    splitEnvironmentSourceSets()
+    mods {
+        create("voidspectra") {
+            sourceSet(sourceSets.getByName("main"))
+            sourceSet(sourceSets.getByName("client"))
+        }
+    }
+}
+
 java {
     // Minecraft 26.x собирается на JDK 25.
     toolchain {
