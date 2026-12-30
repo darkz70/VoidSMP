@@ -20,29 +20,29 @@ public class SpectraMainMenuScreen extends SpectraBaseScreen {
         int y = height / 2 - 46;
 
         addButton("§6Режим РТС", x, y, w, 20, () -> {
-            if (minecraft != null) minecraft.setScreen(new SpectraRtsScreen(snapshot));
+            if (minecraft != null) minecraft.setScreenAndShow(new SpectraRtsScreen(snapshot));
         });
         y += 24;
         addButton("§bУправление Армией", x, y, w, 20, () -> {
-            if (minecraft != null) minecraft.setScreen(new SpectraArmyScreen(snapshot));
+            if (minecraft != null) minecraft.setScreenAndShow(new SpectraArmyScreen(snapshot));
         });
         y += 24;
         addButton("§aПризыв Армии", x, y, w, 20, () -> {
-            if (minecraft != null) minecraft.setScreen(new SpectraSummonScreen(snapshot));
+            if (minecraft != null) minecraft.setScreenAndShow(new SpectraSummonScreen(snapshot));
         });
         y += 24;
         addButton("§eТочка базы = здесь", x, y, w, 20, () ->
                 send(new SpectraPayloads.MenuActionPayload("set_base")));
         y += 24;
         addButton("§7Закрыть", x, y, w, 20, () -> {
-            if (minecraft != null) minecraft.setScreen(null);
+            if (minecraft != null) minecraft.setScreenAndShow(null);
         });
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
         drawCentered(context, "§5Власть Спектры", 24, 0xFFFFFF);
         drawInfo(context, 40);
-        super.extractRenderState(context, mouseX, mouseY, delta);
+        super.extractRenderState(context);
     }
 }

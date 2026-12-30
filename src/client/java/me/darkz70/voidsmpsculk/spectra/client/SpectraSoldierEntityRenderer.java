@@ -20,6 +20,11 @@ public class SpectraSoldierEntityRenderer extends LivingEntityRenderer<SpectraSo
     private static final Identifier TEXTURE =
             Identifier.fromNamespaceAndPath("voidspectra", "textures/entity/spectra_soldier.png");
 
+    @Override
+    public AvatarRenderState createRenderState() {
+        return new AvatarRenderState();
+    }
+
     public SpectraSoldierEntityRenderer(EntityRendererProvider.Context context) {
         super(context, new PlayerModel(context.bakeLayer(MODEL_LAYER), false), 0.5f);
     }

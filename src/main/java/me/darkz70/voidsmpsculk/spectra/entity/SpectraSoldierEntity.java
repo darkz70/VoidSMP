@@ -148,9 +148,21 @@ public class SpectraSoldierEntity extends PathfinderMob {
         if (attackCooldown > 0) return false;
         if (target == null || !target.isAlive()) return false;
         lookAt(target, 30.0f, 30.0f);
-        // TODO 26.4: LivingEntity.swing(InteractionHand) отсутствует — урон/свинг уточняются по javap CI.
+        swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        if (level() instanceof ServerLevel serverLevel) {
+            target.hurtServer(serverLevel, serverLevel.damageSources().mobAttack(this), swordDamage());
+        }
         attackCooldown = 20;
         return true;
+    }
+
+    /** Урон по типу меча в руке (26.4: hurtServer + DamageSources.mobAttack). */
+    private float swordDamage() {
+        ItemStack w = getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND);
+        if (w.is(Items.NETHERITE_SWORD)) return 8.0f;
+        if (w.is(Items.DIAMOND_SWORD)) return 7.0f;
+        if (w.is(Items.IRON_SWORD)) return 6.0f;
+        return 5.0f;
     }
 
     public void stopMoving() {

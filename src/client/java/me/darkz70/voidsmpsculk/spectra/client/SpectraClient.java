@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.LayerDefinition;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.resources.Identifier;
@@ -22,12 +23,15 @@ import net.minecraft.resources.Identifier;
 public class SpectraClient implements ClientModInitializer {
 
     public static KeyMapping openMenuKey;
+    public static KeyMapping rtsForward, rtsBack, rtsLeft, rtsRight, rtsUp, rtsDown;
+    private static final KeyMapping.Category MENU_CATEGORY =
+            KeyMapping.Category.register(Identifier.fromNamespaceAndPath("voidspectra", "spectra"));
 
     @Override
     public void onInitializeClient() {
         ModelLayerRegistry.registerModelLayer(
                 SpectraSoldierEntityRenderer.MODEL_LAYER,
-                () -> PlayerModel.createMesh(CubeDeformation.NONE, false));
+                () -> LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64));
         // TODO 26.4: EntityRendererRegistry отсутствует в fabric-rendering 30.x — регистрация рендерера уточняется по CI-диагностике.
 
         // 26.4: KeyBindingHelper и LWJGL отсутствуют — KeyMapping сам регистрируется в конструкторе;
@@ -35,7 +39,14 @@ public class SpectraClient implements ClientModInitializer {
         openMenuKey = new KeyMapping(
                 "key.voidspectra.open_menu",
                 InputConstants.getKey("key.keyboard.g").getValue(),
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("voidspectra", "spectra")));
+                MENU_CATEGORY);
+        // РТС-движение: свои биндинги (26.4 без LWJGL; isDown работает при закрытом экране).
+        rtsForward = new KeyMapping("key.voidspectra.rts_forward", InputConstants.getKey("key.keyboard.w").getValue(), MENU_CATEGORY);
+        rtsBack = new KeyMapping("key.voidspectra.rts_back", InputConstants.getKey("key.keyboard.s").getValue(), MENU_CATEGORY);
+        rtsLeft = new KeyMapping("key.voidspectra.rts_left", InputConstants.getKey("key.keyboard.a").getValue(), MENU_CATEGORY);
+        rtsRight = new KeyMapping("key.voidspectra.rts_right", InputConstants.getKey("key.keyboard.d").getValue(), MENU_CATEGORY);
+        rtsUp = new KeyMapping("key.voidspectra.rts_up", InputConstants.getKey("key.keyboard.space").getValue(), MENU_CATEGORY);
+        rtsDown = new KeyMapping("key.voidspectra.rts_down", InputConstants.getKey("key.keyboard.left.shift").getValue(), MENU_CATEGORY);
 
         ClientPlayNetworking.registerGlobalReceiver(
                 SpectraPayloads.MenuSnapshotPayload.TYPE,
@@ -48,7 +59,7 @@ public class SpectraClient implements ClientModInitializer {
                 ClientPlayNetworking.send(new SpectraPayloads.MenuActionPayload("open_menu"));
             }
 
-            if (SpectraClientState.rtsActive && client.screen == null) {
+            if (SpectraClientState.rtsActive) {
                 tickRtsCameraInput(client);
             }
         });
@@ -59,26 +70,25 @@ public class SpectraClient implements ClientModInitializer {
         Minecraft client = Minecraft.getInstance();
         if (client == null) return;
         if (snapshot.openMain) {
-            client.setScreen(new SpectraMainMenuScreen(snapshot));
-        } else if (client.screen instanceof SpectraBaseScreen base) {
-            base.setSnapshot(snapshot);
+            client.setScreenAndShow(new SpectraMainMenuScreen(snapshot));
+        } else if (SpectraClientState.activeBaseScreen != null) {
+            SpectraClientState.activeBaseScreen.setSnapshot(snapshot);
         }
     }
 
     /** WASD — горизонталь (±50), пробел вверх / shift или C вниз (±7) относительно тела. */
     private static void tickRtsCameraInput(Minecraft client) {
-        long handle = client.getWindow().getWindow();
         double yaw = Math.toRadians(client.player.getYRot());
         double fx = -Math.sin(yaw), fz = Math.cos(yaw);          // вперёд
         double rx = -Math.cos(yaw), rz = -Math.sin(yaw);         // вправо
         double step = 1.0;
 
-        if (InputConstants.isKeyPressed(handle, GLFW.GLFW_KEY_W)) { SpectraClientState.offsetX += fx * step; SpectraClientState.offsetZ += fz * step; }
-        if (InputConstants.isKeyPressed(handle, GLFW.GLFW_KEY_S)) { SpectraClientState.offsetX -= fx * step; SpectraClientState.offsetZ -= fz * step; }
-        if (InputConstants.isKeyPressed(handle, GLFW.GLFW_KEY_D)) { SpectraClientState.offsetX += rx * step; SpectraClientState.offsetZ += rz * step; }
-        if (InputConstants.isKeyPressed(handle, GLFW.GLFW_KEY_A)) { SpectraClientState.offsetX -= rx * step; SpectraClientState.offsetZ -= rz * step; }
-        if (InputConstants.isKeyPressed(handle, GLFW.GLFW_KEY_SPACE)) SpectraClientState.offsetY += step * 0.5;
-        if (InputConstants.isKeyPressed(handle, GLFW.GLFW_KEY_LEFT_SHIFT) || InputConstants.isKeyPressed(handle, GLFW.GLFW_KEY_C)) {
+        if (rtsForward.isDown()) { SpectraClientState.offsetX += fx * step; SpectraClientState.offsetZ += fz * step; }
+        if (rtsBack.isDown()) { SpectraClientState.offsetX -= fx * step; SpectraClientState.offsetZ -= fz * step; }
+        if (rtsRight.isDown()) { SpectraClientState.offsetX += rx * step; SpectraClientState.offsetZ += rz * step; }
+        if (rtsLeft.isDown()) { SpectraClientState.offsetX -= rx * step; SpectraClientState.offsetZ -= rz * step; }
+        if (rtsUp.isDown()) SpectraClientState.offsetY += step * 0.5;
+        if (rtsDown.isDown()) {
             SpectraClientState.offsetY -= step * 0.5;
         }
         SpectraClientState.clampOffset();

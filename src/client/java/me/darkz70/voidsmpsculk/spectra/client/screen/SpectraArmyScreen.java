@@ -163,7 +163,7 @@ public class SpectraArmyScreen extends SpectraBaseScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
         drawCentered(context, "§bУправление Армией", 24, 0xFFFFFF);
         drawInfo(context, 40);
         drawCentered(context, "§8Выбери бойца, затем кликни полк — назначится. Без бойца клик по полку вкл/выкл его.", 70, 0xFF888888);
@@ -171,7 +171,7 @@ public class SpectraArmyScreen extends SpectraBaseScreen {
             drawCentered(context, pendingNote, pendingNoteY, 0xFF888888);
             pendingNote = null;
         }
-        super.extractRenderState(context, mouseX, mouseY, delta);
+        super.extractRenderState(context);
     }
 
     @Override

@@ -63,5 +63,11 @@
   "spectra.msg.given": "§aВласть Спектры выдана игроку %s§a.",
   "spectra.msg.received": "§5Ты получил §fВласть Спектры§5! Нажми G.",
   "spectra.msg.max_regiments": "§cЛимит полков достигнут (8).",
-  "key.category.voidspectra.spectra": "Власть Спектры"
+  "key.category.voidspectra.spectra": "Власть Спектры",
+  "key.voidspectra.rts_forward": "РТС: вперёд",
+  "key.voidspectra.rts_back": "РТС: назад",
+  "key.voidspectra.rts_left": "РТС: влево",
+  "key.voidspectra.rts_right": "РТС: вправо",
+  "key.voidspectra.rts_up": "РТС: вверх",
+  "key.voidspectra.rts_down": "РТС: вниз"
 }

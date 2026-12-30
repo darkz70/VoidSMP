@@ -1,5 +1,6 @@
 package me.darkz70.voidsmpsculk.spectra.client.screen;
 
+import me.darkz70.voidsmpsculk.spectra.client.SpectraClientState;
 import me.darkz70.voidsmpsculk.spectra.network.SpectraPayloads;
 import me.darkz70.voidsmpsculk.spectra.network.SpectraSnapshot;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -21,6 +22,13 @@ public abstract class SpectraBaseScreen extends Screen {
     protected SpectraBaseScreen(String titleKey, SpectraSnapshot snapshot) {
         super(Component.translatable(titleKey));
         this.snapshot = snapshot;
+        SpectraClientState.activeBaseScreen = this;
+    }
+
+    @Override
+    public void removed() {
+        if (SpectraClientState.activeBaseScreen == this) SpectraClientState.activeBaseScreen = null;
+        super.removed();
     }
 
     public void setSnapshot(SpectraSnapshot snapshot) {
@@ -91,6 +99,6 @@ public abstract class SpectraBaseScreen extends Screen {
     }
 
     protected void backToMain() {
-        if (minecraft != null) minecraft.setScreen(new SpectraMainMenuScreen(snapshot));
+        if (minecraft != null) minecraft.setScreenAndShow(new SpectraMainMenuScreen(snapshot));
     }
 }

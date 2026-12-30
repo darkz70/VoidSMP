@@ -63,5 +63,11 @@
   "spectra.msg.given": "§aPower of Spectra given to %s§a.",
   "spectra.msg.received": "§5You received the §fPower of Spectra§5! Press G.",
   "spectra.msg.max_regiments": "§cRegiment limit reached (8).",
-  "key.category.voidspectra.spectra": "Power of Spectra"
+  "key.category.voidspectra.spectra": "Power of Spectra",
+  "key.voidspectra.rts_forward": "RTS: forward",
+  "key.voidspectra.rts_back": "RTS: back",
+  "key.voidspectra.rts_left": "RTS: left",
+  "key.voidspectra.rts_right": "RTS: right",
+  "key.voidspectra.rts_up": "RTS: up",
+  "key.voidspectra.rts_down": "RTS: down"
 }

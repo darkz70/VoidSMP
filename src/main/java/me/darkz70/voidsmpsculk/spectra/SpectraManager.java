@@ -157,7 +157,7 @@ public final class SpectraManager {
             if (tickCounter % 20L == 0L) {
                 player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, SpectraConfig.OWNER_WEAKNESS, false, false, true));
                 player.addEffect(new MobEffectInstance(MobEffects.MINING_FATIGUE, 60, SpectraConfig.OWNER_MINING_FATIGUE, false, false, true));
-                // TODO 26.4: поле slowness в MobEffects переименовано — уточняется по javap CI (пока без замедления).
+                player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, SpectraConfig.OWNER_SLOWNESS, false, false, true));
             }
         }
     }

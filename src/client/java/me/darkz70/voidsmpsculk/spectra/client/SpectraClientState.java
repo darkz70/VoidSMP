@@ -1,5 +1,6 @@
 package me.darkz70.voidsmpsculk.spectra.client;
 
+import me.darkz70.voidsmpsculk.spectra.client.screen.SpectraBaseScreen;
 import me.darkz70.voidsmpsculk.spectra.network.SpectraSnapshot;
 
 /**
@@ -8,6 +9,9 @@ import me.darkz70.voidsmpsculk.spectra.network.SpectraSnapshot;
 public final class SpectraClientState {
 
     public static volatile SpectraSnapshot latest = null;
+
+    /** Активный экран меню (26.4: Minecraft.screen убран — трекаем сами). */
+    public static volatile SpectraBaseScreen activeBaseScreen = null;
 
     public static volatile boolean rtsActive = false;
     public static volatile double offsetX = 0.0;
