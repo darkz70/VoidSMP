@@ -4,11 +4,6 @@ plugins {
     id("fabric-loom") version "0.0.0"
 }
 
-loom {
-    // Официальные маппинги Mojang: Yarn для 26.x не публикуется, код — на mojmap-именах.
-    officialMojangMappings()
-}
-
 group = "me.darkz70"
 version = providers.gradleProperty("mod_version").get()
 
@@ -30,8 +25,9 @@ repositories {
 
 dependencies {
     minecraft("com.mojang:minecraft:${providers.gradleProperty("minecraft_version").get()}")
-    // С 26.x игра больше не обфусцирована, а Yarn не публикуется:
-    // код пишется по официальным именам Mojang (mojmap), mappings не нужны.
+    // Yarn для 26.x не публикуется; intermediary для 26.x равен официальным именам Mojang.
+    mappings("net.fabricmc:intermediary:${providers.gradleProperty("minecraft_version").get()}:v2")
+    // Код пишется по официальным именам Mojang (mojmap).
     modImplementation("net.fabricmc:fabric-loader:${providers.gradleProperty("loader_version").get()}")
     modImplementation("net.fabricmc.fabric-api:fabric-api:${providers.gradleProperty("fabric_api_version").get()}")
 }
