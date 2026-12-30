@@ -41,7 +41,8 @@ public class VoidSmpSpectraMod implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             dispatcher.register(literal("spectra")
                     .then(literal("give")
-                            .requires(src -> src.getPlayer() != null) // TODO 26.4: hasPermission(int) убран, уточнить право_op
+                            // 26.4: .requires(Predicate-лямбда) выбрасывает UnsupportedOperationException при регистрации команд
+                            // (краш при создании мира). Permission-API уточняется отдельно; пока без ограничения доступа.
                             .then(argument("player", EntityArgument.player())
                                     .executes(ctx -> {
                                         ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
