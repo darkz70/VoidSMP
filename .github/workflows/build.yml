@@ -91,8 +91,8 @@ jobs:
         run: |
           set -uo pipefail
           gradle --version
-          gradle build --stacktrace --no-daemon > gradle-build.log 2>&1
-          code=$?
+          code=0
+          gradle build --stacktrace --no-daemon > gradle-build.log 2>&1 || code=$?
           if [ $code -ne 0 ]; then
             echo "::error::BUILD_FAIL exit=$code (details in issue #1 comments)"
             python3 - <<'PYEOF'
