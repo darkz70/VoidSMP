@@ -72,5 +72,7 @@
   "key.voidspectra.rts_down": "RTS: down",
   "spectra.msg.soldier_named": "Soldier named: %s",
   "spectra.msg.rts_body": "Your RTS body is now an NPC copy: its death means your death",
-  "spectra.msg.rts_body_dead": "Your RTS NPC body died — a new copy will appear"
+  "spectra.msg.rts_body_dead": "Your RTS NPC body died — a new copy will appear",
+  "key.voidspectra.rts_rot_l": "RTS: rotate left",
+  "key.voidspectra.rts_rot_r": "RTS: rotate right"
 }

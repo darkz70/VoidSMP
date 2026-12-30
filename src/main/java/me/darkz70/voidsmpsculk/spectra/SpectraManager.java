@@ -639,13 +639,19 @@ if (!holding) {
 
     // ================= действия из меню =================
 
-    private static SpectraArmyData.SoldierData parseMicroSoldier(SpectraArmyData army, SpectraPayloads.MenuActionPayload payload) {
-        try {
-            int id = Integer.parseInt(payload.text() == null ? "" : payload.text().trim());
-            return army.soldierById(id);
-        } catch (NumberFormatException ex) {
-            return null;
+    /** Микро-приказ может касаться нескольких бойцов: text = "id,id,..." (RON-стиль выбора группой). */
+    private static java.util.List<SpectraArmyData.SoldierData> parseMicroSoldiers(SpectraArmyData army, SpectraPayloads.MenuActionPayload payload) {
+        java.util.List<SpectraArmyData.SoldierData> out = new java.util.ArrayList<>();
+        String text = payload.text() == null ? "" : payload.text().trim();
+        if (text.isEmpty()) return out;
+        for (String part : text.split(",")) {
+            try {
+                SpectraArmyData.SoldierData sd = army.soldierById(Integer.parseInt(part.trim()));
+                if (sd != null && !out.contains(sd)) out.add(sd);
+            } catch (NumberFormatException ignored) {
+            }
         }
+        return out;
     }
 
     /** Ник бойца: без управляющих символов, до 24 символов; пусто = без ника. */
@@ -701,18 +707,22 @@ if (!holding) {
                 msg(player, "spectra.msg.base_set");
             }
             case "rts_micro_move" -> {
-                SpectraArmyData.SoldierData sd = parseMicroSoldier(army, payload);
-                if (sd != null) {
-                    sd.microTargetId = null;
-                    sd.microGoal = new Vec3(payload.a() + 0.5, payload.b(), payload.c() + 0.5);
+                java.util.List<SpectraArmyData.SoldierData> targets = parseMicroSoldiers(army, payload);
+                if (!targets.isEmpty()) {
+                    for (SpectraArmyData.SoldierData sd : targets) {
+                        sd.microTargetId = null;
+                        sd.microGoal = new Vec3(payload.a() + 0.5, payload.b(), payload.c() + 0.5);
+                    }
                     if (!army.rtsActive) enterRts(player, army, SpectraConfig.MODE_ATTACK);
                 }
             }
             case "rts_micro_attack" -> {
-                SpectraArmyData.SoldierData sd = parseMicroSoldier(army, payload);
-                if (sd != null && payload.a() > 0) {
-                    sd.microGoal = null;
-                    sd.microTargetId = payload.a();
+                java.util.List<SpectraArmyData.SoldierData> targets = parseMicroSoldiers(army, payload);
+                if (!targets.isEmpty() && payload.a() > 0) {
+                    for (SpectraArmyData.SoldierData sd : targets) {
+                        sd.microGoal = null;
+                        sd.microTargetId = payload.a();
+                    }
                     if (!army.rtsActive) enterRts(player, army, SpectraConfig.MODE_ATTACK);
                 }
             }

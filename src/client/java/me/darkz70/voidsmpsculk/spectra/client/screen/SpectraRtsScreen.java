@@ -6,7 +6,12 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import me.darkz70.voidsmpsculk.spectra.client.SpectraClientState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import me.darkz70.voidsmpsculk.spectra.entity.SpectraSoldierEntity;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
  * Экран РТС: атака / сопровождение / скручивание, цель под прицелом, точка отхода.
@@ -15,6 +20,8 @@ import net.minecraft.world.phys.Vec3;
 public class SpectraRtsScreen extends SpectraBaseScreen {
 
     private int microIndex = 0;
+    /** Выбранные кликом бойцы (RON-стиль): приказы уходят всем выбранным. */
+    private final Set<Integer> microSelection = new LinkedHashSet<>();
 
     public SpectraRtsScreen(SpectraSnapshot snapshot) {
         super("spectra.rts.title", snapshot);
@@ -60,7 +67,8 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
         SpectraSnapshot.SoldierView micro = all.isEmpty() ? null : all.get(microIndex);
         String microLabel = micro == null ? "§7Микро: никого нет"
             : "§eМикро: " + (micro.name != null && !micro.name.isBlank() ? "«" + micro.name + "»"
-                : (micro.general ? "§5Генерал" : "Боец #" + micro.id));
+                : (micro.general ? "§5Генерал" : "Боец #" + micro.id))
+            + (microSelection.isEmpty() ? "" : " §7[выбрано: " + microSelection.size() + "]");
         addButton("◀", x, y, 40, 20, () -> {
             if (!all.isEmpty()) { microIndex = (microIndex + all.size() - 1) % all.size(); clearWidgets(); init(); }
         });
@@ -73,7 +81,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             if (micro == null || minecraft == null || minecraft.player == null) return;
             BlockPos bp = raycastBlockPos();
             if (bp != null) {
-                send(new SpectraPayloads.MenuActionPayload("rts_micro_move", bp.getX(), bp.getY(), bp.getZ(), String.valueOf(micro.id)));
+                send(new SpectraPayloads.MenuActionPayload("rts_micro_move", bp.getX(), bp.getY(), bp.getZ(), selectedIdsText()));
             }
         });
         y += 24;
@@ -81,7 +89,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             if (micro == null || minecraft == null || minecraft.player == null) return;
             Entity hit = raycastEntity();
             if (hit != null) {
-                send(new SpectraPayloads.MenuActionPayload("rts_micro_attack", hit.getId(), String.valueOf(micro.id)));
+                send(new SpectraPayloads.MenuActionPayload("rts_micro_attack", hit.getId(), selectedIdsText()));
             }
         });
         y += 24;
@@ -96,14 +104,89 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
         contentBottom = y + 20 + scrollOff;
     }
 
+    // Управление мышью как в Reign of Nether (без построек и их мобов): ЛКМ по своему бойцу —
+    // выбрать (Shift — добавить в выбор), ПКМ — приказ выбранным по прицелу, колесо — зум камеры.
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (super.mouseClicked(mouseX, mouseY, button)) return true;
+        if (minecraft == null || minecraft.player == null) return false;
+        if (button == 0) {
+            Entity hit = raycastEntity();
+            if (hit instanceof SpectraSoldierEntity se && se.getSoldierId() > 0
+                    && minecraft.player.getUUID().equals(se.getOwnerUuid())) {
+                int id = se.getSoldierId();
+                if (!Screen.hasShiftDown()) microSelection.clear();
+                if (microSelection.contains(id)) microSelection.remove(id);
+                else microSelection.add(id);
+                int idx = indexOfSoldier(id);
+                if (idx >= 0) microIndex = idx;
+                clearWidgets();
+                init();
+                return true;
+            }
+            if (!Screen.hasShiftDown() && !microSelection.isEmpty()) {
+                microSelection.clear();
+                clearWidgets();
+                init();
+            }
+            return true;
+        }
+        if (button == 1) {
+            String ids = selectedIdsText();
+            if (ids.isEmpty()) return true;
+            Entity target = raycastEntity();
+            if (target != null && target.isAlive() && !(target instanceof SpectraSoldierEntity)) {
+                send(new SpectraPayloads.MenuActionPayload("rts_micro_attack", target.getId(), ids));
+            } else {
+                BlockPos bp = raycastBlockPos();
+                if (bp != null) {
+                    send(new SpectraPayloads.MenuActionPayload("rts_micro_move", bp.getX(), bp.getY(), bp.getZ(), ids));
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        // колесо в РТС — зум камеры (контент экрана влезает без скролла)
+        SpectraClientState.offsetY = Math.max(-7.0, Math.min(80.0, SpectraClientState.offsetY - scrollY * 4.0));
+        return true;
+    }
+
+    private int indexOfSoldier(int id) {
+        if (snapshot == null) return -1;
+        for (int i = 0; i < snapshot.soldiers.size(); i++) {
+            if (snapshot.soldiers.get(i).id == id) return i;
+        }
+        return -1;
+    }
+
+    /** Кого касается микро-приказ: все выбранные кликом бойцы, иначе фокусный (◀▶). */
+    private String selectedIdsText() {
+        if (!microSelection.isEmpty()) {
+            StringBuilder sb = new StringBuilder();
+            for (Integer id : microSelection) {
+                if (sb.length() > 0) sb.append(',');
+                sb.append(id.intValue());
+            }
+            return sb.toString();
+        }
+        java.util.List<SpectraSnapshot.SoldierView> all = snapshot == null ? java.util.List.of() : snapshot.soldiers;
+        if (microIndex < 0 || microIndex >= all.size()) return "";
+        return String.valueOf(all.get(microIndex).id);
+    }
+
     // Ванильный hitResult работает только на ~4.5 блока от тела — в РТС луч строим сами от смещённой камеры.
 
     private Vec3 rayOrigin() {
-        return SpectraClientState.rtsCameraPos(minecraft.player.position(), minecraft.player.getYRot());
+        return SpectraClientState.rtsCameraPos(minecraft.player.position(), minecraft.player.getYRot() + SpectraClientState.yawOffset);
     }
 
     private Vec3 rayDir() {
-        return SpectraClientState.rtsViewDir(minecraft.player.getYRot());
+        return SpectraClientState.rtsViewDir(minecraft.player.getYRot() + SpectraClientState.yawOffset);
     }
 
     private BlockPos raycastBlockPos() {
@@ -141,7 +224,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     public void extractRenderState(GuiGraphicsExtractor context) {
         drawCentered(context, "§6Режим РТС", 24, 0xFFFFFF);
         drawInfo(context, 40);
-        drawCentered(context, "§8WASD — обзор ±150, пробел/shift — зум. Микро: ◀▶ выбрать бойца, приказы — по прицелу.", height / 2 + 104, 0xFF888888);
+        drawCentered(context, "§8WASD — обзор, Q/E — поворот, колесо/пробел/shift — зум. ЛКМ по бойцу — выбрать (Shift+), ПКМ — приказ.", height / 2 + 104, 0xFF888888);
         drawCentered(context, "§8Тело заменено НПЦ-копией (игрок невидим): его смерть — ваша смерть. Генерал мёртв — РТС недоступен.", height / 2 + 116, 0xFF888888);
         super.extractRenderState(context);
     }

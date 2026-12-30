@@ -35,7 +35,8 @@ public abstract class CameraMixin {
         Entity focused = self.entity();
         if (focused != client.player) return;
 
-        setPosition(SpectraClientState.rtsCameraPos(focused.position(), focused.getYRot()));
-        setRotation(focused.getYRot(), SpectraClientState.RTS_PITCH);
+        float yaw = focused.getYRot() + SpectraClientState.yawOffset;
+        setPosition(SpectraClientState.rtsCameraPos(focused.position(), yaw));
+        setRotation(yaw, SpectraClientState.RTS_PITCH);
     }
 }

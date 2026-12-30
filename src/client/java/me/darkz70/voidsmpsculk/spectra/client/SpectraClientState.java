@@ -17,6 +17,8 @@ public final class SpectraClientState {
     public static volatile double offsetX = 0.0;
     public static volatile double offsetY = 0.0;
     public static volatile double offsetZ = 0.0;
+    /** Поворот РТС-камеры клавишами Q/E (градусы от направления тела). */
+    public static volatile float yawOffset = 0.0f;
 
     private SpectraClientState() {}
 
@@ -33,6 +35,7 @@ public final class SpectraClientState {
         offsetX = 0.0;
         offsetY = 0.0;
         offsetZ = 0.0;
+        yawOffset = 0.0f;
     }
 
     /** Фиксированный наклон РТС-вида вниз (как ортографическая камера в Reign of Nether). */

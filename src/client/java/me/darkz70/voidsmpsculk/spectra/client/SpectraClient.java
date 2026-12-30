@@ -23,7 +23,7 @@ import net.minecraft.resources.Identifier;
 public class SpectraClient implements ClientModInitializer {
 
     public static KeyMapping openMenuKey;
-    public static KeyMapping rtsForward, rtsBack, rtsLeft, rtsRight, rtsUp, rtsDown;
+    public static KeyMapping rtsForward, rtsBack, rtsLeft, rtsRight, rtsUp, rtsDown, rtsRotL, rtsRotR;
     private static final KeyMapping.Category MENU_CATEGORY =
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath("voidspectra", "spectra"));
 
@@ -47,6 +47,8 @@ public class SpectraClient implements ClientModInitializer {
         rtsRight = new KeyMapping("key.voidspectra.rts_right", InputConstants.getKey("key.keyboard.d").getValue(), MENU_CATEGORY);
         rtsUp = new KeyMapping("key.voidspectra.rts_up", InputConstants.getKey("key.keyboard.space").getValue(), MENU_CATEGORY);
         rtsDown = new KeyMapping("key.voidspectra.rts_down", InputConstants.getKey("key.keyboard.left.shift").getValue(), MENU_CATEGORY);
+        rtsRotL = new KeyMapping("key.voidspectra.rts_rot_l", InputConstants.getKey("key.keyboard.q").getValue(), MENU_CATEGORY);
+        rtsRotR = new KeyMapping("key.voidspectra.rts_rot_r", InputConstants.getKey("key.keyboard.e").getValue(), MENU_CATEGORY);
 
         ClientPlayNetworking.registerGlobalReceiver(
                 SpectraPayloads.MenuSnapshotPayload.TYPE,
@@ -78,7 +80,9 @@ public class SpectraClient implements ClientModInitializer {
 
     /** WASD — пан обзора (±150), пробел/shift — зум камеры относительно тела. */
     private static void tickRtsCameraInput(Minecraft client) {
-        double yaw = Math.toRadians(client.player.getYRot());
+        if (rtsRotL.isDown()) SpectraClientState.yawOffset -= 1.5f;
+        if (rtsRotR.isDown()) SpectraClientState.yawOffset += 1.5f;
+        double yaw = Math.toRadians(client.player.getYRot() + SpectraClientState.yawOffset);
         double fx = -Math.sin(yaw), fz = Math.cos(yaw);          // вперёд
         double rx = -Math.cos(yaw), rz = -Math.sin(yaw);         // вправо
         double step = 1.0;

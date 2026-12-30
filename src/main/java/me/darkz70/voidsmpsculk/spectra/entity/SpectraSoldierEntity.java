@@ -34,16 +34,19 @@ import java.util.UUID;
  */
 public class SpectraSoldierEntity extends PathfinderMob {
 
-    private UUID ownerUuid;
-    private int soldierId = -1;
-    private boolean general = false;
-    // UUID НПЦ-тела хранится в синхронизируемых данных (см. OWNER_BODY_DATA)
+    // owner/id/general/тело — в синхронизируемых данных: клиент видит, чей это боец и кто он
     /** Можно ли ломать/строить блоки (только на пути к боевой/РТС-цели). */
     private boolean terrainAssist = false;
 
     /** UUID владельца НПЦ-тела — синхронизируется на клиент (иначе клиент не узнает скин игрока). */
     private static final EntityDataAccessor<String> OWNER_BODY_DATA =
             SynchedEntityData.defineId(SpectraSoldierEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> OWNER_DATA =
+            SynchedEntityData.defineId(SpectraSoldierEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Integer> SOLDIER_ID_DATA =
+            SynchedEntityData.defineId(SpectraSoldierEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> GENERAL_DATA =
+            SynchedEntityData.defineId(SpectraSoldierEntity.class, EntityDataSerializers.BOOLEAN);
 
     /** Свой инвентарь бойца (булыжник на строительство, запасные тотемы). */
     private final SimpleContainer inventory = new SimpleContainer(9);
@@ -69,6 +72,9 @@ public class SpectraSoldierEntity extends PathfinderMob {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(OWNER_BODY_DATA, "");
+        builder.define(OWNER_DATA, "");
+        builder.define(SOLDIER_ID_DATA, -1);
+        builder.define(GENERAL_DATA, false);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -96,9 +102,9 @@ public class SpectraSoldierEntity extends PathfinderMob {
     // ---------------- привязка к владельцу/записи ----------------
 
     public void bind(UUID owner, int soldierId, boolean general) {
-        this.ownerUuid = owner;
-        this.soldierId = soldierId;
-        this.general = general;
+        setOwnerUuid(owner);
+        setSoldierId(soldierId);
+        setGeneralEntity(general);
         var maxHealth = this.getAttribute(Attributes.MAX_HEALTH);
         double hp = general ? SpectraConfig.GENERAL_MAX_HEALTH : SpectraConfig.SOLDIER_MAX_HEALTH;
         if (maxHealth != null) maxHealth.setBaseValue(hp);
@@ -113,15 +119,33 @@ public class SpectraSoldierEntity extends PathfinderMob {
     }
 
     public UUID getOwnerUuid() {
-        return ownerUuid;
+        String s = entityData.get(OWNER_DATA);
+        if (s == null || s.isEmpty()) return null;
+        try {
+            return UUID.fromString(s);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    public void setOwnerUuid(UUID owner) {
+        entityData.set(OWNER_DATA, owner == null ? "" : owner.toString());
     }
 
     public int getSoldierId() {
-        return soldierId;
+        return entityData.get(SOLDIER_ID_DATA);
+    }
+
+    public void setSoldierId(int soldierId) {
+        entityData.set(SOLDIER_ID_DATA, soldierId);
     }
 
     public boolean isGeneralEntity() {
-        return general;
+        return entityData.get(GENERAL_DATA);
+    }
+
+    public void setGeneralEntity(boolean general) {
+        entityData.set(GENERAL_DATA, general);
     }
 
     public UUID getOwnerBodyUuid() {
@@ -347,9 +371,10 @@ public class SpectraSoldierEntity extends PathfinderMob {
     @Override
     protected void addAdditionalSaveData(ValueOutput out) {
         super.addAdditionalSaveData(out);
-        if (ownerUuid != null) out.putString("SpectraOwner", ownerUuid.toString());
-        out.putInt("SpectraSoldierId", soldierId);
-        out.putBoolean("SpectraGeneral", general);
+        UUID ou = getOwnerUuid();
+        if (ou != null) out.putString("SpectraOwner", ou.toString());
+        out.putInt("SpectraSoldierId", getSoldierId());
+        out.putBoolean("SpectraGeneral", isGeneralEntity());
         UUID ob = getOwnerBodyUuid();
         if (ob != null) out.putString("SpectraOwnerBody", ob.toString());
     }
@@ -358,14 +383,14 @@ public class SpectraSoldierEntity extends PathfinderMob {
     protected void readAdditionalSaveData(ValueInput in) {
         super.readAdditionalSaveData(in);
         in.read("SpectraOwner", com.mojang.serialization.Codec.STRING).ifPresent(s -> {
-            try { ownerUuid = UUID.fromString(s); } catch (IllegalArgumentException ignored) { }
+            try { setOwnerUuid(UUID.fromString(s)); } catch (IllegalArgumentException ignored) { }
         });
-        soldierId = in.read("SpectraSoldierId", com.mojang.serialization.Codec.INT).orElse(-1);
-        general = in.read("SpectraGeneral", com.mojang.serialization.Codec.BOOL).orElse(false);
+        setSoldierId(in.read("SpectraSoldierId", com.mojang.serialization.Codec.INT).orElse(-1));
+        setGeneralEntity(in.read("SpectraGeneral", com.mojang.serialization.Codec.BOOL).orElse(false));
         in.read("SpectraOwnerBody", com.mojang.serialization.Codec.STRING).ifPresent(s -> {
             try { setOwnerBodyUuid(UUID.fromString(s)); } catch (IllegalArgumentException ignored) { }
         });
-        if (general) {
+        if (isGeneralEntity()) {
             setCustomName(Component.literal(SpectraConfig.GENERAL_NAME));
             setCustomNameVisible(true);
         }
