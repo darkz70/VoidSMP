@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import me.darkz70.voidsmpsculk.spectra.client.SpectraClient;
 import me.darkz70.voidsmpsculk.spectra.client.SpectraRtsAim;
+import me.darkz70.voidsmpsculk.spectra.client.SpectraRtsHud;
 import me.darkz70.voidsmpsculk.spectra.client.SpectraRtsWorldInput;
 import me.darkz70.voidsmpsculk.spectra.entity.SpectraSoldierEntity;
 import net.minecraft.client.KeyMapping;
@@ -513,55 +514,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     }
 
     private void drawMinimap(GuiGraphicsExtractor context) {
-        if (minecraft == null || minecraft.level == null || minecraft.player == null) return;
-        int mx = 12, my = height - MAP_SIZE - 12;
-        Vec3 c = minecraft.player.position();
-        context.fill(mx, my, mx + MAP_SIZE, my + MAP_SIZE, 0xCC0A0A0A);
-        int cells = 16;
-        int cell = MAP_SIZE / cells;
-        for (int i = 0; i < cells; i++) {
-            for (int j = 0; j < cells; j++) {
-                int wx = (int) Math.floor(c.x) + (i - cells / 2) * (MAP_SPAN / cells);
-                int wz = (int) Math.floor(c.z) + (j - cells / 2) * (MAP_SPAN / cells);
-                BlockPos hp = minecraft.level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, new BlockPos(wx, 0, wz));
-                int col = minimapColor(minecraft.level.getBlockState(hp.below()));
-                context.fill(mx + i * cell, my + j * cell, mx + i * cell + cell, my + j * cell + cell, col);
-            }
-        }
-        for (Entity e : minecraft.level.entitiesForRendering()) {
-            int col = 0;
-            int sz = 3;
-            if (e instanceof SpectraSoldierEntity se && se.getSoldierId() > 0
-                    && minecraft.player.getUUID().equals(se.getOwnerUuid())) {
-                col = se.isGeneralEntity() ? 0xFF33DDFF : 0xFF33FF66;
-                sz = se.isGeneralEntity() ? 4 : 3;
-            } else if (e instanceof net.minecraft.world.entity.player.Player) {
-                if (e == minecraft.player) continue;
-                col = 0xFFFF3333;
-            } else if (e instanceof net.minecraft.world.entity.monster.Monster) {
-                col = 0xFFFF9933;
-            }
-            if (col == 0) continue;
-            double dx = e.getX() - c.x, dz = e.getZ() - c.z;
-            if (Math.abs(dx) > MAP_SPAN / 2.0 || Math.abs(dz) > MAP_SPAN / 2.0) continue;
-            int px = mx + (int) ((dx / MAP_SPAN + 0.5) * MAP_SIZE);
-            int py = my + (int) ((dz / MAP_SPAN + 0.5) * MAP_SIZE);
-            context.fill(px - sz / 2, py - sz / 2, px - sz / 2 + sz, py - sz / 2 + sz, col);
-        }
-        double orthoH = SpectraClientState.orthoHeight();
-        double aspect = (double) Math.max(1, width) / Math.max(1, height);
-        int vw = (int) (orthoH * aspect / MAP_SPAN * MAP_SIZE);
-        int vh = (int) (orthoH / MAP_SPAN * MAP_SIZE);
-        int cx = mx + MAP_SIZE / 2, cy = my + MAP_SIZE / 2;
-        int frame = 0x99FFFFFF;
-        context.fill(cx - vw / 2, cy - vh / 2, cx + vw / 2, cy - vh / 2 + 1, frame);
-        context.fill(cx - vw / 2, cy + vh / 2 - 1, cx + vw / 2, cy + vh / 2, frame);
-        context.fill(cx - vw / 2, cy - vh / 2, cx - vw / 2 + 1, cy + vh / 2, frame);
-        context.fill(cx + vw / 2 - 1, cy - vh / 2, cx + vw / 2, cy + vh / 2, frame);
-        context.fill(mx, my, mx + MAP_SIZE, my + 1, 0xFF555555);
-        context.fill(mx, my + MAP_SIZE - 1, mx + MAP_SIZE, my + MAP_SIZE, 0xFF555555);
-        context.fill(mx, my, mx + 1, my + MAP_SIZE, 0xFF555555);
-        context.fill(mx + MAP_SIZE - 1, my, mx + MAP_SIZE, my + MAP_SIZE, 0xFF555555);
+        SpectraRtsHud.drawMinimap(context, minecraft, width, height);
     }
 
     private int minimapColor(net.minecraft.world.level.block.state.BlockState st) {
@@ -612,38 +565,12 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
 
     /** HP-бары над всеми повреждёнными своими (выбранные уже отрисованы с уголками). */
     private void drawDamagedBars(GuiGraphicsExtractor context) {
-        if (minecraft == null || minecraft.level == null || minecraft.player == null) return;
-        double[] out = new double[2];
-        for (Entity ent : minecraft.level.entitiesForRendering()) {
-            if (!(ent instanceof SpectraSoldierEntity se) || se.getSoldierId() <= 0) continue;
-            if (!minecraft.player.getUUID().equals(se.getOwnerUuid())) continue;
-            if (microSelection.contains(se.getSoldierId())) continue;
-            if (se.getHealth() >= se.getMaxHealth()) continue;
-            if (!projectToScreen(se.position(), out)) continue;
-            float frac = se.getMaxHealth() > 0 ? se.getHealth() / se.getMaxHealth() : 1.0f;
-            int bw = 26;
-            int cx = (int) out[0], cy = (int) out[1];
-            int bx = cx - bw / 2, by = cy - 15;
-            context.fill(bx, by, bx + bw, by + 3, 0xAA000000);
-            int fw = (int) (bw * frac);
-            if (fw > 0) {
-                int barCol = frac > 0.5f ? 0xFF33FF66 : (frac > 0.25f ? 0xFFFFCC33 : 0xFFFF3333);
-                context.fill(bx, by, bx + fw, by + 3, barCol);
-            }
-        }
+        SpectraRtsHud.drawDamagedBars(context, minecraft, width, height, microSelection);
     }
 
     /** Подсветка цели (красная) и сопровождаемого (голубая) — как выделение юнита в RON. */
     private void drawTargetMarkers(GuiGraphicsExtractor context) {
-        if (snapshot == null || minecraft == null || minecraft.level == null) return;
-        Entity target = entityByNetworkId(snapshot.rtsTargetEntityId);
-        if (target != null && target.isAlive()) {
-            drawCornerMarker(context, target.position().add(0, target.getBbHeight() + 0.3, 0), 13, 0xFFFF4040);
-        }
-        Entity escort = entityByNetworkId(snapshot.escortEntityId);
-        if (escort != null && escort.isAlive()) {
-            drawCornerMarker(context, escort.position().add(0, escort.getBbHeight() + 0.3, 0), 13, 0xFF33CCFF);
-        }
+        SpectraRtsHud.drawTargetMarkers(context, minecraft, width, height, snapshot);
     }
 
     private String shortName(Entity ent) {
@@ -670,32 +597,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
 
     /** Уголки-маркеры вокруг выбранных бойцов (подсветка выбора как в RON). */
     private void drawSelectionMarkers(GuiGraphicsExtractor context) {
-        if (minecraft == null || minecraft.level == null || microSelection.isEmpty()) return;
-        double[] out = new double[2];
-        for (Entity ent : minecraft.level.entitiesForRendering()) {
-            if (!(ent instanceof SpectraSoldierEntity se) || !microSelection.contains(se.getSoldierId())) continue;
-            if (!projectToScreen(se.position(), out)) continue;
-            int cx = (int) out[0], cy = (int) out[1];
-            int s = 9, t = 4, col = 0xFF33FF66;
-            context.fill(cx - s, cy - s, cx - s + t, cy - s + 1, col);
-            context.fill(cx - s, cy - s, cx - s + 1, cy - s + t, col);
-            context.fill(cx + s - t, cy - s, cx + s, cy - s + 1, col);
-            context.fill(cx + s - 1, cy - s, cx + s, cy - s + t, col);
-            context.fill(cx - s, cy + s - 1, cx - s + t, cy + s, col);
-            context.fill(cx - s, cy + s - t, cx - s + 1, cy + s, col);
-            context.fill(cx + s - t, cy + s - 1, cx + s, cy + s, col);
-            context.fill(cx + s - 1, cy + s - t, cx + s, cy + s, col);
-            // HP-бар над выбранным, как у юнитов в RON
-            float frac = se.getMaxHealth() > 0 ? se.getHealth() / se.getMaxHealth() : 1.0f;
-            int bw = 26;
-            int bx = cx - bw / 2, by = cy - 15;
-            context.fill(bx, by, bx + bw, by + 3, 0xAA000000);
-            int fw = (int) (bw * frac);
-            if (fw > 0) {
-                int barCol = frac > 0.5f ? 0xFF33FF66 : (frac > 0.25f ? 0xFFFFCC33 : 0xFFFF3333);
-                context.fill(bx, by, bx + fw, by + 3, barCol);
-            }
-        }
+        SpectraRtsHud.drawSelectionMarkers(context, minecraft, width, height, microSelection);
     }
 
     private void drawInvalidMark(GuiGraphicsExtractor context) {

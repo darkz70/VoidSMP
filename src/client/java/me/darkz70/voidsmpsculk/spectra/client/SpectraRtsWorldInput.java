@@ -21,8 +21,8 @@ public final class SpectraRtsWorldInput {
 
     private static boolean wasWorld = false;
     private static boolean prevL, prevM, prevR;
-    private static int dragMode = 0; // 1 рамка выбора, 2 панорама, 3 поворот
-    private static double startX, startY, curX, curY, lastX, lastY;
+    static int dragMode = 0; // 1 рамка выбора, 2 панорама, 3 поворот (пакетные — рисует HUD)
+    static double startX, startY, curX, curY, lastX, lastY;
     private static boolean dragShift;
     private static final boolean[] prevDigit = new boolean[10];
     private static boolean prevStop = false;
@@ -60,6 +60,8 @@ public final class SpectraRtsWorldInput {
         if (l && !prevL) {
             if (alt) {
                 startDrag(2, mx, my);
+            } else if (isOverMinimap(mx, my, guiH)) {
+                jumpMinimap(mx, my, guiH);
             } else {
                 Entity hit = SpectraRtsAim.raycastEntityAt(mc, guiW, guiH, mx, my);
                 if (isOwnSoldier(mc, hit)) {
@@ -174,6 +176,19 @@ public final class SpectraRtsWorldInput {
         playClick(mc, 1.0f);
     }
 
+    private static boolean isOverMinimap(double mx, double my, int guiH) {
+        int y0 = guiH - 110 - 12;
+        return mx >= 12 && mx < 122 && my >= y0 && my < y0 + 110;
+    }
+
+    private static void jumpMinimap(double mx, double my, int guiH) {
+        double dx = (mx - (12 + 55.0)) * (256.0 / 110.0);
+        double dz = (my - (guiH - 122 + 55.0)) * (256.0 / 110.0);
+        SpectraClientState.offsetX += dx;
+        SpectraClientState.offsetZ += dz;
+        SpectraClientState.clampOffset();
+    }
+
     private static void finishBox(Minecraft mc, int guiW, int guiH) {
         double x0 = Math.min(startX, curX), x1 = Math.max(startX, curX);
         double y0 = Math.min(startY, curY), y1 = Math.max(startY, curY);
@@ -245,7 +260,7 @@ public final class SpectraRtsWorldInput {
         prevStop = stopDown;
     }
 
-    static void playClick(Minecraft mc, float pitch) {
+    public static void playClick(Minecraft mc, float pitch) {
         try {
             if (mc != null) {
                 mc.getSoundManager().play(new net.minecraft.client.resources.sounds.SimpleSoundInstance(
