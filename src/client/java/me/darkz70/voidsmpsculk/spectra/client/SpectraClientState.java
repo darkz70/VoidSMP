@@ -26,6 +26,12 @@ public final class SpectraClientState {
     public static volatile long anchorEpoch = 0;
     /** Антидубль выхода из РТС: Esc в экране (onClose) + Esc в клиентском тике. */
     public static volatile long lastRtsExitSentMs = 0;
+    /** Текущий экран (26.4: поля screen в Minecraft нет — трекаем миксином setScreenAndShow). */
+    public static volatile net.minecraft.client.gui.screens.Screen currentScreen = null;
+    /** Общий выбор бойцов РТС: экран и внутриигровой курсор делят один набор (RON-стиль). */
+    public static final java.util.Set<Integer> microSelection = new java.util.LinkedHashSet<>();
+    /** Общий реестр контрольных групп 1-9 (экран + мир). */
+    public static final java.util.Map<Integer, java.util.Set<Integer>> controlGroups = new java.util.HashMap<>();
 
     private SpectraClientState() {}
 

@@ -79,6 +79,7 @@ public class SpectraClient implements ClientModInitializer {
                 tickRtsCameraInput(client);
                 tickRtsExitKey();
             }
+            SpectraRtsWorldInput.tick(client); // внутриигровой курсор RON (без экрана)
         });
     }
 

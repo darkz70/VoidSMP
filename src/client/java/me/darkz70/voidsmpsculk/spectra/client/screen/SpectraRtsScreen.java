@@ -7,6 +7,7 @@ import me.darkz70.voidsmpsculk.spectra.client.SpectraClientState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import me.darkz70.voidsmpsculk.spectra.client.SpectraClient;
+import me.darkz70.voidsmpsculk.spectra.client.SpectraRtsAim;
 import me.darkz70.voidsmpsculk.spectra.entity.SpectraSoldierEntity;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -23,7 +24,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
 
     private int microIndex = 0;
     /** Выбранные кликом бойцы (RON-стиль): приказы уходят всем выбранным. */
-    private final Set<Integer> microSelection = new LinkedHashSet<>();
+    private final Set<Integer> microSelection = SpectraClientState.microSelection; // общий с мировым курсором
     // прямоугольник нижней панели (ставит init, рисует extractRenderState)
     private int panelX0, panelY0, panelX1, panelY1;
     // протяжки мышью (RON): 0=нет, 1=рамка выбора, 2=панорама, 3=поворот камеры
@@ -127,7 +128,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     // выбрать (Shift — добавить в выбор), ПКМ — приказ выбранным по прицелу, колесо — зум камеры.
 
     // Группы 1-9 и стоп — как в RON: Ctrl+цифра назначает выбор в группу, цифра выбирает, X — стоп.
-    private final java.util.Map<Integer, java.util.Set<Integer>> controlGroups = new java.util.HashMap<>();
+    private final java.util.Map<Integer, java.util.Set<Integer>> controlGroups = SpectraClientState.controlGroups;
     private final boolean[] prevDigit = new boolean[10];
     private boolean prevStop = false;
     // позиция курсора (для непрерывной панорамы к краям в tick, как в RON)
@@ -468,7 +469,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     }
 
     private void playClick(float pitch) {
-        // 26.4: сигнатура SimpleSoundInstance.forUI изменилась — клики звука пока без звука (косметика)
+        SpectraRtsWorldInput.playClick(minecraft, pitch);
     }
 
     private void spawnMarker(Vec3 pos, int rgb) {
@@ -772,11 +773,11 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     // Ванильный hitResult работает только на ~4.5 блока от тела — в РТС луч строим сами от смещённой камеры.
 
     private Vec3 rayOrigin() {
-        return SpectraClientState.rtsCameraPos(minecraft.player.position(), minecraft.player.getYRot() + SpectraClientState.yawOffset);
+        return SpectraRtsAim.rayOrigin(minecraft);
     }
 
     private Vec3 rayDir() {
-        return SpectraClientState.rtsViewDir(minecraft.player.getYRot() + SpectraClientState.yawOffset);
+        return SpectraRtsAim.rayDir(minecraft);
     }
 
     private Vec3 cameraRight(Vec3 fwd) {
@@ -789,42 +790,20 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
 
     /** Начало луча через курсор: при ортографии все лучи параллельны, начало смещено по плоскости камеры. */
     private Vec3 cursorRayOrigin(double mx, double my) {
-        float yaw = minecraft.player.getYRot() + SpectraClientState.yawOffset;
-        Vec3 fwd = SpectraClientState.rtsViewDir(yaw);
-        double orthoH = SpectraClientState.orthoHeight();
-        double aspect = (double) Math.max(1, width) / Math.max(1, height);
-        double ndcX = (mx / Math.max(1, width)) * 2.0 - 1.0;
-        double ndcY = 1.0 - (my / Math.max(1, height)) * 2.0;
-        return rayOrigin()
-                .add(cameraRight(fwd).scale(ndcX * aspect * orthoH * 0.5))
-                .add(cameraUp(fwd).scale(ndcY * orthoH * 0.5));
+        return SpectraRtsAim.cursorRayOrigin(minecraft, width, height, mx, my);
     }
 
     /** Мировая точка -> экранные координаты (линейно, как в ортопроекции; для рамки выбора). */
     private boolean projectToScreen(Vec3 world, double[] out) {
-        Vec3 camPos = rayOrigin();
-        float yaw = minecraft.player.getYRot() + SpectraClientState.yawOffset;
-        Vec3 fwd = SpectraClientState.rtsViewDir(yaw);
-        Vec3 v = world.subtract(camPos);
-        if (v.dot(fwd) <= 0) return false;
-        double orthoH = SpectraClientState.orthoHeight();
-        double aspect = (double) Math.max(1, width) / Math.max(1, height);
-        double halfH = orthoH * 0.5;
-        double ndcX = v.dot(cameraRight(fwd)) / (halfH * aspect);
-        double ndcY = v.dot(cameraUp(fwd)) / halfH;
-        out[0] = (ndcX * 0.5 + 0.5) * width;
-        out[1] = (0.5 - ndcY * 0.5) * height;
-        return true;
+        return SpectraRtsAim.projectToScreen(minecraft, width, height, world, out);
     }
 
     private Entity raycastEntityAt(double mx, double my) {
-        float yaw = minecraft.player.getYRot() + SpectraClientState.yawOffset;
-        return raycastEntityDir(cursorRayOrigin(mx, my), SpectraClientState.rtsViewDir(yaw));
+        return SpectraRtsAim.raycastEntityAt(minecraft, width, height, mx, my);
     }
 
     private BlockPos raycastBlockPosAt(double mx, double my) {
-        float yaw = minecraft.player.getYRot() + SpectraClientState.yawOffset;
-        return raycastBlockPosDir(cursorRayOrigin(mx, my), SpectraClientState.rtsViewDir(yaw));
+        return SpectraRtsAim.raycastBlockPosAt(minecraft, width, height, mx, my);
     }
 
     private BlockPos raycastBlockPos() {
@@ -832,13 +811,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     }
 
     private BlockPos raycastBlockPosDir(Vec3 o, Vec3 d) {
-        if (minecraft == null || minecraft.level == null) return null;
-        for (double t = 0.5; t <= 96.0; t += 0.5) {
-            Vec3 pt = o.add(d.scale(t));
-            BlockPos bp = BlockPos.containing(pt);
-            if (!minecraft.level.getBlockState(bp).isAir()) return bp;
-        }
-        return null;
+        return SpectraRtsAim.raycastBlockPosDir(minecraft, o, d);
     }
 
     private Entity raycastEntity() {
@@ -846,22 +819,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
     }
 
     private Entity raycastEntityDir(Vec3 o, Vec3 d) {
-        if (minecraft == null || minecraft.level == null) return null;
-        Entity best = null;
-        double bestT = 96.0;
-        for (Entity e : minecraft.level.entitiesForRendering()) {
-            if (e == minecraft.player || !e.isAlive()) continue;
-            Vec3 c = e.position().add(0, e.getBbHeight() * 0.5, 0);
-            double t = c.subtract(o).dot(d);
-            if (t < 0.0 || t > bestT) continue;
-            double dist = o.add(d.scale(t)).distanceTo(c);
-            double rad = Math.max(e.getBbWidth(), e.getBbHeight()) * 0.75 + 0.5;
-            if (dist <= rad) {
-                best = e;
-                bestT = t;
-            }
-        }
-        return best;
+        return SpectraRtsAim.raycastEntityDir(minecraft, o, d);
     }
 
     @Override

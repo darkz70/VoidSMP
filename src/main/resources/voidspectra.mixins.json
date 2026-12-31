@@ -6,7 +6,8 @@
   ],
   "client": [
     "CameraMixin",
-    "EntityRenderersMixin"
+    "EntityRenderersMixin",
+    "MinecraftScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1
