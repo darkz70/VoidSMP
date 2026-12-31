@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import me.darkz70.voidsmpsculk.spectra.client.SpectraClient;
 import me.darkz70.voidsmpsculk.spectra.client.SpectraRtsAim;
+import me.darkz70.voidsmpsculk.spectra.client.SpectraRtsWorldInput;
 import me.darkz70.voidsmpsculk.spectra.entity.SpectraSoldierEntity;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.input.MouseButtonEvent;

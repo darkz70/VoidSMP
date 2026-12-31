@@ -51,7 +51,7 @@ public final class SpectraRtsWorldInput {
         double my = mh.getScaledYPos(window);
         boolean alt = keyDown("key.keyboard.left.alt") || keyDown("key.keyboard.right.alt");
         boolean shift = keyDown("key.keyboard.left.shift") || keyDown("key.keyboard.right.shift");
-        boolean l = mh.isLeftPressed(), m = mh.isMiddlePressed(), r = mh.isRightPressed();
+        boolean l = SpectraClientState.worldL, m = SpectraClientState.worldM, r = SpectraClientState.worldR;
 
         edgePan(mc, mx, my, guiW, guiH);
         handleGroupsAndStop(mc);

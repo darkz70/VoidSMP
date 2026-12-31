@@ -30,6 +30,8 @@ public final class SpectraClientState {
     public static volatile net.minecraft.client.gui.screens.Screen currentScreen = null;
     /** Общий выбор бойцов РТС: экран и внутриигровой курсор делят один набор (RON-стиль). */
     public static final java.util.Set<Integer> microSelection = new java.util.LinkedHashSet<>();
+    /** Состояние кнопок мыши (26.4: isLeftPressed в MouseHandler нет — трекает миксин onButton). */
+    public static volatile boolean worldL = false, worldM = false, worldR = false;
     /** Общий реестр контрольных групп 1-9 (экран + мир). */
     public static final java.util.Map<Integer, java.util.Set<Integer>> controlGroups = new java.util.HashMap<>();
 
