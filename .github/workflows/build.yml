@@ -97,7 +97,7 @@ jobs:
           gradle --version
           code=0
           gradle build --stacktrace --no-daemon > gradle-build.log 2>&1 || code=$?
-          if [ "$code" != "0" ]; then # только при падении билда
+          if true; then # ВРЕМЕННЫЙ ПРОБ: MouseHandler/HUD/звук (вернуть обратно после чтения diag)
             [ $code -ne 0 ] && echo "::error::BUILD_FAIL exit=$code (details in issue #1 comments)" || true
             python3 - <<'PYEOF' || true
           import os, json, urllib.request, glob, zipfile, subprocess
@@ -136,13 +136,13 @@ jobs:
 
           merged_entries = jar_tf(merged, ["ModelLayer", "EntityModelLayer", "AvatarRenderState", "SubmitNodeCollector", "/Relative", "TeleportTransition", "CubeDeformation", "KeyMapping", "InputConstants", "PathfinderMob", "DamageSource", "EntityRenderers", "LevelData", "RespawnData", "LayerDefinition", "SwingAnimation"])
 
-          KW = ["teleport","setScreen","getWindow","execute","screen","getPart","bakeLayer","write","read","Type","lookAt","swing","attack(","dropChance","setItemSlot","getItem","addItem","getContainerSize","contains","put","store","level()","serverLevel","destroyBlock","setBlock","getAllEntities","getEntitiesOfClass","addFreshEntity","getGameTime","getEntity","Spawn","hasPermission","sendSuccess","getPlayer","getAttribute","addEffect","removeAllEffects","die(","snapTo","position()","blockPosition","discard","isRemoved","fromPolar","moveTo","createPath","getNavigation","getLookControl","Hint","Category","consumeClick","isDown","getServer","getPlayerList","getPlayers","getLevel","getAllLevels","getWorldPath","setId","stacksTo","isKeyPressed","fromNamespaceAndPath","tryParse","parse(","getItemBySlot","setDeltaMovement","isShiftKeyDown","sendSystemMessage","sendMessage","getUUID","getYRot","getXRot","navigate","mappings","of(","identifier","location","NONE","value","getValue","skin","submit(","extractRenderState","getTextureLocation","hurt","damage","scale(","append","Tooltip","getTooltip","Respawn","spawn","DeathMessage","essage","eath","gui","options","rojection","getFov","FOV","Matrix4f","write(","setMatrix","updateProjection","getMatrix","levelProjection","getProjectionMatrix","mouseClicked","mouseScrolled","hasShift","isKeyDown","KEY_LSHIFT","KEY_RSHIFT","MouseButtonEvent","MouseScrollEvent","getWindow","handle()","getScreen","screen()","register(","SWORD","pos(","dimension(","angle()","isKeyPressed","keyUp","keyDown","addEffect","createMesh","NONE","valueOf"]
+          KW = ["teleport","setScreen","getWindow","execute","screen","getPart","bakeLayer","write","read","Type","lookAt","swing","attack(","dropChance","setItemSlot","getItem","addItem","getContainerSize","contains","put","store","level()","serverLevel","destroyBlock","setBlock","getAllEntities","getEntitiesOfClass","addFreshEntity","getGameTime","getEntity","Spawn","hasPermission","sendSuccess","getPlayer","getAttribute","addEffect","removeAllEffects","die(","snapTo","position()","blockPosition","discard","isRemoved","fromPolar","moveTo","createPath","getNavigation","getLookControl","Hint","Category","consumeClick","isDown","getServer","getPlayerList","getPlayers","getLevel","getAllLevels","getWorldPath","setId","stacksTo","isKeyPressed","fromNamespaceAndPath","tryParse","parse(","getItemBySlot","setDeltaMovement","isShiftKeyDown","sendSystemMessage","sendMessage","getUUID","getYRot","getXRot","navigate","mappings","of(","identifier","location","NONE","value","getValue","skin","submit(","extractRenderState","getTextureLocation","hurt","damage","scale(","append","Tooltip","getTooltip","Respawn","spawn","DeathMessage","essage","eath","gui","options","rojection","getFov","FOV","Matrix4f","write(","setMatrix","updateProjection","getMatrix","levelProjection","getProjectionMatrix","mouseClicked","mouseScrolled","hasShift","isKeyDown","KEY_LSHIFT","KEY_RSHIFT","MouseButtonEvent","MouseScrollEvent","getWindow","handle()","getScreen","screen()","register(","SWORD","pos(","dimension(","angle()","isKeyPressed","keyUp","keyDown","addEffect","createMesh","NONE","valueOf","ouseHandler","grabMouse","releaseMouse","onPress","onRelease","xpos","ypos","isMouseGrabbed","cursorPos","MouseHandler"]
           CLASSES = [
-            "net.minecraft.client.renderer.Projection",
-            "net.minecraft.client.renderer.ProjectionMatrixBuffer",
-            "net.minecraft.client.renderer.GameRenderer",
+            "net.minecraft.client.MouseHandler",
+            "net.minecraft.client.resources.sounds.SimpleSoundInstance",
+            "net.minecraft.client.Minecraft",
           ]
-          FULL = {"net.minecraft.client.renderer.Projection", "net.minecraft.client.renderer.ProjectionMatrixBuffer"}
+          FULL = {"net.minecraft.client.MouseHandler", "net.minecraft.client.resources.sounds.SimpleSoundInstance"}
           javap_lines = ["merged jar: " + str(merged)]
           for cls in CLASSES:
               if not merged: break
@@ -188,6 +188,7 @@ jobs:
             ("rendering", "~/.gradle/caches/modules-2/**/fabric-rendering-v1*.jar",
              ["net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry",
               "net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry",
+              "net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback",
               "net.fabricmc.fabric.mixin.client.rendering.EntityRenderersMixin"]),
             ("keymapping", "~/.gradle/caches/modules-2/**/fabric-key-mapping-api-v1*.jar",
              ["net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper"]),

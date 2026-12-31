@@ -468,8 +468,26 @@ if (!holding) {
             return;
         }
 
+        dest = dest.add(separationPush(e, army)); // RON: юниты не слипаются в одну точку
         if (e.position().distanceTo(dest) <= 1.2) e.stopMoving();
         else e.setGoal(dest);
+    }
+
+    /** RON: локальное расталкивание от своих рядом (ближе 1.5 блока), чтобы строй не слипался. */
+    private static Vec3 separationPush(SpectraSoldierEntity self, SpectraArmyData army) {
+        double px = 0, pz = 0;
+        for (SpectraArmyData.SoldierData s : army.soldiers) {
+            SpectraSoldierEntity o = s.entity;
+            if (o == null || o == self || !o.isAlive() || o.isRemoved()) continue;
+            double dx = self.getX() - o.getX(), dz = self.getZ() - o.getZ();
+            double d2 = dx * dx + dz * dz;
+            if (d2 > 2.25 || d2 < 1.0e-6) continue;
+            double d = Math.sqrt(d2);
+            double w = (1.5 - d) / 1.5;
+            px += (dx / d) * w;
+            pz += (dz / d) * w;
+        }
+        return new Vec3(px * 0.8, 0, pz * 0.8);
     }
 
     private static Vec3 formationPos(Vec3 centre, SpectraArmyData army, SpectraArmyData.SoldierData data, double radius) {

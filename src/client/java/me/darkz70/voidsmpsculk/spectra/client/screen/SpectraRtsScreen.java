@@ -608,6 +608,29 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
         context.fill(cx + s - 1, cy + s - t, cx + s, cy + s, col);
     }
 
+    /** HP-бары над всеми повреждёнными своими (выбранные уже отрисованы с уголками). */
+    private void drawDamagedBars(GuiGraphicsExtractor context) {
+        if (minecraft == null || minecraft.level == null || minecraft.player == null) return;
+        double[] out = new double[2];
+        for (Entity ent : minecraft.level.entitiesForRendering()) {
+            if (!(ent instanceof SpectraSoldierEntity se) || se.getSoldierId() <= 0) continue;
+            if (!minecraft.player.getUUID().equals(se.getOwnerUuid())) continue;
+            if (microSelection.contains(se.getSoldierId())) continue;
+            if (se.getHealth() >= se.getMaxHealth()) continue;
+            if (!projectToScreen(se.position(), out)) continue;
+            float frac = se.getMaxHealth() > 0 ? se.getHealth() / se.getMaxHealth() : 1.0f;
+            int bw = 26;
+            int cx = (int) out[0], cy = (int) out[1];
+            int bx = cx - bw / 2, by = cy - 15;
+            context.fill(bx, by, bx + bw, by + 3, 0xAA000000);
+            int fw = (int) (bw * frac);
+            if (fw > 0) {
+                int barCol = frac > 0.5f ? 0xFF33FF66 : (frac > 0.25f ? 0xFFFFCC33 : 0xFFFF3333);
+                context.fill(bx, by, bx + fw, by + 3, barCol);
+            }
+        }
+    }
+
     /** Подсветка цели (красная) и сопровождаемого (голубая) — как выделение юнита в RON. */
     private void drawTargetMarkers(GuiGraphicsExtractor context) {
         if (snapshot == null || minecraft == null || minecraft.level == null) return;
@@ -858,6 +881,7 @@ public class SpectraRtsScreen extends SpectraBaseScreen {
             context.fill(x1 - 1, y0, x1, y1, 0xAA00FF88);
         }
         drawSelectionMarkers(context);
+        drawDamagedBars(context);
         drawInvalidMark(context);
         drawTargetMarkers(context);
         if (panelX1 > panelX0) {
