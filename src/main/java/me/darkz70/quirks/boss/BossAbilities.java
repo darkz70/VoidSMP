@@ -100,6 +100,21 @@ final class BossAbilities {
         target.setVelocity(target.getVelocity().add(dir));
     }
 
+    /**
+     * Гарантированно накладывает Медлительность заданного уровня — по заявке Лёши
+     * («замедляющие эффекты чтоб было 100%»). Со времён 1.15.2 Bukkit больше НЕ заменяет
+     * существующий эффект того же типа новым более слабым (он просто "откладывается" и
+     * ждёт, пока истечёт старый, более сильный/долгий) — то есть, если игрок уже был
+     * слегка замедлен чем-то другим, способность босса могла визуально "не сработать".
+     * Явный снять-и-наложить-заново гарантирует, что именно ЭТОТ эффект применится сразу.
+     */
+    private static void forceSlow(LivingEntity target, int ticks, int amplifier) {
+        if (target.hasPotionEffect(PotionEffectType.SLOWNESS)) {
+            target.removePotionEffect(PotionEffectType.SLOWNESS);
+        }
+        target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, ticks, amplifier, false, true));
+    }
+
     // ================= 1. АШЕР — СТРАСТЬ =================
 
     /** Чарующий взгляд: Слепота+Тошнота рядом + затягивает игроков к себе. */
@@ -297,7 +312,7 @@ final class BossAbilities {
         fight.entity.getWorld().playSound(at, Sound.BLOCK_ANVIL_LAND, 0.7f, 1.6f);
         for (Player p : fight.playersInRadius(6)) {
             p.damage(2.0, fight.entity);
-            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100, 1, false, true));
+            forceSlow(p, 100, 1);
         }
     }
 
@@ -353,7 +368,7 @@ final class BossAbilities {
         burst(fight.entity.getLocation().add(0, 1, 0), Particle.SQUID_INK, 16, 1.0, 0.01);
         for (Player p : fight.playersInRadius(6)) {
             p.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, 100, 1, false, true));
-            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100, 0, false, true));
+            forceSlow(p, 100, 0);
         }
     }
 
@@ -475,7 +490,7 @@ final class BossAbilities {
         if (target == null) return;
         target.damage(fight.kind.attackDamage * 0.8, fight.entity);
         target.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 100, 0, false, true));
-        target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 1, false, true));
+        forceSlow(target, 60, 1);
         burst(target.getLocation().add(0, 1, 0), Particle.SOUL, 16, 0.5, 0.05);
     }
 
@@ -591,7 +606,7 @@ final class BossAbilities {
         world.playSound(at, Sound.ENTITY_GENERIC_SPLASH, 1f, 0.8f);
         for (Player p : fight.playersInRadius(7)) {
             knockAway(fight.entity, p, 0.9);
-            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 80, 1, false, true));
+            forceSlow(p, 80, 1);
             p.damage(1.5, fight.entity);
         }
     }
@@ -636,7 +651,7 @@ final class BossAbilities {
         }
         world.playSound(from, Sound.BLOCK_GLASS_BREAK, 1f, 0.6f);
         target.damage(fight.kind.attackDamage * 0.5, fight.entity);
-        target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100, 2, false, true));
+        forceSlow(target, 100, 2);
         target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 100, 0, false, true));
     }
 

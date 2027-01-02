@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
 /** /quirk — управление причудами. Причуд можно несколько на одного игрока. */
 public final class QuirkCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBS = List.of("set", "remove", "remove_admin", "remove_tmp", "info", "list", "reload", "notify", "item", "pack", "lab", "arena", "zayce", "dome", "block", "tab");
+    private static final List<String> SUBS = List.of("set", "remove", "remove_admin", "remove_tmp", "info", "list", "reload", "notify", "item", "pack", "lab", "arena", "zayce", "dome", "block", "tab", "imp");
     private static final List<String> QUIRKS = List.of(
             "инженер", "кот", "бедрок", "топор", "скалк", "фермер", "земноводный", "паук",
             "engineer", "cat", "bedrock", "axe", "sculk", "farmer", "amphibian", "spider",
@@ -74,6 +74,7 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             case "lab", "labyrinth" -> handleLab(sender, args);
             case "arena" -> handleArena(sender, args);
             case "zayce" -> handleZayce(sender, args);
+            case "imp" -> handleImp(sender, args);
             case "dome" -> handleDome(sender, args);
             case "block" -> handleBlock(sender, args);
             case "tab" -> handleTab(sender, args);
@@ -183,6 +184,56 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
     private void spawnZayce(CommandSender sender, org.bukkit.Location at, me.darkz70.quirks.mob.ZayceKrol.Role role) {
         plugin.zayceTask().spawnOne(at, role);
         Msg.send(sender, "zayce-spawned", "%role%", role.display);
+    }
+
+    /**
+     * /quirk imp spawn <fast|big|thrower> [кол-во] — админ-спавн «чертиков» рядом с собой.
+     * /quirk imp purge — убить всех чертиков (и их брошенные вилы) во всех мирах.
+     * См. {@link me.darkz70.quirks.mob.HellImp}/{@link me.darkz70.quirks.task.HellImpManager}.
+     */
+    private void handleImp(CommandSender sender, String[] args) {
+        if (!admin(sender)) return;
+        String sub = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "help";
+        if (sub.equals("purge")) {
+            int killed = plugin.hellImps().purgeAll();
+            sender.sendMessage(Msg.color("&aУбито чертиков: &f" + killed));
+            return;
+        }
+        if (!sub.equals("spawn")) {
+            sender.sendMessage(Msg.color("&eИспользование: &f/quirk imp spawn <fast|big|thrower> [кол-во]"
+                    + "\n&7fast &8— &7быстрый, &7big &8— &7большой (бьёт дальше), &7thrower &8— &7кидает вилы (возвращаются)"
+                    + "\n&f/quirk imp purge &8— &7убить всех чертиков"));
+            return;
+        }
+        if (!(sender instanceof Player player)) {
+            Msg.send(sender, "target-offline");
+            return;
+        }
+        if (args.length < 3) {
+            player.sendMessage(Msg.color("&eИспользование: &f/quirk imp spawn <fast|big|thrower> [кол-во]"));
+            return;
+        }
+        me.darkz70.quirks.mob.HellImp.Kind kind = me.darkz70.quirks.mob.HellImp.Kind.byId(args[2]);
+        if (kind == null) {
+            player.sendMessage(Msg.color("&cНеизвестный вид. Доступно: fast, big, thrower"));
+            return;
+        }
+        int count = 1;
+        if (args.length >= 4) {
+            try {
+                count = Integer.parseInt(args[3]);
+            } catch (NumberFormatException ex) {
+                player.sendMessage(Msg.color("&cНужно число, например: /quirk imp spawn big 3"));
+                return;
+            }
+        }
+        count = Math.max(1, Math.min(20, count));
+        org.bukkit.Location at = player.getLocation();
+        for (int i = 0; i < count; i++) {
+            org.bukkit.Location spawnAt = at.clone().add((Math.random() - 0.5) * 3.0, 0, (Math.random() - 0.5) * 3.0);
+            plugin.hellImps().spawn(spawnAt, kind);
+        }
+        player.sendMessage(Msg.color("&aПризвано чертиков (&f" + kind.display + "&a): &f" + count));
     }
 
     /**
@@ -714,6 +765,20 @@ public final class QuirkCommand implements CommandExecutor, TabCompleter {
             String prefix = args[3].toLowerCase(Locale.ROOT);
             for (String opt : List.of("farmer", "guard", "elite", "resident", "tsar", "deputy", "servant", "revolutioner", "worker", "miner", "scientist")) {
                 if (opt.startsWith(prefix)) out.add(opt);
+            }
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("imp")) {
+            String prefix = args[1].toLowerCase(Locale.ROOT);
+            for (String opt : List.of("spawn", "purge")) {
+                if (opt.startsWith(prefix)) out.add(opt);
+            }
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("imp") && args[1].equalsIgnoreCase("spawn")) {
+            String prefix = args[2].toLowerCase(Locale.ROOT);
+            for (String opt : List.of("fast", "big", "thrower")) {
+                if (opt.startsWith(prefix)) out.add(opt);
+            }
+        } else if (args.length == 4 && args[0].equalsIgnoreCase("imp") && args[1].equalsIgnoreCase("spawn")) {
+            for (String n : List.of("1", "3", "5")) {
+                if (n.startsWith(args[3])) out.add(n);
             }
         } else if (args.length == 2 && args[0].equalsIgnoreCase("lab")) {
             if ("create".startsWith(args[1].toLowerCase(Locale.ROOT))) out.add("create");

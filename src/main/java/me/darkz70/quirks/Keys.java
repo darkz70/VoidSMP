@@ -92,6 +92,10 @@ public final class Keys {
     public static NamespacedKey bossMinionOwner; // миньон босса: UUID босса-хозяина (строка)
     public static NamespacedKey bossReflectUntil; // Люцифер: до какого millis отражает урон
 
+    // ---------- адские чертики (HellImp) ----------
+    public static NamespacedKey hellImpKind;     // чертик: id HellImp.Kind (FAST/BIG/THROWER)
+    public static NamespacedKey hellImpOwner;    // брошенные вилы (Trident): UUID чертика-хозяина (строка)
+
     private Keys() {}
 
     public static void init(VoidQuirksPlugin plugin) {
@@ -164,5 +168,7 @@ public final class Keys {
         bossKind = new NamespacedKey(plugin, "boss_kind");
         bossMinionOwner = new NamespacedKey(plugin, "boss_minion_owner");
         bossReflectUntil = new NamespacedKey(plugin, "boss_reflect_until");
+        hellImpKind = new NamespacedKey(plugin, "hell_imp_kind");
+        hellImpOwner = new NamespacedKey(plugin, "hell_imp_owner");
     }
 }
